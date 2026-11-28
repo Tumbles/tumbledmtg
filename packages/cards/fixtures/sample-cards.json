@@ -1,0 +1,675 @@
+{
+ "schemaVersion": 1,
+ "generatedAt": "2026-11-28T00:00:00Z",
+ "cards": [
+  {
+   "name": "Test Bear",
+   "cost": "{1}{G}",
+   "manaValue": 2,
+   "colors": [
+    "G"
+   ],
+   "typeLine": "Creature \u2014 Bear",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Bear"
+   ],
+   "power": "2",
+   "toughness": "2",
+   "text": "",
+   "rarity": "common",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Giant",
+   "cost": "{4}{G}{G}",
+   "manaValue": 6,
+   "colors": [
+    "G"
+   ],
+   "typeLine": "Creature \u2014 Giant",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Giant"
+   ],
+   "power": "6",
+   "toughness": "6",
+   "text": "Trample",
+   "rarity": "rare",
+   "tags": [
+    "new"
+   ],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "scripted",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Bolt",
+   "cost": "{R}",
+   "manaValue": 1,
+   "colors": [
+    "R"
+   ],
+   "typeLine": "Flash Sorcery",
+   "supertypes": [
+    "Flash"
+   ],
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "power": null,
+   "toughness": null,
+   "text": "Test Bolt deals 3 damage to any target.",
+   "rarity": "common",
+   "tags": [
+    "burn"
+   ],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Elf",
+   "cost": "{G}",
+   "manaValue": 1,
+   "colors": [
+    "G"
+   ],
+   "typeLine": "Creature \u2014 Elf Druid",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Elf",
+    "Druid"
+   ],
+   "power": "1",
+   "toughness": "1",
+   "text": "{T}: Add {G}.",
+   "rarity": "common",
+   "tags": [
+    "mana"
+   ],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Counterspell",
+   "cost": "{U}{U}",
+   "manaValue": 2,
+   "colors": [
+    "U"
+   ],
+   "typeLine": "Flash Sorcery",
+   "supertypes": [
+    "Flash"
+   ],
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "power": null,
+   "toughness": null,
+   "text": "Counter target spell.",
+   "rarity": "uncommon",
+   "tags": [
+    "counterspell"
+   ],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Angel",
+   "cost": "{3}{W}{W}",
+   "manaValue": 5,
+   "colors": [
+    "W"
+   ],
+   "typeLine": "Creature \u2014 Angel",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Angel"
+   ],
+   "power": "4",
+   "toughness": "4",
+   "text": "Flying, vigilance",
+   "rarity": "mythic",
+   "tags": [
+    "changed"
+   ],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "placeholder",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Zombie",
+   "cost": "{2}{B}",
+   "manaValue": 3,
+   "colors": [
+    "B"
+   ],
+   "typeLine": "Creature \u2014 Zombie",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Zombie"
+   ],
+   "power": "3",
+   "toughness": "2",
+   "text": "When Test Zombie enters the battlefield, each player loses 1 life.",
+   "rarity": "common",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Azorius Sphinx",
+   "cost": "{1}{W}{U}",
+   "manaValue": 3,
+   "colors": [
+    "W",
+    "U"
+   ],
+   "typeLine": "Creature \u2014 Sphinx",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Sphinx"
+   ],
+   "power": "2",
+   "toughness": "3",
+   "text": "Flying",
+   "rarity": "uncommon",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Rakdos Imp",
+   "cost": "{B}{R}",
+   "manaValue": 2,
+   "colors": [
+    "B",
+    "R"
+   ],
+   "typeLine": "Creature \u2014 Imp",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Imp"
+   ],
+   "power": "2",
+   "toughness": "1",
+   "text": "Haste",
+   "rarity": "uncommon",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Bant Charm",
+   "cost": "{G}{W}{U}",
+   "manaValue": 3,
+   "colors": [
+    "W",
+    "U",
+    "G"
+   ],
+   "typeLine": "Flash Sorcery",
+   "supertypes": [
+    "Flash"
+   ],
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "power": null,
+   "toughness": null,
+   "text": "Choose one \u2014 Draw a card; or destroy target artifact.",
+   "rarity": "rare",
+   "tags": [
+    "charm"
+   ],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "scripted",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Hybrid Knight",
+   "cost": "{W/B}{W/B}",
+   "manaValue": 2,
+   "colors": [
+    "W",
+    "B"
+   ],
+   "typeLine": "Creature \u2014 Knight",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Knight"
+   ],
+   "power": "2",
+   "toughness": "2",
+   "text": "First strike",
+   "rarity": "common",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Wall",
+   "cost": "{2}",
+   "manaValue": 2,
+   "colors": [],
+   "typeLine": "Artifact Creature \u2014 Wall",
+   "supertypes": [],
+   "types": [
+    "Artifact",
+    "Creature"
+   ],
+   "subtypes": [
+    "Wall"
+   ],
+   "power": "0",
+   "toughness": "4",
+   "text": "Defender",
+   "rarity": "common",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Colorless Titan",
+   "cost": "{7}",
+   "manaValue": 7,
+   "colors": [],
+   "typeLine": "Artifact Creature \u2014 Construct",
+   "supertypes": [],
+   "types": [
+    "Artifact",
+    "Creature"
+   ],
+   "subtypes": [
+    "Construct"
+   ],
+   "power": "7",
+   "toughness": "7",
+   "text": "Trample",
+   "rarity": "rare",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "blocked",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Star Beast",
+   "cost": "{3}{R}",
+   "manaValue": 4,
+   "colors": [
+    "R"
+   ],
+   "typeLine": "Creature \u2014 Beast",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Beast"
+   ],
+   "power": "*",
+   "toughness": "*",
+   "text": "Test Star Beast's power and toughness are each equal to the number of lands you control.",
+   "rarity": "uncommon",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Legend",
+   "cost": "{2}{U}{B}",
+   "manaValue": 4,
+   "colors": [
+    "U",
+    "B"
+   ],
+   "typeLine": "Legendary Creature \u2014 Wizard",
+   "supertypes": [
+    "Legendary"
+   ],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Wizard"
+   ],
+   "power": "3",
+   "toughness": "3",
+   "text": "Whenever you cast a Flash spell, draw a card.",
+   "rarity": "rare",
+   "tags": [
+    "new"
+   ],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "scripted",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Forest",
+   "cost": "",
+   "manaValue": 0,
+   "colors": [],
+   "typeLine": "Basic Land \u2014 Forest",
+   "supertypes": [
+    "Basic"
+   ],
+   "types": [
+    "Land"
+   ],
+   "subtypes": [
+    "Forest"
+   ],
+   "power": null,
+   "toughness": null,
+   "text": "{T}: Add {G}.",
+   "rarity": "common",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Mountain",
+   "cost": "",
+   "manaValue": 0,
+   "colors": [],
+   "typeLine": "Basic Land \u2014 Mountain",
+   "supertypes": [
+    "Basic"
+   ],
+   "types": [
+    "Land"
+   ],
+   "subtypes": [
+    "Mountain"
+   ],
+   "power": null,
+   "toughness": null,
+   "text": "{T}: Add {R}.",
+   "rarity": "common",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Tower",
+   "cost": "",
+   "manaValue": 0,
+   "colors": [],
+   "typeLine": "Land",
+   "supertypes": [],
+   "types": [
+    "Land"
+   ],
+   "subtypes": [],
+   "power": null,
+   "toughness": null,
+   "text": "{T}: Add {C}.",
+   "rarity": "common",
+   "tags": [
+    "utility"
+   ],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Artifact Land",
+   "cost": "",
+   "manaValue": 0,
+   "colors": [],
+   "typeLine": "Artifact Land",
+   "supertypes": [],
+   "types": [
+    "Artifact",
+    "Land"
+   ],
+   "subtypes": [],
+   "power": null,
+   "toughness": null,
+   "text": "{T}: Add {U} or {B}.",
+   "rarity": "uncommon",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Ring",
+   "cost": "{1}",
+   "manaValue": 1,
+   "colors": [],
+   "typeLine": "Artifact",
+   "supertypes": [],
+   "types": [
+    "Artifact"
+   ],
+   "subtypes": [],
+   "power": null,
+   "toughness": null,
+   "text": "{T}: Add {C}.",
+   "rarity": "common",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Spirit Maker",
+   "cost": "{2}{W}",
+   "manaValue": 3,
+   "colors": [
+    "W"
+   ],
+   "typeLine": "Sorcery",
+   "supertypes": [],
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "power": null,
+   "toughness": null,
+   "text": "Create a 1/1 white Spirit creature token with flying.",
+   "rarity": "common",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [
+    "Test Spirit"
+   ],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Moth",
+   "cost": "{1}{G}",
+   "manaValue": 2,
+   "colors": [
+    "G"
+   ],
+   "typeLine": "Creature \u2014 Insect",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Insect"
+   ],
+   "power": "1",
+   "toughness": "1",
+   "text": "Flash. At the beginning of your upkeep, transform Test Moth.",
+   "rarity": "uncommon",
+   "tags": [],
+   "layout": "transform",
+   "backFace": {
+    "name": "Test Moth Swarm",
+    "cost": "",
+    "typeLine": "Creature \u2014 Insect",
+    "power": "3",
+    "toughness": "3",
+    "text": "Trample",
+    "picture": null,
+    "pictureFile": null
+   },
+   "related": [],
+   "status": "placeholder",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Draw Spell",
+   "cost": "{2}{U}",
+   "manaValue": 3,
+   "colors": [
+    "U"
+   ],
+   "typeLine": "Flash Sorcery",
+   "supertypes": [
+    "Flash"
+   ],
+   "types": [
+    "Sorcery"
+   ],
+   "subtypes": [],
+   "power": null,
+   "toughness": null,
+   "text": "Draw two cards.",
+   "rarity": "common",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  },
+  {
+   "name": "Test Giant Spider",
+   "cost": "{3}{G}",
+   "manaValue": 4,
+   "colors": [
+    "G"
+   ],
+   "typeLine": "Creature \u2014 Spider",
+   "supertypes": [],
+   "types": [
+    "Creature"
+   ],
+   "subtypes": [
+    "Spider"
+   ],
+   "power": "2",
+   "toughness": "5",
+   "text": "Reach",
+   "rarity": "common",
+   "tags": [],
+   "layout": "normal",
+   "backFace": null,
+   "related": [],
+   "status": "implemented",
+   "picture": null,
+   "pictureFile": null
+  }
+ ]
+}

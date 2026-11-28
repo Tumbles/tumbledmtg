@@ -1,0 +1,24 @@
+import { and, eq, isNull } from "drizzle-orm";
+import { getDb } from "@/db";
+import { legacyUser, user } from "@/db/schema";
+
+/** Ties an imported old-site account to the new account that has just linked the same Discord ID. */
+export async function claimLegacyUser(userId: string, discordId: string): Promise<void> {
+  const db = getDb();
+  const claimed = await db
+    .update(legacyUser)
+    .set({ claimedBy: userId, claimedAt: new Date() })
+    .where(and(eq(legacyUser.discordId, discordId), isNull(legacyUser.claimedBy)))
+    .returning();
+  const legacy = claimed[0];
+  if (!legacy) return;
+  // Pre-fill the username when the account has none yet and the old one is free.
+  try {
+    await db
+      .update(user)
+      .set({ username: legacy.username.toLowerCase(), displayUsername: legacy.username })
+      .where(and(eq(user.id, userId), isNull(user.username)));
+  } catch {
+    // Name already taken: the user picks one on the onboarding page.
+  }
+}

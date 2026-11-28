@@ -1,0 +1,19 @@
+{$SITE_DOMAIN} {
+	encode zstd gzip
+	# Remove while the site is public-facing at the grand reopening.
+	header X-Robots-Tag "noindex"
+
+	# Card pictures: served from the VPS disk until an object-storage CDN is chosen.
+	handle_path /pictures/* {
+		root * /srv/pictures
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	reverse_proxy web:3000
+}
+
+# Game server (TBLD_forge), added with the online-play step:
+# play.{$SITE_DOMAIN} {
+#	reverse_proxy game:8091
+# }

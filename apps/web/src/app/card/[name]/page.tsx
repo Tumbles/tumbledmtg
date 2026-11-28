@@ -1,0 +1,126 @@
+import { asc, eq } from "drizzle-orm";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import type { SiteCard } from "@tbld/cards";
+import { CardArt } from "../../components/card-art";
+import { getDb } from "@/db";
+import { card as cardTable, cardAlias, cardVersion } from "@/db/schema";
+import { cardPictureUrl, findCard } from "@/lib/cards";
+
+type Params = Promise<{ name: string }>;
+const decode = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
+/** A card renamed in the pool keeps its old links: look the old name up in the alias table. */
+async function renamedTo(name: string): Promise<string | null> {
+  try {
+    const rows = await getDb()
+      .select({ name: cardTable.name })
+      .from(cardAlias)
+      .innerJoin(cardTable, eq(cardAlias.cardId, cardTable.id))
+      .where(eq(cardAlias.name, name));
+    return rows[0]?.name ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function versionsOf(name: string) {
+  try {
+    return await getDb()
+      .select({ versionNo: cardVersion.versionNo, validFrom: cardVersion.validFrom })
+      .from(cardVersion)
+      .innerJoin(cardTable, eq(cardVersion.cardId, cardTable.id))
+      .where(eq(cardTable.name, name))
+      .orderBy(asc(cardVersion.versionNo));
+  } catch (e) {
+    console.error("card versions unavailable", e);
+    return [];
+  }
+}
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const c = findCard(decode((await params).name));
+  if (!c) return { title: "Card not found" };
+  const img = cardPictureUrl(c.picture);
+  return {
+    title: c.name,
+    description: [c.typeLine, c.text].filter(Boolean).join(" — ").slice(0, 200),
+    openGraph: { title: c.name, images: img ? [img] : undefined },
+    twitter: { card: img ? "summary_large_image" : "summary" },
+  };
+}
+
+export default async function CardPage({ params }: { params: Params }) {
+  const name = decode((await params).name);
+  const c = findCard(name);
+  if (!c) {
+    const renamed = await renamedTo(name);
+    if (renamed && findCard(renamed)) redirect(`/card/${encodeURIComponent(renamed)}`);
+    notFound();
+  }
+  const versions = await versionsOf(c.name);
+  const pt = (x: { power: string | null; toughness: string | null }) => (x.power !== null ? `${x.power}/${x.toughness}` : null);
+
+  return (
+    <div className="card-page">
+      <div>
+        <CardArt name={c.name} picture={c.picture} />
+        {c.backFace && <p><CardArt name={c.backFace.name} picture={c.backFace.picture} /></p>}
+      </div>
+      <div>
+        <h1>{c.name} <span className="muted">{c.cost}</span></h1>
+        <p>{c.typeLine}{pt(c) && ` · ${pt(c)}`}</p>
+        {c.text && <div className="oracle">{c.text}</div>}
+        {c.backFace && (
+          <>
+            <h2>{c.backFace.name}</h2>
+            <p>{c.backFace.typeLine}{pt(c.backFace) && ` · ${pt(c.backFace)}`}</p>
+            {c.backFace.text && <div className="oracle">{c.backFace.text}</div>}
+          </>
+        )}
+        <p className="muted">
+          {c.rarity}
+          {c.tags.map((t) => (
+            <span key={t}> · <Link href={`/search?q=${encodeURIComponent(`is:${t}`)}`}>{t}</Link></span>
+          ))}
+        </p>
+        <Status c={c} />
+        {c.related.length > 0 && (
+          <p>Related: {c.related.map((r, i) => (
+            <span key={r}>{i > 0 && ", "}<Link href={`/card/${encodeURIComponent(r)}`}>{r}</Link></span>
+          ))}</p>
+        )}
+        {versions.length > 1 && (
+          <>
+            <h2>Versions</h2>
+            <table>
+              <tbody>
+                {versions.map((v) => (
+                  <tr key={v.versionNo}>
+                    <td>Version {v.versionNo}</td>
+                    <td className="muted">{v.validFrom}{v.versionNo === versions.length ? " (current)" : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Status({ c }: { c: SiteCard }) {
+  return c.status === "implemented" ? (
+    <p className="ok">Playable online</p>
+  ) : (
+    <p className="muted">Not playable online yet</p>
+  );
+}

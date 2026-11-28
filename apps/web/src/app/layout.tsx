@@ -1,0 +1,30 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { UserMenu } from "./components/user-menu";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(process.env.BETTER_AUTH_URL ?? "http://localhost:3000"),
+  title: { default: "TumbledMTG", template: "%s · TumbledMTG" },
+  description: "TumbledMTG: a custom Magic: The Gathering set and format.",
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <header className="site-header">
+          <nav className="container nav">
+            <Link href="/" className="brand">TumbledMTG</Link>
+            <Link href="/search">Cards</Link>
+            <Link href="/rules/standard">Rules</Link>
+            <span className="spacer" />
+            <UserMenu />
+          </nav>
+        </header>
+        <main className="container">{children}</main>
+      </body>
+    </html>
+  );
+}

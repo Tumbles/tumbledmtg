@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx scripts/migrate.ts",
-    "cards:import": "tsx scripts/import-cards.ts"
+    "db:migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
+    "cards:import": "tsx --env-file-if-exists=.env scripts/import-cards.ts"
   },
   "dependencies": {
     "@tbld/cards": "workspace:*",

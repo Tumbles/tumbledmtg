@@ -1,0 +1,226 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { authClient } from "@/lib/auth-client";
+
+function useSubmit(action: () => Promise<{ error?: { message?: string } | null } | void>, onDone: () => void) {
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await action();
+      if (res?.error) setError(res.error.message ?? "Something went wrong");
+      else onDone();
+    } catch {
+      setError("Something went wrong");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { error, busy, submit };
+}
+
+function Field({ label, ...props }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label>
+      {label}
+      <input {...props} />
+    </label>
+  );
+}
+
+function DiscordButton({ callbackURL, label }: { callbackURL: string; label: string }) {
+  return (
+    <button type="button" className="secondary" onClick={() => authClient.signIn.social({ provider: "discord", callbackURL })}>
+      {label}
+    </button>
+  );
+}
+
+export function SignInForm({ discord }: { discord: boolean }) {
+  const router = useRouter();
+  const [id, setId] = useState("");
+  const [password, setPassword] = useState("");
+  const { error, busy, submit } = useSubmit(
+    () => (id.includes("@") ? authClient.signIn.email({ email: id, password }) : authClient.signIn.username({ username: id, password })),
+    () => {
+      router.push("/");
+      router.refresh();
+    },
+  );
+  return (
+    <>
+      <h1>Sign in</h1>
+      {discord && <p><DiscordButton callbackURL="/" label="Continue with Discord" /></p>}
+      <form className="stack" onSubmit={submit}>
+        <Field label="Email or username" value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required />
+        <Field label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+        {error && <p className="error">{error}</p>}
+        <button disabled={busy}>Sign in</button>
+      </form>
+      <p><Link href="/forgot-password">Forgot password?</Link> · <Link href="/sign-up">Create an account</Link></p>
+    </>
+  );
+}
+
+export function SignUpForm({ discord }: { discord: boolean }) {
+  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [sent, setSent] = useState(false);
+  const { error, busy, submit } = useSubmit(
+    () => authClient.signUp.email({ email, password, name: username, username, callbackURL: "/" }),
+    () => setSent(true),
+  );
+  if (sent) return <p className="ok">Check {email} for a link to verify your email address.</p>;
+  return (
+    <>
+      <h1>Create an account</h1>
+      {discord && <p><DiscordButton callbackURL="/" label="Continue with Discord" /></p>}
+      <form className="stack" onSubmit={submit}>
+        <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+        <Field label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="nickname" required minLength={3} maxLength={30} />
+        <Field label="Password (8+ characters)" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={8} />
+        {error && <p className="error">{error}</p>}
+        <button disabled={busy}>Sign up</button>
+      </form>
+      <p><Link href="/sign-in">Already have an account?</Link></p>
+    </>
+  );
+}
+
+export function ForgotPasswordForm() {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const { error, busy, submit } = useSubmit(() => authClient.requestPasswordReset({ email, redirectTo: "/reset-password" }), () => setSent(true));
+  if (sent) return <p className="ok">If an account exists for {email}, a reset link is on its way.</p>;
+  return (
+    <>
+      <h1>Reset password</h1>
+      <form className="stack" onSubmit={submit}>
+        <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        {error && <p className="error">{error}</p>}
+        <button disabled={busy}>Send reset link</button>
+      </form>
+    </>
+  );
+}
+
+export function ResetPasswordForm({ token }: { token: string | null }) {
+  const router = useRouter();
+  const [password, setPassword] = useState("");
+  const { error, busy, submit } = useSubmit(
+    () => authClient.resetPassword({ newPassword: password, token: token ?? "" }),
+    () => router.push("/sign-in"),
+  );
+  if (!token) return <p className="error">This reset link is invalid or has expired.</p>;
+  return (
+    <>
+      <h1>Choose a new password</h1>
+      <form className="stack" onSubmit={submit}>
+        <Field label="New password (8+ characters)" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={8} />
+        {error && <p className="error">{error}</p>}
+        <button disabled={busy}>Save password</button>
+      </form>
+    </>
+  );
+}
+
+export function OnboardingForm() {
+  const router = useRouter();
+  const { data, isPending } = authClient.useSession();
+  const [username, setUsername] = useState("");
+  const { error, busy, submit } = useSubmit(
+    () => authClient.updateUser({ username, displayUsername: username }),
+    () => {
+      router.push("/");
+      router.refresh();
+    },
+  );
+  useEffect(() => {
+    if (!isPending && !data) router.replace("/sign-in");
+    if (data?.user.username) router.replace("/");
+  }, [data, isPending, router]);
+  if (!data?.user || data.user.username) return null;
+  return (
+    <>
+      <h1>Choose a username</h1>
+      <p className="muted">Signed in as {data.user.name}. Pick the name other players will see.</p>
+      <form className="stack" onSubmit={submit}>
+        <Field label="Username" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={3} maxLength={30} />
+        {error && <p className="error">{error}</p>}
+        <button disabled={busy}>Continue</button>
+      </form>
+    </>
+  );
+}
+
+export function AccountPanel({ discord }: { discord: boolean }) {
+  const router = useRouter();
+  const { data, isPending } = authClient.useSession();
+  const [accounts, setAccounts] = useState<{ id: string; providerId: string }[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = async () => {
+    const res = await authClient.listAccounts();
+    setAccounts(res.data?.map((a) => ({ id: a.id, providerId: a.providerId })) ?? []);
+  };
+  useEffect(() => {
+    if (!isPending && !data) router.replace("/sign-in");
+    if (data) void refresh();
+  }, [data, isPending, router]);
+
+  if (!data?.user) return null;
+  const providers = accounts?.map((a) => a.providerId);
+  const discordAccount = accounts?.find((a) => a.providerId === "discord");
+  const hasPassword = providers?.includes("credential");
+  let discordControl: ReactNode = null;
+  if (discord && accounts) {
+    discordControl = discordAccount ? (
+      <button
+        className="secondary"
+        disabled={!hasPassword}
+        title={hasPassword ? undefined : "Add a password first so you can still sign in"}
+        onClick={async () => {
+          const res = await authClient.unlinkAccount({ accountId: discordAccount.id });
+          setError(res.error?.message ?? null);
+          await refresh();
+        }}
+      >
+        Unlink Discord
+      </button>
+    ) : (
+      <button className="secondary" onClick={() => authClient.linkSocial({ provider: "discord", callbackURL: "/account" })}>
+        Link Discord
+      </button>
+    );
+  }
+  return (
+    <>
+      <h1>{data.user.displayUsername || data.user.username}</h1>
+      <table>
+        <tbody>
+          <tr><td className="muted">Email</td><td>{data.user.email}{!data.user.emailVerified && " (not verified)"}</td></tr>
+          <tr><td className="muted">Sign-in</td><td>{providers?.map((p) => (p === "credential" ? "email and password" : p)).join(", ")}</td></tr>
+        </tbody>
+      </table>
+      {error && <p className="error">{error}</p>}
+      <p>{discordControl}</p>
+      <p>
+        <button
+          onClick={async () => {
+            await authClient.signOut();
+            router.push("/");
+            router.refresh();
+          }}
+        >
+          Sign out
+        </button>
+      </p>
+    </>
+  );
+}

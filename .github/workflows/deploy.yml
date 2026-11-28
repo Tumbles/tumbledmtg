@@ -1,0 +1,33 @@
+# Builds the web image and restarts it on the VPS on every push to main.
+# Inactive until the repository variable DEPLOY_ENABLED is "true" and these secrets exist:
+#   DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY (private key; add its public key to the VPS user)
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/login-action@v3
+        with: { registry: ghcr.io, username: "${{ github.actor }}", password: "${{ secrets.GITHUB_TOKEN }}" }
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/tumbles/tumbledmtg-web:${{ github.sha }}
+            ghcr.io/tumbles/tumbledmtg-web:latest
+      - name: Restart on the VPS
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          TARGET: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 600 /dev/null key && printf '%s\n' "$KEY" > key
+          ssh -i key -o StrictHostKeyChecking=accept-new "$TARGET" \
+            "cd /opt/tumbledmtg && git pull --ff-only && cd deploy && TAG=${{ github.sha }} docker compose pull web && TAG=${{ github.sha }} docker compose up -d"

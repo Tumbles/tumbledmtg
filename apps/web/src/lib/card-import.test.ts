@@ -1,30 +1,24 @@
-import { migrate } from "drizzle-orm/node-postgres/migrator";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cardsFileSchema, type SiteCard } from "@tbld/cards";
 import fixture from "@tbld/cards/fixture";
+import { closeTestDb, resetTestDb } from "@/test/db";
 
 const url = process.env.TEST_DATABASE_URL;
 const clone = (c: SiteCard[]) => structuredClone(c);
 const base = cardsFileSchema.parse(fixture).cards;
 
 describe.skipIf(!url)("importCards (needs TEST_DATABASE_URL)", () => {
-  let db: typeof import("@/db").getDb extends () => infer R ? R : never;
+  let db: Awaited<ReturnType<typeof resetTestDb>>;
   let s: typeof import("@/db/schema");
   let importCards: typeof import("./card-import").importCards;
 
   beforeAll(async () => {
-    process.env.DATABASE_URL = url;
-    const dbm = await import("@/db");
+    db = await resetTestDb();
     s = await import("@/db/schema");
     ({ importCards } = await import("./card-import"));
-    db = dbm.getDb();
-    await db.execute(sql`drop schema public cascade; create schema public;`);
-    await migrate(db, { migrationsFolder: new URL("../../drizzle", import.meta.url).pathname });
   });
-  afterAll(async () => {
-    await (globalThis as { pool?: { end(): Promise<void> } }).pool?.end();
-  });
+  afterAll(closeTestDb);
 
   it("creates cards with one version each", async () => {
     const r = await importCards(db, base, { date: "2026-01-01", source: "import" });

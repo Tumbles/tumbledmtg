@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import fixture from "../fixtures/sample-cards.json";
+import { cardsFileSchema } from "./schema";
+import { decideVersion, gameHash, pictureSignature } from "./versioning";
+
+const cards = cardsFileSchema.parse(fixture).cards;
+const bear = cards.find((c) => c.name === "Test Bear")!;
+const latest = (c: typeof bear) => ({ gameHash: gameHash(c), pictureSignature: pictureSignature(c) });
+
+describe("decideVersion", () => {
+  it("fixture matches the schema", () => expect(cards).toHaveLength(24));
+  it("new card without history", () => expect(decideVersion(undefined, bear)).toBe("new-card"));
+  it("unchanged when only metadata differs", () => {
+    const next = { ...bear, status: "placeholder" as const, tags: ["x"], rarity: "rare", related: ["y"] };
+    expect(decideVersion(latest(bear), next)).toBe("unchanged");
+  });
+  it.each([
+    ["cost", { cost: "{2}{G}", manaValue: 3 }],
+    ["type", { typeLine: "Creature — Bear Druid" }],
+    ["power", { power: "3" }],
+    ["text", { text: "Trample" }],
+    ["picture", { picture: "b".repeat(64), pictureFile: "b.png" }],
+  ])("new version when %s changes", (_n, change) => {
+    expect(decideVersion(latest(bear), { ...bear, ...change })).toBe("new-version");
+  });
+  it("a back-face change counts", () => {
+    const moth = cards.find((c) => c.backFace)!;
+    const next = { ...moth, backFace: { ...moth.backFace!, text: "Trample, haste" } };
+    expect(decideVersion(latest(moth), next)).toBe("new-version");
+  });
+  it("hash ignores key order", () => {
+    const reordered = JSON.parse(JSON.stringify(bear, Object.keys(bear).reverse()));
+    expect(gameHash(reordered)).toBe(gameHash(bear));
+  });
+});

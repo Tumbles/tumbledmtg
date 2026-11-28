@@ -1,0 +1,48 @@
+# tumbledmtg
+
+The TumbledMTG website: card search and pages, rules, accounts, and (in later steps) decks, online play, tournaments and leagues. The game server lives in the TBLD_forge repository.
+
+Plan: [docs/architecture.md](docs/architecture.md). Where the build stands: [docs/handoff-step-1.md](docs/handoff-step-1.md).
+
+## Layout
+
+| Path | What |
+|---|---|
+| `apps/web` | Next.js app (pages, API, Better Auth, Drizzle schema and migrations) |
+| `packages/cards` | `cards.json` schema (the contract with `TbldPool export-site`), card version hashing, dev fixture |
+| `packages/search` | Search parser and evaluator, shared by the site and (later) the deckbuilder |
+| `content/rules` | Rules pages as Markdown |
+| `deploy` | Dockerfile, Compose, Caddy, backup script |
+
+## Develop
+
+Needs Node 22, pnpm 10 and Postgres 16.
+
+```sh
+pnpm install
+createdb tumbledmtg && createdb tumbledmtg_test      # or any two databases
+cp .env.example apps/web/.env                        # edit DATABASE_URL, BETTER_AUTH_SECRET
+pnpm db:migrate
+pnpm dev                                             # http://localhost:3000
+```
+
+Without `CARDS_JSON` the site uses the 24-card fixture. With no `SMTP_URL`, verification and reset emails are printed in the server log. Discord sign-in appears when `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set (redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/discord`).
+
+```sh
+TEST_DATABASE_URL=postgres://…/tumbledmtg_test pnpm test   # database tests are skipped without it; they wipe that database
+pnpm typecheck
+```
+
+Change the database schema: edit `apps/web/src/db/schema/*.ts` (not `auth.ts`, which `auth generate` writes), run `pnpm db:generate`, commit the new file in `apps/web/drizzle`.
+
+## Card data
+
+```sh
+pnpm cards:import --cards path/to/cards.json --pictures path/to/TBLD-pictures [--date YYYY-MM-DD] [--renames renames.json]
+```
+
+Records a new version for every card whose cost, type, P/T, text or picture changed, and copies pictures to `PICTURES_DIR/<sha256>.png`.
+
+## Deploy
+
+See [deploy/README.md](deploy/README.md).

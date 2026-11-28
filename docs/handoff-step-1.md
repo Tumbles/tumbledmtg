@@ -17,7 +17,10 @@ Plan: [architecture.md](architecture.md), "Build order", step 1. Written 2026-11
 
 1. **`TbldPool export-site`** (TBLD_forge, Java): write `cards.json` in the schema above. Needs `picture` = SHA-256 of the picture file, `pictureFile` = its file name, `status` from the verify check, `basicVersions` for basic lands. Until it exists the site shows the fixture.
 2. **Backfill.** Replay the 80 snapshots in the TumbledMTG-Cockatrice git history (`backups/tumbledmtg-cockatrice` bundle), oldest first, through `importCards(…, { source: "backfill", date })` into an empty database, then import the current files. Needs a script that turns each snapshot into `cards.json` shape.
-3. **User import.** Needs the Firestore export (open decision 1). Insert into `legacy_user` (Firestore ID, Discord ID, username, join date, raw document).
+3. **User import.** The Firestore export was made 2026-11-28 on Brett's PC (not in any repo; it holds personal data): `C:\Users\Tumbles\Documents\Claude Code\TumbledMTG Old Site Backup\firestore-export-2026-11-28\` with `users.json` (16), `decklists.json` (239), `replays.json` (381; replays are not migrated, only archived), `schema-summary.md` and the read-only `export.js`. Each file is an array of `{path, data}`; dates are ISO strings.
+   - `users`: `id`, `username`, `discordName`, `createdAt`, `tournaments[]` (`date`, `decklistUsed`, `entrants`, `place`, `url`). No email. Check that `id` is the Discord ID before using it as `legacy_user.discord_id`; if it is not, the Discord ID is missing from the export.
+   - `decklists`: `title`, `author`, `body` (Cockatrice text), `description`, `createdAt`, `stars` (integers and strings mixed: coerce), `colors`, `duplex` (2 docs), `uploadId`; `id` is missing on 83 docs, so key on `uploadId`.
+   - The importer script still has to be written; run it against the real database on Brett's PC or through a tunnel. Brett still has the service-account key file in that folder and should delete it (Google Cloud console → IAM & Admin → Service accounts → the firebase-adminsdk account → Keys → delete) once nothing else is needed from Firebase.
 4. **Decklist import** moves to step 2: it needs the deck tables. Match each card to the version current on the list's date with `card_version.valid_from`.
 5. **Search without a round trip.** `/search` renders on the server. The deckbuilder (step 2) should load `/cards.json` into `buildIndex()` and search in the browser; both exist.
 6. **Redirects** for `/decklist=`, `/profile=`, `/tournament=`: add when those pages exist (`apps/web/src/lib/legacy-urls.ts`).
@@ -39,7 +42,7 @@ Plan: [architecture.md](architecture.md), "Build order", step 1. Written 2026-11
 
 ## Decisions for Brett
 
-1. Who can export the Firebase project? (users, decklists)
-2. A VPS (one small server) and the domain/subdomain for the test site.
-3. A Discord application (client ID and secret) for sign-in.
-4. An email sender for verification and reset mail (SMTP).
+1. A VPS (recommended: Hetzner Cloud, 2 vCPU / 4 GB, Ubuntu 24.04) and a subdomain for the test site, e.g. `test.tumbledmtg.com`. Needs no domain credentials, only one DNS record. Not urgent.
+2. A Discord application (client ID and secret) for sign-in. Not urgent.
+3. An email sender for verification and reset mail (SMTP). Not urgent.
+4. In GitHub: Settings → Branches → switch the default branch to `main` (a `main` branch exists at the step 1 commit; no tool here can change that setting).

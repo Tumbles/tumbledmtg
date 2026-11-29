@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { cardsFileSchema, type SiteCard } from "@tbld/cards";
 import fixture from "@tbld/cards/fixture";
 import {
-  addCategory, addCopy, changeFormat, deleteCategory, DUPLEX, emptyDeck, exportDeckText, findByName, fromList,
-  moveCategory, moveRow, parseDeckText, removeCopy, sortGroup, STANDARD, toList, validate, countedEntries, type DeckState,
+  addCategory, addCopy, changeFormat, deckCounts, deleteCategory, DUPLEX, emptyDeck, exportDeckText, findByName, fromList,
+  lowerCopy, moveCategory, moveRow, parseDeckText, removeCopy, sectionTotal, sortGroup, STANDARD, toList, validate, countedEntries,
+  type DeckState,
 } from "./index";
 
 const cards = cardsFileSchema.parse(fixture).cards;
@@ -32,6 +33,42 @@ describe("layout", () => {
     let s = addCopy(emptyDeck("standard"), "Test Bear", { section: "main", category: null });
     s = removeCopy(s, "main", main(s).loose[0]!.id);
     expect(main(s).loose).toEqual([]);
+  });
+
+  it("right-click lowers a row to 0 and keeps it; at 0 it removes the row", () => {
+    let s = addCopy(emptyDeck("standard"), "Test Bear", { section: "main", category: null }, undefined, 2);
+    const id = main(s).loose[0]!.id;
+    s = lowerCopy(s, "main", id);
+    s = lowerCopy(s, "main", id);
+    expect(main(s).loose.map((r) => `${r.count} ${r.name}`)).toEqual(["0 Test Bear"]);
+    s = addCopy(s, "Test Bear", { section: "main", category: null });
+    expect(main(s).loose[0]!.count).toBe(1);
+    s = lowerCopy(lowerCopy(s, "main", id), "main", id);
+    expect(main(s).loose).toEqual([]);
+  });
+
+  it("rows at 0 are not counted, validated or exported, and removeCopy removes them", () => {
+    let s = addCopy(emptyDeck("standard"), "Test Bear", { section: "main", category: null }, undefined, 5);
+    s = addCopy(s, "Test Bolt", { section: "main", category: null });
+    s = lowerCopy(s, "main", main(s).loose[1]!.id);
+    expect(sectionTotal(s.sections.main)).toBe(5);
+    expect(deckCounts(s, STANDARD).has("test bolt")).toBe(false);
+    expect(countedEntries(s).map((e) => e.name)).toEqual(["Test Bear"]);
+    expect(toList(s).entries.map((e) => e.name)).toEqual(["Test Bear"]);
+    s = removeCopy(s, "main", main(s).loose[1]!.id);
+    expect(main(s).loose.map((r) => r.name)).toEqual(["Test Bear"]);
+  });
+
+  it("a basic land row lowered to 0 remembers its art", () => {
+    let s = emptyDeck("standard");
+    const at = { section: "main", category: lands(s).id };
+    s = addCopy(s, "Test Forest", at, art(1), 1);
+    const id = lands(s).rows[0]!.id;
+    s = lowerCopy(s, "main", id);
+    expect(lands(s).rows[0]).toMatchObject({ count: 0, arts: [{ art: art(1), count: 0 }] });
+    expect(toList(s).entries).toEqual([]);
+    s = addCopy(s, "Test Forest", at);
+    expect(lands(s).rows[0]).toMatchObject({ count: 1, arts: [{ art: art(1), count: 1 }] });
   });
 
   it("basic lands keep a count per art; a collapsed row acts on the highest-count art", () => {

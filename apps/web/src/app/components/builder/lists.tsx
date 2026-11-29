@@ -39,6 +39,7 @@ export interface Ctx {
   sortGroup(section: string, category: string | null): void;
   addToRow(section: string, rowId: string, art?: string | null): void;
   removeFromRow(section: string, rowId: string, art?: string | null): void;
+  lowerRow(section: string, rowId: string, art?: string | null): void;
   addFromPool(card: SiteCard): void;
   removeByName(name: string): void;
   setDropAt(p: Place | null): void;
@@ -223,7 +224,7 @@ function RowView({ ctx, section, category, row, index, isLast }: { ctx: Ctx; sec
   const d = ctx.dropAt;
   const here = d !== null && d.section === section && d.category === category;
   const basic = row.arts !== null;
-  const open = basic && ctx.expanded.has(row.id);
+  const open = basic && row.count > 0 && ctx.expanded.has(row.id);
   const over = (e: DragEvent) => {
     const p = dnd.current;
     if (!p || p.kind === "cat") return;
@@ -241,7 +242,7 @@ function RowView({ ctx, section, category, row, index, isLast }: { ctx: Ctx; sec
       onDoubleClick={() => ctx.addToRow(section, row.id, art)}
       onContextMenu={(e) => {
         e.preventDefault();
-        ctx.removeFromRow(section, row.id, art);
+        ctx.lowerRow(section, row.id, art);
       }}
       onClick={() => ctx.sortMode && ctx.sortGroup(section, category)}
       onMouseMove={(e) => {
@@ -276,7 +277,7 @@ function RowView({ ctx, section, category, row, index, isLast }: { ctx: Ctx; sec
   );
   return (
     <div
-      className={cx("db-row", ctx.marked.has(row.name) && "bad", here && d.index === index && "drop-before", here && isLast && d.index === index + 1 && "drop-after")}
+      className={cx("db-row", row.count === 0 && "zero", ctx.marked.has(row.name) && "bad", here && d.index === index && "drop-before", here && isLast && d.index === index + 1 && "drop-after")}
       title={ctx.marked.has(row.name) ? (card ? "Can't be played online yet" : "Not in the card pool") : undefined}
       onDragOver={over}
       onDrop={(e) => {

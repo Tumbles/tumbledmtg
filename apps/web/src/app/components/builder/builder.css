@@ -19,6 +19,7 @@ label.radio { display: flex; gap: 6px; align-items: center; color: var(--text); 
 .db-line .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .db-line.sub { height: 22px; font-size: 13px; color: var(--muted); padding-left: 34px; }
 .db-line .arrow { background: none; border: 0; color: var(--muted); padding: 0 4px 0 0; font-weight: 400; }
+.db-row.zero > .db-line { opacity: 0.45; }
 .db-row.bad > .db-line:first-child .name { color: var(--danger); }
 .db-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .db-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }

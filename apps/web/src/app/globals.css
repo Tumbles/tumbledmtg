@@ -33,8 +33,11 @@ form.stack { display: grid; gap: 12px; max-width: 360px; }
 label { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
 .error { color: var(--danger); } .ok { color: var(--ok); } .muted { color: var(--muted); }
 .searchbar { display: flex; gap: 8px; margin: 12px 0 8px; }
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; margin: 20px 0; }
-.tile { display: grid; gap: 6px; color: var(--text); }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
+.tile { display: grid; gap: 6px; color: var(--text); position: relative; }
+.tile .watermark { position: absolute; left: 0; right: 0; top: 42%; text-align: center; font-weight: 700; color: #fff; background: #000a; padding: 6px; transform: rotate(-12deg); pointer-events: none; }
+@media (max-width: 600px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.button.disabled { opacity: .45; cursor: default; }
 /* A picture keeps its own proportions (split cards are landscape); 5 / 7 is only the size reserved until it has loaded. */
 .pic, .nopic { width: 100%; aspect-ratio: auto 5 / 7; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); object-fit: contain; }
 .nopic { display: grid; place-items: center; padding: 12px; text-align: center; font-weight: 600; }

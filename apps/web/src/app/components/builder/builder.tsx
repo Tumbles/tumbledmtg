@@ -443,6 +443,9 @@ export default function Builder(props: BuilderProps) {
             {deckId && <Link href={`/decks/${deckId}`} className="small">Deck page</Link>}
           </div>
           <div className="line buttons">
+            <button type="button" className={cx("secondary icon-btn", basicsOpen && "active")} title="Basic lands" aria-label="Basic lands" onClick={() => setBasicsOpen((o) => !o)}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13.5 6 5l3 5.5 1.5-2.5 4 5.5z" /></svg>
+            </button>
             <FileMenu items={[
               { label: "New Deck", run: newDeck },
               { label: "Save", hint: "Ctrl+S", run: () => void save() },
@@ -459,9 +462,6 @@ export default function Builder(props: BuilderProps) {
             </button>
             <button type="button" className={cx("secondary sort-btn", sortMode && "active")} title="Click, then click a category to sort it. Double-click to sort the whole deck."
               onClick={() => setSortMode((m) => !m)} onDoubleClick={() => { apply((s) => sortAll(s, compare)); setSortMode(false); }}>Sort</button>
-            <button type="button" className={cx("secondary icon-btn", basicsOpen && "active")} title="Basic lands" aria-label="Basic lands" onClick={() => setBasicsOpen((o) => !o)}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13.5 6 5l3 5.5 1.5-2.5 4 5.5z" /></svg>
-            </button>
             <button type="button" className="secondary" disabled title="Coming later">Analysis</button>
           </div>
           {validation && (

@@ -600,7 +600,11 @@ function BasicsWindow({ cards, pic, startDrag, endDrag, onAdd, onClose }: {
   onAdd: (c: SiteCard, art: string | null) => void;
   onClose: () => void;
 }) {
-  const basics = useMemo(() => cards.filter(isBasicLand), [cards]);
+  const basics = useMemo(() => {
+    const order = ["Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"]; // WUBRGC
+    const rank = (n: string) => { const i = order.findIndex((o) => n.endsWith(o)); return i < 0 ? order.length : i; };
+    return cards.filter(isBasicLand).sort((a, b) => rank(a.name) - rank(b.name));
+  }, [cards]);
   const [tab, setTab] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {

@@ -13,6 +13,7 @@ main.container { padding-top: 24px; padding-bottom: 64px; }
 .nav { display: flex; gap: 20px; align-items: center; height: 52px; }
 .brand { font-weight: 700; color: var(--text); }
 .spacer { flex: 1; }
+.nav-sep { width: 1px; align-self: stretch; margin: 14px 4px; background: var(--line); }
 h1, h2 { line-height: 1.2; }
 input, button, select { font: inherit; }
 input[type=text], input[type=email], input[type=password], input[type=search] {
@@ -73,7 +74,7 @@ select { background: var(--bg); color: var(--text); border: 1px solid var(--line
 .outcome { font-size: 18px; }
 .game-log { margin: 6px 0; } .game-log summary { cursor: pointer; }
 .game-log ol { font: 13px/1.5 ui-monospace, monospace; color: var(--muted); max-height: 420px; overflow: auto; }
-@media (max-width: 600px) { .nav { flex-wrap: wrap; height: auto; gap: 6px 14px; padding-top: 10px; padding-bottom: 10px; } }
+@media (max-width: 600px) { .nav { flex-wrap: wrap; height: auto; gap: 6px 14px; padding-top: 10px; padding-bottom: 10px; } .nav-sep { display: none; } }
 /* Play menu */
 .play-head { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
 .play-head h1 { margin-bottom: 12px; }

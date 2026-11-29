@@ -271,7 +271,7 @@ function Menu({ initial }: { initial: PlayState }) {
   return (
     <div className="play-page">
       <div className="play-head">
-        <h1>Play</h1>
+        <h1>Play TumbledMTG</h1>
         <span className="muted small">{s.online.length} online · {s.playing} {s.playing === 1 ? "game" : "games"} in progress</span>
         <span className="spacer" />
         {s.me?.username && <Link className="small" href={`/players/${s.me.username}`}>Your matches</Link>}

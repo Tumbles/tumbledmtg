@@ -59,7 +59,7 @@ export const STANDARD: FormatDef = {
     { id: "maybe", label: "Maybeboard", outside: true, place: "aside" },
   ],
   defaultSection: "main",
-  startCategories: { main: ["Lands"] },
+  startCategories: { main: ["Lands", "Stuff"] },
   copyLimit: 4,
 };
 
@@ -72,7 +72,7 @@ export const DUPLEX: FormatDef = {
     { id: "maybe", label: "Maybeboard", outside: true, place: "aside" },
   ],
   defaultSection: "main",
-  startCategories: { main: ["Lands"] },
+  startCategories: { main: ["Lands", "Stuff"] },
   copyLimit: 2,
   legendaryLimit: 1,
   extraChecks: ({ entries, lookup }) => {

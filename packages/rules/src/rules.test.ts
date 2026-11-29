@@ -16,8 +16,8 @@ const main = (s: DeckState) => s.sections.main!;
 const lands = (s: DeckState) => main(s).categories[0]!;
 
 describe("layout", () => {
-  it("a new deck has a Lands category in the main deck", () => {
-    expect(main(emptyDeck("standard")).categories.map((c) => c.name)).toEqual(["Lands"]);
+  it("a new deck has Lands and Stuff categories in the main deck, Stuff last", () => {
+    expect(main(emptyDeck("standard")).categories.map((c) => c.name)).toEqual(["Lands", "Stuff"]);
   });
 
   it("adding a card already in the section adds to its row without moving it", () => {
@@ -101,9 +101,9 @@ describe("layout", () => {
     expect(main(s).loose.map((r) => r.name)).toEqual(["Test Bolt", "Test Elf", "Test Bear"]);
     const added = addCategory(s, "main", "Creatures");
     s = moveCategory(added.state, "main", added.id, 0);
-    expect(main(s).categories.map((c) => c.name)).toEqual(["Creatures", "Lands"]);
+    expect(main(s).categories.map((c) => c.name)).toEqual(["Creatures", "Lands", "Stuff"]);
     s = deleteCategory(s, "main", added.id);
-    expect(main(s).categories.map((c) => c.name)).toEqual(["Lands"]);
+    expect(main(s).categories.map((c) => c.name)).toEqual(["Lands", "Stuff"]);
   });
 
   it("sorts a category", () => {

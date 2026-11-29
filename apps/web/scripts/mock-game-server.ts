@@ -52,15 +52,19 @@ function seatFromToken(id: string, token: string) {
   return { m, seat: t.seat };
 }
 
-async function endGame(m: Live, winnerSeat: number, reason: string) {
-  m.wins.set(winnerSeat, (m.wins.get(winnerSeat) ?? 0) + 1);
-  const winner = m.spec.players.find((p) => p.seat === winnerSeat)!.name;
-  const log = [...m.log, `Game ${m.game}: ${winner} wins (${reason}).`];
-  await post(m, { type: "game_ended", game: m.game, winnerSeat, reason, log });
+/** Ends the current game (`winnerSeat` null: drawn). A match has no draws: it ends when a player has won more than half of its
+ * games, or when "best of" games have been played and one player leads; otherwise another game is played. */
+async function endGame(m: Live, winnerSeat: number | null, reason: string) {
+  if (winnerSeat !== null) m.wins.set(winnerSeat, (m.wins.get(winnerSeat) ?? 0) + 1);
+  const winner = winnerSeat === null ? null : m.spec.players.find((p) => p.seat === winnerSeat)!.name;
+  const log = [...m.log, winner ? `Game ${m.game}: ${winner} wins (${reason}).` : `Game ${m.game}: drawn.`];
+  await post(m, { type: "game_ended", game: m.game, winnerSeat, reason: winnerSeat === null ? "draw" : reason, log });
   m.log = [];
-  if ((m.wins.get(winnerSeat) ?? 0) > m.spec.bestOf / 2) {
+  const [a, b] = m.spec.players.map((p) => m.wins.get(p.seat) ?? 0) as [number, number];
+  const lead = a === b ? null : a > b ? m.spec.players[0]!.seat : m.spec.players[1]!.seat;
+  if (Math.max(a, b) > m.spec.bestOf / 2 || (m.game >= m.spec.bestOf && lead !== null)) {
     m.over = true;
-    await post(m, { type: "match_ended", winnerSeat, reason });
+    await post(m, { type: "match_ended", winnerSeat: lead, reason: winnerSeat === null ? "draw" : reason });
   } else {
     m.game++;
   }
@@ -69,7 +73,7 @@ async function endGame(m: Live, winnerSeat: number, reason: string) {
 const PAGE = `<!doctype html><meta charset="utf-8"><title>Mock match</title>
 <style>body{font:16px system-ui;background:#14151a;color:#e6e7ec;padding:24px}button{font:inherit;margin-right:8px}</style>
 <h1>Mock match</h1><p id="who"></p><p id="state"></p>
-<p><button id="win">Win this game</button><button id="concede">Concede this game</button></p>
+<p><button id="win">Win this game</button><button id="concede">Concede this game</button><button id="draw">Draw this game</button></p>
 <p><a id="back">Back to the match page</a></p>
 <script>
 const id = location.pathname.split("/").pop();
@@ -82,9 +86,9 @@ async function refresh() {
   document.getElementById("who").textContent = "You are seat " + s.seat + " (" + s.name + ")";
   document.getElementById("state").textContent = s.over ? "Match over." : (s.connected < s.seats ? "Waiting for your opponent to connect." : "Game " + s.game + " · wins " + s.wins);
   document.getElementById("back").href = s.returnUrl;
-  for (const b of ["win", "concede"]) document.getElementById(b).disabled = s.over || s.connected < s.seats;
+  for (const b of ["win", "concede", "draw"]) document.getElementById(b).disabled = s.over || s.connected < s.seats;
 }
-for (const b of ["win", "concede"]) document.getElementById(b).onclick = () => api("/action", { action: b }).then(refresh);
+for (const b of ["win", "concede", "draw"]) document.getElementById(b).onclick = () => api("/action", { action: b }).then(refresh);
 api("/connect").then(refresh); setInterval(refresh, 1000);
 </script>`;
 
@@ -124,6 +128,7 @@ createServer(async (req, res) => {
       const other = m.spec.players.find((p) => p.seat !== seat)!.seat;
       if (b?.action === "win") await endGame(m, seat, "game_loss");
       if (b?.action === "concede") await endGame(m, other, "concede");
+      if (b?.action === "draw") await endGame(m, null, "draw");
     }
     const me = m.spec.players.find((p) => p.seat === seat)!;
     return send(res, 200, {

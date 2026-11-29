@@ -2,12 +2,14 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { artLabel, FORMATS, getFormat, validate, type StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
-import { deck, deckVersion, match, matchGame, matchPlayer, openGame, queueEntry, user } from "@/db/schema";
+import { deck, deckVersion, leagueRun, match, matchGame, matchPlayer, openGame, queueEntry, tournament, user } from "@/db/schema";
 import { findCard } from "./cards";
 import { eventsUrl, gameServer, siteUrl, type GameDeckCard } from "./game-server";
+import { afterLeagueMatch, joinLeagueQueue, myRun, type MyRun } from "./leagues";
 import { isAway, onlineIds, playChanged } from "./play-bus";
 import { AWAY_MS, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS } from "./play-config";
 import { READY_SECONDS } from "./tournament-config";
+import { rateMatch } from "./ratings";
 import { tournamentStrip, type TournamentStrip } from "./tournaments";
 
 export class PlayError extends Error {
@@ -87,13 +89,15 @@ export async function activeMatchId(db: Conn, userId: string): Promise<string | 
   return row?.id ?? null;
 }
 
-async function assertFree(db: Conn, userId: string) {
+export async function assertFree(db: Conn, userId: string) {
   if (await activeMatchId(db, userId)) throw new PlayError("Finish your current match first.", 409);
 }
 
 export interface Seat {
   userId: string;
   deck: UsableDeck;
+  /** League matches: the run played. */
+  runId?: string;
 }
 
 export interface MatchSpec {
@@ -115,7 +119,7 @@ export async function recordMatch(tx: Tx, spec: MatchSpec, seats: Seat[]): Promi
     id, format: spec.format, bestOf: spec.bestOf, clock: spec.clock, source: spec.source, queue: spec.queue ?? null, rated: spec.rated ?? false, status: "starting",
     tournamentId: spec.tournament?.id ?? null, roundNo: spec.tournament?.round ?? null, tableNo: spec.tournament?.table ?? null,
   });
-  await tx.insert(matchPlayer).values(seats.map((s, i) => ({ matchId: id, seat: i + 1, userId: s.userId, name: names.get(s.userId) ?? "?", deckId: s.deck.deckId, deckVersionId: s.deck.versionId })));
+  await tx.insert(matchPlayer).values(seats.map((s, i) => ({ matchId: id, seat: i + 1, userId: s.userId, name: names.get(s.userId) ?? "?", deckId: s.deck.deckId, deckVersionId: s.deck.versionId, leagueRunId: s.runId ?? null })));
   await tx.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.status, "open"), inArray(openGame.hostId, ids)));
   await tx.delete(queueEntry).where(inArray(queueEntry.userId, ids));
   return id;
@@ -274,6 +278,7 @@ export async function joinQueue(db: Db, userId: string, queueId: string, deckId:
   const q = queueById(queueId);
   if (!q) throw new PlayError("Unknown queue.", 404);
   if (!q.open) throw new PlayError(`${q.label} play hasn't started yet.`, 409);
+  if (q.source === "league") return joinLeagueQueue(db, userId);
   await assertFree(db, userId);
   const mine = await usableDeck(db, userId, deckId, q.format, true);
   const matchId = await db.transaction(async (tx) => {
@@ -348,7 +353,9 @@ export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
       if (finished) {
         await tx.update(matchPlayer).set({ result: e.winnerSeat === null ? "draw" : sql`case when ${matchPlayer.seat} = ${e.winnerSeat} then 'win' else 'loss' end` })
           .where(eq(matchPlayer.matchId, m.id));
+        if (m.rated && e.winnerSeat !== null) await rateMatch(tx, m.id);
       }
+      if (m.source === "league") await afterLeagueMatch(tx, m.id);
     });
   } else {
     throw new PlayError("Unknown event type.");
@@ -373,6 +380,8 @@ export interface PlayState {
     username: string | null;
     queue: { id: string; since: string } | null;
     match: { id: string; status: string; opponent: string } | null;
+    /** The league run in progress. */
+    leagueRun: MyRun | null;
   };
 }
 
@@ -407,7 +416,7 @@ export async function playState(db: Db, viewerId: string | null): Promise<PlaySt
       .where(and(eq(match.id, mid), or(isNull(matchPlayer.userId), ne(matchPlayer.userId, viewerId))));
     current = { id: mid, status: row?.status ?? "starting", opponent: row?.opponent ?? "?" };
   }
-  return { online, queues, playing, games, tournaments, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current } };
+  return { online, queues, playing, games, tournaments, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current, leagueRun: await myRun(db, viewerId) } };
 }
 
 export interface MatchView {
@@ -417,36 +426,54 @@ export interface MatchView {
   clock: string;
   source: string;
   rated: boolean;
+  legacy: boolean;
   status: string;
   winnerSeat: number | null;
   endReason: string | null;
   tournamentId: string | null;
+  tournamentName: string | null;
+  /** Old matches: the Challonge page of the tournament. */
+  challongeUrl: string | null;
   roundNo: number | null;
   createdAt: Date;
   finishedAt: Date | null;
-  players: { seat: number; userId: string | null; name: string; username: string | null; deckId: string; deckName: string; deckVisibility: string; deckOwnerId: string | null; versionNo: number; gamesWon: number; result: string | null }[];
+  players: {
+    seat: number; userId: string | null; name: string; username: string | null; deckId: string | null; deckName: string | null; deckVisibility: string;
+    deckOwnerId: string | null; versionNo: number | null; gamesWon: number; result: string | null; shownBefore: number | null; shownAfter: number | null;
+    /** League matches: the run has ended, so its deck is public. */
+    runEnded: boolean;
+  }[];
   games: { gameNo: number; winnerSeat: number | null; reason: string; log: string[] }[];
 }
 
 export async function getMatch(db: Db, id: string): Promise<MatchView | null> {
-  const [m] = await db.select().from(match).where(eq(match.id, id));
-  if (!m) return null;
+  const [row] = await db
+    .select({ m: match, tournamentName: tournament.name, legacy: tournament.legacy })
+    .from(match)
+    .leftJoin(tournament, eq(tournament.id, match.tournamentId))
+    .where(eq(match.id, id));
+  if (!row) return null;
+  const { m } = row;
   const players = await db
     .select({
       seat: matchPlayer.seat, userId: matchPlayer.userId, name: matchPlayer.name, username: user.username, deckId: matchPlayer.deckId,
       deckName: deck.name, deckVisibility: deck.visibility, deckOwnerId: deck.ownerId, deckDeleted: deck.deletedAt, versionNo: deckVersion.versionNo,
-      gamesWon: matchPlayer.gamesWon, result: matchPlayer.result,
+      gamesWon: matchPlayer.gamesWon, result: matchPlayer.result, shownBefore: matchPlayer.shownBefore, shownAfter: matchPlayer.shownAfter,
+      runStatus: leagueRun.status,
     })
     .from(matchPlayer)
-    .innerJoin(deck, eq(deck.id, matchPlayer.deckId))
-    .innerJoin(deckVersion, eq(deckVersion.id, matchPlayer.deckVersionId))
+    .leftJoin(deck, eq(deck.id, matchPlayer.deckId))
+    .leftJoin(deckVersion, eq(deckVersion.id, matchPlayer.deckVersionId))
     .leftJoin(user, eq(user.id, matchPlayer.userId))
+    .leftJoin(leagueRun, eq(leagueRun.id, matchPlayer.leagueRunId))
     .where(eq(matchPlayer.matchId, id))
     .orderBy(asc(matchPlayer.seat));
   const games = await db.select().from(matchGame).where(eq(matchGame.matchId, id)).orderBy(asc(matchGame.gameNo));
   return {
     ...m,
-    players: players.map(({ deckDeleted, ...p }) => ({ ...p, deckVisibility: deckDeleted ? "deleted" : p.deckVisibility })),
+    tournamentName: row.tournamentName,
+    challongeUrl: row.legacy?.challongeUrl ?? null,
+    players: players.map(({ deckDeleted, runStatus, ...p }) => ({ ...p, deckVisibility: !p.deckId ? "none" : deckDeleted ? "deleted" : p.deckVisibility ?? "private", runEnded: runStatus === "ended" })),
     games: games.map((g) => ({ gameNo: g.gameNo, winnerSeat: g.winnerSeat, reason: g.reason, log: g.log })),
   };
 }
@@ -463,14 +490,22 @@ export interface HistoryRow {
   opponent: string;
   opponentUsername: string | null;
   createdAt: Date;
+  /** Tournament matches: the tournament, and the Challonge page of an old one. */
+  tournamentId: string | null;
+  tournamentName: string | null;
+  challongeUrl: string | null;
+  /** Rated matches: the shown rating before and after. */
+  shownBefore: number | null;
+  shownAfter: number | null;
 }
 
 /** The user's matches, newest first. */
 export async function matchHistory(db: Db, userId: string, limit = 50): Promise<HistoryRow[]> {
   const rows = await db
-    .select({ m: match, me: matchPlayer })
+    .select({ m: match, me: matchPlayer, tournamentName: tournament.name, legacy: tournament.legacy })
     .from(matchPlayer)
     .innerJoin(match, eq(match.id, matchPlayer.matchId))
+    .leftJoin(tournament, eq(tournament.id, match.tournamentId))
     .where(eq(matchPlayer.userId, userId))
     .orderBy(desc(match.createdAt))
     .limit(limit);
@@ -480,11 +515,12 @@ export async function matchHistory(db: Db, userId: string, limit = 50): Promise<
     .from(matchPlayer)
     .leftJoin(user, eq(user.id, matchPlayer.userId))
     .where(inArray(matchPlayer.matchId, rows.map((r) => r.m.id)));
-  return rows.map(({ m, me }) => {
+  return rows.map(({ m, me, tournamentName, legacy }) => {
     const o = others.find((x) => x.matchId === m.id && x.seat !== me.seat);
     return {
       id: m.id, format: m.format, bestOf: m.bestOf, source: m.source, status: m.status, result: me.result, gamesWon: me.gamesWon,
       opponentGames: o?.gamesWon ?? 0, opponent: o?.name ?? "?", opponentUsername: o?.username ?? null, createdAt: m.createdAt,
+      tournamentId: m.tournamentId, tournamentName, challongeUrl: legacy?.challongeUrl ?? null, shownBefore: me.shownBefore, shownAfter: me.shownAfter,
     };
   });
 }

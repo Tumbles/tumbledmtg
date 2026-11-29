@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 function outcome(m: MatchView): string {
   const seatName = (seat: number | null) => m.players.find((p) => p.seat === seat)?.name ?? "?";
-  const reason = m.endReason ? REASON_LABELS[m.endReason] ?? m.endReason : "";
+  const reason = m.endReason && !m.legacy ? REASON_LABELS[m.endReason] ?? m.endReason : "";
   if (m.status === "starting") return "Waiting for both players to connect.";
   if (m.status === "playing") return `In progress · ${m.players.map((p) => p.gamesWon).join("–")}`;
   if (m.status === "aborted") return `No result${reason ? `: ${reason}` : ""}.`;
@@ -43,20 +43,27 @@ export default async function MatchPage({ params }: { params: Params }) {
         {getFormat(m.format).name} · Best of {m.bestOf} · {clockById(m.clock)?.label ?? m.clock} · {SOURCE_LABELS[m.source] ?? m.source}
         {m.rated && " · rated"} · {m.createdAt.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
       </p>
-      {m.tournamentId && <p className="small"><Link href={`/tournaments/${m.tournamentId}`}>Tournament page</Link> · round {m.roundNo}</p>}
+      {m.tournamentId && (
+        <p className="small">
+          <Link href={`/tournaments/${m.tournamentId}`}>{m.tournamentName ?? "Tournament page"}</Link> · round {m.roundNo}
+          {m.challongeUrl && <> · <a href={m.challongeUrl} rel="noopener">Challonge</a></>}
+        </p>
+      )}
       <p className="outcome">{outcome(m)}</p>
       <MatchActions id={m.id} player={player} status={m.status} />
       <table className="deck-table">
-        <thead><tr><th>Player</th><th>Deck</th><th>Games</th><th /></tr></thead>
+        <thead><tr><th>Player</th><th>Deck</th><th>Games</th><th />{m.rated && <th>Rating</th>}</tr></thead>
         <tbody>
           {m.players.map((p) => {
-            const showDeck = p.deckVisibility === "public" || p.deckVisibility === "unlisted" || (m.source === "tournament" && p.deckVisibility !== "deleted") || (me && me.id === p.deckOwnerId && p.deckVisibility !== "deleted");
+            const live = p.deckVisibility !== "deleted" && p.deckVisibility !== "none";
+            const showDeck = p.deckId && (p.deckVisibility === "public" || p.deckVisibility === "unlisted" || (m.source === "tournament" && live) || (m.source === "league" && p.runEnded && live) || (me && me.id === p.deckOwnerId && live));
             return (
               <tr key={p.seat}>
                 <td>{p.username ? <Link href={`/players/${p.username}`}>{p.name}</Link> : p.name}</td>
-                <td>{showDeck ? <Link href={`/decks/${p.deckId}?v=${p.versionNo}`}>{p.deckName}</Link> : <span className="muted">{p.deckVisibility === "deleted" ? "Deleted deck" : "Private deck"}</span>}</td>
+                <td>{showDeck ? <Link href={`/decks/${p.deckId}?v=${p.versionNo}`}>{p.deckName}</Link> : p.deckVisibility === "none" ? <span className="muted">No deck record</span> : <span className="muted">{p.deckVisibility === "deleted" ? "Deleted deck" : "Private deck"}</span>}</td>
                 <td>{p.gamesWon}</td>
                 <td>{p.result === "win" ? "Won" : p.result === "loss" ? "Lost" : p.result === "draw" ? "Draw" : ""}</td>
+                {m.rated && <td className="muted">{p.shownBefore !== null && p.shownAfter !== null ? `${p.shownBefore} → ${p.shownAfter} (${p.shownAfter - p.shownBefore >= 0 ? "+" : ""}${p.shownAfter - p.shownBefore})` : ""}</td>}
               </tr>
             );
           })}

@@ -8,6 +8,7 @@ import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
 import { cardPictureUrl, findCard } from "@/lib/cards";
 import { getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
+import { deckTrophies, monthLabel } from "@/lib/leagues";
 import { currentUser } from "@/lib/session";
 
 type Params = Promise<{ id: string }>;
@@ -34,6 +35,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const state = fromList(d.list, d.format);
   const v = validate(format, countedEntries(state), findCard);
   const versions = await versionInfo(getDb(), d.list.entries).catch(() => new Map<number, VersionInfo>());
+  const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
 
   const line = (section: string, row: Row) => {
@@ -72,6 +74,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         {format.name} · by {d.owner} · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
         {d.visibility !== "public" && ` · ${d.visibility}`}
       </p>
+      {trophies.length > 0 && <p>{"🏆"} 5–0 in the <Link href="/league">league</Link>: {trophies.map((t, i) => <span key={t}>{i > 0 && ", "}<Link href={`/league/${t}`}>{monthLabel(t)}</Link></span>)}</p>}
       {!d.current && <p className="banner">Version {d.versionNo}, as played in a match. <Link href={`/decks/${d.id}`}>Current version</Link></p>}
       {d.description && <p className="description">{d.description}</p>}
       <p className="small">

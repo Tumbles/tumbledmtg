@@ -29,6 +29,7 @@ export function PlayNotice() {
     try { on = localStorage.getItem(ALERT_KEY) === "1" && Notification.permission === "granted"; } catch {}
     if (!on) return;
     for (const q of QUEUES) {
+      if (q.source === "league" && !s.me.leagueRun) continue; // league alerts are for players with a run in progress
       if ((s.queues[q.id]?.waiting ?? 0) > (before[q.id] ?? 0)) new Notification(`Someone is looking for a ${q.label.toLowerCase()} game`, { body: "Play from the play menu.", tag: q.id });
     }
   }, [s]);

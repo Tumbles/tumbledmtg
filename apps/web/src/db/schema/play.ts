@@ -1,6 +1,7 @@
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { deck, deckVersion } from "./decks";
+import { leagueRun, legacyPlayer } from "./ratings";
 
 /**
  * A match on the game server. status: starting (sent to the game server, waiting for both players)
@@ -27,6 +28,8 @@ export const match = pgTable(
     tournamentId: text("tournament_id"),
     roundNo: integer("round_no"),
     tableNo: integer("table_no"),
+    /** An old Challonge match (no decks, no game logs; may be a draw). */
+    legacy: boolean("legacy").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
@@ -43,11 +46,19 @@ export const matchPlayer = pgTable(
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     /** Display name when the match was made. */
     name: text("name").notNull(),
-    deckId: text("deck_id").notNull().references(() => deck.id),
-    deckVersionId: integer("deck_version_id").notNull().references(() => deckVersion.id),
+    /** Null for an old Challonge match. */
+    deckId: text("deck_id").references(() => deck.id),
+    deckVersionId: integer("deck_version_id").references(() => deckVersion.id),
     gamesWon: integer("games_won").notNull().default(0),
     /** win, loss or draw once the match is finished. */
     result: text("result"),
+    /** League matches: the run played. */
+    leagueRunId: text("league_run_id").references(() => leagueRun.id, { onDelete: "set null" }),
+    /** Old Challonge matches of a player without an account. */
+    legacyPlayerId: text("legacy_player_id").references(() => legacyPlayer.id),
+    /** Rated matches: the shown rating (lib/glicko.ts) before and after, rewritten by every rating recompute. */
+    shownBefore: integer("shown_before"),
+    shownAfter: integer("shown_after"),
   },
   (t) => [primaryKey({ columns: [t.matchId, t.seat] }), index("match_player_user").on(t.userId)],
 );
@@ -95,5 +106,7 @@ export const queueEntry = pgTable("queue_entry", {
   queue: text("queue").notNull(),
   deckId: text("deck_id").notNull().references(() => deck.id),
   deckVersionId: integer("deck_version_id").notNull().references(() => deckVersion.id),
+  /** League queue: the run waiting. */
+  leagueRunId: text("league_run_id").references(() => leagueRun.id, { onDelete: "cascade" }),
   joinedAt: timestamp("joined_at", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -138,6 +138,8 @@ label.check { display: inline-flex; gap: 8px; align-items: center; color: var(--
 .deck-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
 .deck-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 6px 10px; border-radius: 0; cursor: pointer; }
 .deck-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.deck-tabs a { color: var(--muted); padding: 6px 10px; border-bottom: 2px solid transparent; text-decoration: none; }
+.deck-tabs a.on { color: var(--text); border-bottom-color: var(--accent); }
 .deck-filter { width: 100%; }
 .deck-choice legend { color: var(--muted); font-size: 14px; margin-bottom: 4px; }
 .deck-choice label { display: flex; gap: 10px; align-items: center; color: var(--text); font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }

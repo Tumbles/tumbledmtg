@@ -8,6 +8,7 @@ import * as P from "./pairing";
 import { displayName, PlayError, recordMatch, sendMatch, usableDeck, type Tx } from "./play";
 import { playChanged } from "./play-bus";
 import { PLAY_FORMATS } from "./play-config";
+import { rateMatch, ratingsFor } from "./ratings";
 import {
   CHECK_IN_MS, MIN_PLAYERS, NEXT_ROUND_MS, REMOVE_MISSING_MS, swissRoundsFor, TOURNAMENT_BEST_OF, TOURNAMENT_CLOCK, TOURNAMENT_TZ,
   VOTE_AFTER_MS, WEEKLY_LEAD_MS,
@@ -240,6 +241,7 @@ export async function setResult(db: Db, actorId: string, id: string, matchId: st
       await tx.update(matchPlayer).set({ gamesWon: won ? winnerGames : loserGames, result: won ? "win" : "loss" })
         .where(and(eq(matchPlayer.matchId, matchId), eq(matchPlayer.seat, s.seat)));
     }
+    if (m.rated) await rateMatch(tx, matchId);
   });
   if (wasLive) await gameServer().deleteMatch(matchId).catch((e) => console.error("delete match", matchId, e));
   if (t.status === "finished") {
@@ -433,8 +435,13 @@ async function maybeStart(tx: Tx, t: T, now: number, created: string[], rng: P.R
     await tx.update(tournament).set({ status: "cancelled", cancelReason: `Fewer than ${MIN_PLAYERS} players checked in.`, finishedAt: new Date(now) }).where(eq(tournament.id, t.id));
     return true;
   }
-  // Random seeding. Seeding by rating seeds unrated players last in random order: until ratings exist (step 5), everyone is unrated.
-  const seeded = P.shuffle(checked, rng);
+  // Random seeding, or by shown rating (highest first), with unrated players last and ties in random order
+  let seeded = P.shuffle(checked, rng);
+  if (t.seeding === "rating") {
+    const shown = await ratingsFor(tx, checked.map((p) => p.userId!), t.format);
+    const of = (p: (typeof checked)[number]) => shown.get(p.userId!) ?? -Infinity;
+    seeded = seeded.map((p, i) => ({ p, i })).sort((a, b) => (of(a.p) === of(b.p) ? 0 : of(b.p) - of(a.p)) || a.i - b.i).map((x) => x.p);
+  }
   for (const [i, p] of seeded.entries()) await tx.update(tournamentPlayer).set({ seed: i + 1 }).where(eq(tournamentPlayer.id, p.id));
   const structure = t.kind === "weekly" && seeded.length === 3 ? "round_robin" : t.structure;
   await tx.update(tournament).set({ status: "running", structure, startedAt: new Date(now) }).where(eq(tournament.id, t.id));

@@ -51,6 +51,7 @@ Every call carries `Authorization: Bearer <GAME_SERVER_SECRET>`. Anything else g
 ```
 
 - `clock`: each player's time for the whole match, shared by all its games. It runs while the engine waits for that player's decision, including sideboarding between games. `null` means no clock. A player whose time runs out loses the match (`timeout`).
+- `bestOf`: 1 or 3. A match never ends drawn. It ends when a player has won more than half of `bestOf` games, or when at least `bestOf` games have been played and one player has won more games than the other. Otherwise the players play another game, until one player leads or a clock runs out. After a drawn game, the player who chose who plays first in that game chooses again (without choosing built, the same player plays first).
 - `readySeconds`: tournament matches only; `null` otherwise. The client shows a countdown of this length from the moment the match is created, with a Ready button for each player. Game 1 starts when both players have pressed Ready or when the countdown ends, whichever is first; clocks don't run before then. With `null`, game 1 starts when every seat has connected.
 - `disconnectSeconds`: a player who is disconnected this long in a row loses the match (`disconnect`). A player who never connects counts as disconnected from the moment the match is created, or from the end of the ready countdown when there is one. If no player has connected after this long, the match ends with no result (`abandoned`).
 - `deck`: card names as in the site's card data (`cards.json`, from `TbldPool export-site`). `art` is a basic land's version number (`Mountain|TBLD|69`); without it, use the default version. The site only sends decks that are legal and contain only implemented cards.
@@ -91,7 +92,7 @@ The client reads the token from the URL fragment (never sent to a server), remov
 
 - `match_started`: game 1 has begun (every seat has connected, or the ready countdown has ended). Send once.
 - `game_ended`: `game` counts from 1. `winnerSeat` is null for a draw. `reason` is why the game ended: `game_loss` (the loser lost by the game rules: life, poison, an empty library, an effect), `concede`, `timeout`, `disconnect` or `draw`. `log` is the game log, one line per entry, as the client shows it.
-- `match_ended`: after the last game. `winnerSeat` is null for a drawn match. `reason` is the reason of the game that decided it, or `concede` when a player conceded the match, `disconnect` (see `disconnectSeconds`), or `abandoned` when no game finished. A match that ends without any `game_ended` and without a winner is recorded with no result.
+- `match_ended`: after the last game. `winnerSeat` is null only for `abandoned`. `reason` is the reason of the game that decided it, or `concede` when a player conceded the match, `disconnect` (see `disconnectSeconds`), or `abandoned` when no game finished. A match that ends without any `game_ended` and without a winner is recorded with no result.
 
 ## Order of the game server work
 
@@ -102,6 +103,6 @@ Each item is tested before the next starts. The first five are needed before the
 3. The internal API above, with the shared secret.
 4. Seat tokens on `/ws`, replacing `?seat=N`; the client served at `/match/<id>`. The playtest page and `?seat=N` can stay behind a `-Dtbld.playtest=true` flag.
 5. Events to the site, with retries.
-6. Match clock, ready countdown and the disconnect rule.
+6. Match clock, ready countdown, the disconnect rule, and extra games instead of drawn matches (`bestOf` above).
 7. Best of 3 with sideboarding (tournament step): the client needs a sideboard screen.
 8. Duplex online (last).

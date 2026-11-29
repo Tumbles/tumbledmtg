@@ -107,14 +107,16 @@ The play menu has four entries: Custom games, Queues, League and Tournaments. Al
 
 ### Ratings and ladder
 
-- One rating per player per format, updated by every rated match from any source: ranked queue, rated challenges, league and tournament matches. Ratings change even when the ranked queue is empty.
-- Glicko-2 instead of Elo. Glicko-2 tracks how uncertain each rating is, so players with few or infrequent games move faster and are shown as provisional.
+Details: [spec-leagues.md](spec-leagues.md).
+
+- One rating per player per format, updated by every rated match: ranked queue and tournament matches. League matches, custom games and challenges are not rated (Brett, 2026-11-29). The old site's Challonge tournaments are imported as rated matches.
+- Glicko-2 instead of Elo. Glicko-2 tracks how uncertain each rating is, so players with few or infrequent games move faster. The site shows one number per player: rating minus twice its uncertainty.
 - The ladder ranks players by rating minus twice its uncertainty, which keeps players with few games off the top.
 - Ratings can be recomputed from stored match records, so the rating system can launch after online play without losing history.
 
 ### League
 
-A monthly league made of runs, modelled on [Penny Dreadful's leagu](https://pennydreadfulmagic.com/league/)[e](https://pennydreadfulmagic.com/league/). It needs only two league players online at the same time, never a full field at a set hour.
+A monthly league made of runs, modelled on [Penny Dreadful's leagu](https://pennydreadfulmagic.com/league/)[e](https://pennydreadfulmagic.com/league/). It needs only two league players online at the same time, never a full field at a set hour. Details: [spec-leagues.md](spec-leagues.md).
 
 - **Run:** a player registers a deck version and plays 5 best-of-3 matches. The deck is locked for the run; each new run can use a different deck.
 - **One run at a time.** A player can retire a run early, which ends it. After a run ends, the player can start another; there is no limit on runs per month.

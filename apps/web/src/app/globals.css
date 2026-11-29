@@ -70,7 +70,7 @@ select { background: var(--bg); color: var(--text); border: 1px solid var(--line
 .deck-table td { padding: 6px 14px 6px 0; }
 .deck-table td.bar-cell { padding-right: 12px; width: 1%; }
 .deck-table td.legal-cell { padding-right: 0; width: 1%; text-align: center; }
-.deck-table td.stars-cell { min-width: 90px; }
+.deck-table td.stars-cell { width: 1%; white-space: nowrap; padding-right: 8px; }
 .color-bar { display: flex; width: 50px; height: 15px; border-radius: 3px; overflow: hidden; background: var(--line); vertical-align: middle; }
 .color-bar > span { min-width: 0; }
 .local-decks-btn { background: none; color: var(--muted); border: 0; font-weight: 400; padding: 0; text-decoration: underline; }

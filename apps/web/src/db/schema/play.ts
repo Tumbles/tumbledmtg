@@ -21,13 +21,17 @@ export const match = pgTable(
     rated: boolean("rated").notNull().default(false),
     status: text("status").notNull(),
     winnerSeat: integer("winner_seat"),
-    /** Why the match ended: a game end reason, or abandoned, cancelled, server_error. */
+    /** Why the match ended: a game end reason, or abandoned, cancelled, server_error, organiser (result entered by an organiser). */
     endReason: text("end_reason"),
+    /** Tournament matches: the tournament (lib/tournaments.ts), round and table. */
+    tournamentId: text("tournament_id"),
+    roundNo: integer("round_no"),
+    tableNo: integer("table_no"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     startedAt: timestamp("started_at", { withTimezone: true }),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
-  (t) => [index("match_status").on(t.status, t.createdAt)],
+  (t) => [index("match_status").on(t.status, t.createdAt), index("match_tournament").on(t.tournamentId, t.roundNo)],
 );
 
 export const matchPlayer = pgTable(

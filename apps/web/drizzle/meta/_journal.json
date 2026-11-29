@@ -43,6 +43,13 @@
       "when": 1795937232583,
       "tag": "0005_deck_stars",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795947641352,
+      "tag": "0006_tournaments",
+      "breakpoints": true
     }
   ]
 }

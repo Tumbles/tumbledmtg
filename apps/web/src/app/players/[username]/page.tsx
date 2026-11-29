@@ -7,6 +7,8 @@ import { PlayButton, PlayShell } from "../../components/play/play-menu";
 import { getDb } from "@/db";
 import { deck, user } from "@/db/schema";
 import { displayName, matchHistory } from "@/lib/play";
+import { placeLabel } from "@/lib/tournament-config";
+import { placings } from "@/lib/tournaments";
 import { currentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +32,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
   const me = await currentUser();
   const db = getDb();
   const history = await matchHistory(db, u.id);
+  const results = await placings(db, u.id).catch(() => []);
   const decks = await db.select({ id: deck.id, name: deck.name, format: deck.format }).from(deck)
     .where(and(eq(deck.ownerId, u.id), eq(deck.visibility, "public"), isNull(deck.deletedAt))).orderBy(deck.name);
   return (
@@ -61,6 +64,24 @@ export default async function PlayerPage({ params }: { params: Params }) {
           </tbody>
         </table>
       ) : <p className="muted">No matches yet.</p>}
+      {results.length > 0 && (
+        <>
+          <h2>Tournaments</h2>
+          <table className="deck-table">
+            <tbody>
+              {results.map((r) => (
+                <tr key={r.tournamentId}>
+                  <td className="stars-cell">{r.stars ? <span title={`${r.stars} stars`}>{"★".repeat(Math.min(r.stars, 5))}</span> : null}</td>
+                  <td><Link href={`/tournaments/${r.tournamentId}`}>{r.name}</Link></td>
+                  <td>{placeLabel(r.placeLow, r.placeHigh)} of {r.players}</td>
+                  <td className="muted">{r.startsAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</td>
+                  <td>{r.deckId && <Link href={`/decks/${r.deckId}`}>Deck</Link>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
       <h2>Public decks</h2>
       {decks.length ? <ul>{decks.map((d) => <li key={d.id}><Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">· {getFormat(d.format).name}</span></li>)}</ul> : <p className="muted">None.</p>}
     </>

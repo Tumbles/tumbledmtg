@@ -15,6 +15,7 @@
     "cards:export": "tsx --env-file-if-exists=.env scripts/export-pool.ts",
     "cards:backfill": "tsx --env-file-if-exists=.env scripts/backfill-cards.ts",
     "legacy:import": "tsx --env-file-if-exists=.env scripts/import-legacy.ts",
+    "tournaments:import": "tsx --env-file-if-exists=.env scripts/import-tournaments.ts",
     "game:mock": "tsx --env-file-if-exists=.env scripts/mock-game-server.ts"
   },
   "dependencies": {

@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { getFormat, validate, type AutosaveInput, type DeckInput, type DeckList, type StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
-import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, legacyUser, user } from "@/db/schema";
+import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, legacyUser, tournament, tournamentPlayer, user } from "@/db/schema";
 import { findCard } from "./cards";
 
 export const AUTOSAVE_LIMIT = 50;
@@ -99,7 +99,13 @@ export interface LoadedDeck {
   list: DeckList;
 }
 
-/** A deck with its current version (or version `versionNo`), if `viewerId` may see it (owner, or not private). */
+async function registeredInStartedTournament(db: Db, versionId: number): Promise<boolean> {
+  const [r] = await db.select({ id: tournamentPlayer.id }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
+    .where(and(eq(tournamentPlayer.deckVersionId, versionId), inArray(tournament.status, ["running", "finished"]))).limit(1);
+  return Boolean(r);
+}
+
+/** A deck with its current version (or version `versionNo`), if `viewerId` may see it (owner, not private, or registered in a started tournament). */
 export async function getDeck(db: Db, id: string, viewerId: string | null, versionNo?: number): Promise<LoadedDeck | null> {
   const [row] = await db
     .select({ d: deck, v: deckVersion, owner: ownerName })
@@ -108,7 +114,9 @@ export async function getDeck(db: Db, id: string, viewerId: string | null, versi
     .leftJoin(user, eq(user.id, deck.ownerId))
     .leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId))
     .where(and(eq(deck.id, id), isNull(deck.deletedAt)));
-  if (!row || (row.d.visibility === "private" && (!viewerId || row.d.ownerId !== viewerId))) return null;
+  if (!row) return null;
+  // A private deck is its owner's, except for a version registered in a tournament that has started (its decklist is public)
+  if (row.d.visibility === "private" && (!viewerId || row.d.ownerId !== viewerId) && !(await registeredInStartedTournament(db, row.v.id))) return null;
   const { d, v } = row;
   return {
     id: d.id, ownerId: d.ownerId, owner: row.owner, name: d.name, format: d.format, visibility: d.visibility, description: d.description,

@@ -69,9 +69,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("online play (needs TEST_DATABAS
   });
 
   it("refuses decks that can't be played online, and other players' decks", async () => {
-    await expect(p.createOpenGame(db, "a", { format: "standard", bestOf: 1, clock: "25", deckId: decks.offline! })).rejects.toThrow(/Can't be played online yet: Test Giant/);
-    await expect(p.createOpenGame(db, "a", { format: "standard", bestOf: 1, clock: "25", deckId: decks.b! })).rejects.toThrow(/saved decks/);
-    await expect(p.createOpenGame(db, "a", { format: "duplex", bestOf: 1, clock: "25", deckId: decks.a! })).rejects.toThrow(/format/);
+    await expect(p.createOpenGame(db, "a", { format: "standard", bestOf: 1, clock: "10", deckId: decks.offline! })).rejects.toThrow(/Can't be played online yet: Test Giant/);
+    await expect(p.createOpenGame(db, "a", { format: "standard", bestOf: 1, clock: "10", deckId: decks.b! })).rejects.toThrow(/saved decks/);
+    await expect(p.createOpenGame(db, "a", { format: "duplex", bestOf: 1, clock: "10", deckId: decks.a! })).rejects.toThrow(/format/);
   });
 
   it("plays a custom game with a password from creation to result", async () => {
@@ -83,7 +83,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("online play (needs TEST_DATABAS
 
     expect(sent).toHaveLength(1);
     const m = sent[0]!;
-    expect(m).toMatchObject({ matchId: mid, format: "standard", bestOf: 3, clock: { seconds: 900 }, disconnectSeconds: 180 });
+    expect(m).toMatchObject({ matchId: mid, format: "standard", bestOf: 3, clock: { seconds: 900 }, disconnectSeconds: 180, readySeconds: null, sideboardSeconds: 120 });
     expect(m.players.map((x) => [x.seat, x.userId, x.name])).toEqual([[1, "a", "A"], [2, "b", "B"]]);
     expect(m.players[0]!.deck.main).toEqual([{ name: "Test Bear", count: 4 }, { name: "Test Forest", count: 56, art: 4 }]);
     expect(m.players[0]!.deck.sideboard).toEqual([{ name: "Test Elf", count: 2 }]);
@@ -143,7 +143,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("online play (needs TEST_DATABAS
     bus.resetBus();
     bus.join("b");
     await p.joinQueue(db, "a", "standard-ranked", decks.a!);
-    await p.createOpenGame(db, "b", { format: "standard", bestOf: 1, clock: "25", deckId: decks.b! });
+    await p.createOpenGame(db, "b", { format: "standard", bestOf: 1, clock: "10", deckId: decks.b! });
     await p.sweepAway(db, Date.now() + 61_000);
     expect(await db.select().from(s.queueEntry)).toEqual([]);
     expect((await p.playState(db, "c")).games).toHaveLength(1);

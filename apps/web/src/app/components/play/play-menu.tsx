@@ -3,7 +3,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import type { OpenGameView, PlayState } from "@/lib/play";
-import { CLOCKS, clockById, DEFAULT_CLOCK, PLAY_FORMATS, QUEUES, type QueueDef } from "@/lib/play-config";
+import { CLOCK_CHOICES, clockById, DEFAULT_BEST_OF, PLAY_FORMATS, QUEUES, type QueueDef } from "@/lib/play-config";
+import { STRUCTURE_LABELS } from "@/lib/tournament-config";
+import { LocalTime } from "../tournaments/local-time";
+import { TournamentButton } from "../tournaments/tournament-buttons";
 import { ALERT_KEY, call, DeckChoice, Modal, SignInGate, useGated, usePlayState } from "./play-client";
 
 const FORMAT_NAMES: Record<string, string> = { standard: "Standard", duplex: "Duplex" };
@@ -43,8 +46,8 @@ export type DialogSpec =
 export function PlayDialog({ spec, onClose }: { spec: DialogSpec; onClose: () => void }) {
   const { run, error, busy } = useAction();
   const [deckId, setDeckId] = useState("");
-  const [bestOf, setBestOf] = useState(1);
-  const [clock, setClock] = useState(DEFAULT_CLOCK);
+  const [bestOf, setBestOf] = useState(DEFAULT_BEST_OF);
+  const [clock, setClock] = useState(CLOCK_CHOICES[DEFAULT_BEST_OF]!.default);
   const [password, setPassword] = useState("");
   const settings = spec.kind === "create" || spec.kind === "challenge";
   const game = spec.kind === "join" || spec.kind === "accept" ? spec.game : null;
@@ -68,14 +71,14 @@ export function PlayDialog({ spec, onClose }: { spec: DialogSpec; onClose: () =>
         {settings && (
           <div className="settings">
             <label>Games
-              <select value={bestOf} onChange={(e) => setBestOf(Number(e.target.value))}>
-                <option value={1}>Best of 1</option>
+              <select value={bestOf} onChange={(e) => { const b = Number(e.target.value); setBestOf(b); setClock(CLOCK_CHOICES[b]!.default); }}>
                 <option value={3}>Best of 3</option>
+                <option value={1}>Best of 1</option>
               </select>
             </label>
             <label>Clock
               <select value={clock} onChange={(e) => setClock(e.target.value)}>
-                {CLOCKS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                {CLOCK_CHOICES[bestOf]!.ids.map((id) => <option key={id} value={id}>{clockById(id)!.label}</option>)}
               </select>
             </label>
             {spec.kind === "create" && <label>Password <input type="text" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="None" maxLength={100} /></label>}
@@ -241,11 +244,26 @@ function CustomGames({ s }: { s: PlayState }) {
   );
 }
 
-function Tournaments() {
+function Tournaments({ s, signedIn }: { s: PlayState; signedIn: boolean }) {
   return (
     <section className="panel">
-      <h2>Tournaments</h2>
-      <p className="muted small">No tournaments scheduled yet.</p>
+      <div className="panel-head">
+        <h2>Tournaments</h2>
+        <Link className="small" href="/tournaments">Schedule</Link>
+      </div>
+      {s.tournaments.map((t) => (
+        <div key={t.id} className="game">
+          <div>
+            <Link href={`/tournaments/${t.id}`}><b>{t.name}</b></Link>
+            <div className="small muted">
+              {t.status === "running" ? "In progress" : t.status === "waiting" ? "Waiting for players" : <LocalTime iso={t.startsAt} />} · {STRUCTURE_LABELS[t.structure] ?? t.structure} · {t.players} {t.players === 1 ? "player" : "players"}
+              {t.me?.registered && " · you're in"}
+            </div>
+          </div>
+          <TournamentButton id={t.id} status={t.status} startsAt={t.startsAt} me={t.me} signedIn={signedIn} />
+        </div>
+      ))}
+      {!s.tournaments.length && <p className="muted small">No tournaments scheduled yet.</p>}
     </section>
   );
 }
@@ -281,7 +299,7 @@ function Menu({ initial }: { initial: PlayState }) {
         <div className="col main">
           <div className="queues">{QUEUES.map((q) => <QueuePanel key={q.id} q={q} s={s} />)}</div>
           <QueueAlertToggle />
-          <Tournaments />
+          <Tournaments s={s} signedIn={Boolean(s.me)} />
         </div>
         <div className="col side"><CustomGames s={s} /><Online s={s} /></div>
       </div>

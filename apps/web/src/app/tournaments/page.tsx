@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { LocalTime } from "../components/tournaments/local-time";
+import { getDb } from "@/db";
+import { currentUser } from "@/lib/session";
+import { STATUS_LABELS, STRUCTURE_LABELS } from "@/lib/tournament-config";
+import { isOrganiser, schedule, type ScheduleRow } from "@/lib/tournaments";
+
+export const metadata: Metadata = { title: "Tournaments" };
+export const dynamic = "force-dynamic";
+
+function Rows({ rows, past }: { rows: ScheduleRow[]; past?: boolean }) {
+  return (
+    <table className="deck-table">
+      <thead><tr><th>Tournament</th><th>{past ? "Date" : "Starts"}</th><th>Format</th><th>Players</th><th>{past ? "Winner" : "Status"}</th></tr></thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id}>
+            <td><Link href={`/tournaments/${r.id}`}>{r.name}</Link></td>
+            <td className="muted"><LocalTime iso={r.startsAt.toISOString()} long={past} /></td>
+            <td className="muted">{STRUCTURE_LABELS[r.structure] ?? r.structure}</td>
+            <td>{r.players}</td>
+            <td className="muted">{past ? (r.status === "cancelled" ? "Cancelled" : r.winner ?? "") : STATUS_LABELS[r.status]}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+export default async function TournamentsPage() {
+  const me = await currentUser();
+  const db = getDb();
+  const { live, past } = await schedule(db).catch(() => ({ live: [], past: [] }));
+  const organiser = await isOrganiser(db, me?.id).catch(() => false);
+  return (
+    <>
+      <div className="play-head">
+        <h1>Tournaments</h1>
+        <span className="spacer" />
+        {organiser && <Link className="button" href="/tournaments/organise">Organise</Link>}
+      </div>
+      <h2>Upcoming and running</h2>
+      {live.length ? <Rows rows={live} /> : <p className="muted">Nothing scheduled right now.</p>}
+      <h2>Past tournaments</h2>
+      {past.length ? <Rows rows={past} past /> : <p className="muted">None yet.</p>}
+    </>
+  );
+}

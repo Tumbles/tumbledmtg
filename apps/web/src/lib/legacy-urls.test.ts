@@ -17,6 +17,8 @@ describe("legacyRedirect", () => {
     expect(legacyRedirect("/decklist=TphnguJu2KJb4QliYv4J")).toBe("/decks/TphnguJu2KJb4QliYv4J");
     expect(legacyRedirect("/decklist=")).toBeNull();
     expect(legacyRedirect("/profile=abc")).toBeNull();
+    expect(legacyRedirect("/tournament=9289381")).toBe("/tournaments/challonge-9289381");
+    expect(legacyRedirect("/tournament=tbldmtgweekly07_07_20214130")).toBe("/tournaments");
     expect(legacyRedirect("/%E0%A4%A")).toBeNull();
   });
 });

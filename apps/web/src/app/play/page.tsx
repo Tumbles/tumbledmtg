@@ -6,7 +6,7 @@ import { currentUser } from "@/lib/session";
 export const metadata = { title: "Play" };
 export const dynamic = "force-dynamic";
 
-const empty: PlayState = { online: [], queues: {}, playing: 0, games: [], me: null };
+const empty: PlayState = { online: [], queues: {}, playing: 0, games: [], tournaments: [], me: null };
 
 export default async function PlayPage() {
   const me = await currentUser();

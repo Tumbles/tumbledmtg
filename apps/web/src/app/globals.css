@@ -136,3 +136,13 @@ label.check { display: inline-flex; gap: 8px; align-items: center; color: var(--
 .deck-choice label.on { border-color: var(--accent); background: #a4e3a014; }
 .deck-choice label.off { opacity: .55; cursor: default; }
 .deck-choice label .small { margin-left: auto; }
+
+/* Tournaments */
+textarea { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%; font: inherit; }
+input[type=datetime-local], input[type=time], input[type=number], select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 7px 8px; }
+.tournament-actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+.organiser-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.winner { font-weight: 700; }
+.set-result { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.set-result button { padding: 4px 10px; font-size: 14px; }
+.deck-table th { text-align: left; font-weight: 400; color: var(--muted); font-size: 13px; padding: 4px 14px 4px 0; }

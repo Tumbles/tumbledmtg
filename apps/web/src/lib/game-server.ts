@@ -16,8 +16,12 @@ export interface GameServerMatch {
   matchId: string;
   format: string;
   bestOf: number;
-  /** Per player per game; null = no clock. */
+  /** Each player's time for the whole match; null = no clock. */
   clock: { seconds: number } | null;
+  /** Tournament matches: the ready countdown before game 1. */
+  readySeconds: number | null;
+  /** Time to sideboard before each game after the first; null for best of 1. */
+  sideboardSeconds: number | null;
   disconnectSeconds: number;
   players: { seat: number; userId: string; name: string; deck: { main: GameDeckCard[]; sideboard: GameDeckCard[] } }[];
   eventsUrl: string;

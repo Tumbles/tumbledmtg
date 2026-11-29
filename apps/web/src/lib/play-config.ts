@@ -3,18 +3,32 @@
 export interface ClockPreset {
   id: string;
   label: string;
-  /** Per player per game; null = no clock. */
+  /** Each player's time for the whole match, shared by its games; null = no clock. */
   seconds: number | null;
 }
 
+/** Every clock a match can have. Old matches may have 25 or 40 (per game, before match clocks). */
 export const CLOCKS: readonly ClockPreset[] = [
-  { id: "25", label: "25 minutes", seconds: 25 * 60 },
+  { id: "5", label: "5 minutes", seconds: 5 * 60 },
+  { id: "10", label: "10 minutes", seconds: 10 * 60 },
   { id: "15", label: "15 minutes", seconds: 15 * 60 },
+  { id: "22", label: "22 minutes", seconds: 22 * 60 },
+  { id: "30", label: "30 minutes", seconds: 30 * 60 },
+  { id: "25", label: "25 minutes", seconds: 25 * 60 },
   { id: "40", label: "40 minutes", seconds: 40 * 60 },
   { id: "none", label: "No clock", seconds: null },
 ];
-export const DEFAULT_CLOCK = "25";
 export const clockById = (id: string) => CLOCKS.find((c) => c.id === id);
+
+/** The clocks custom games offer, by best of, and the default of each. */
+export const CLOCK_CHOICES: Record<number, { ids: readonly string[]; default: string }> = {
+  1: { ids: ["5", "10", "15", "none"], default: "10" },
+  3: { ids: ["15", "22", "30", "none"], default: "22" },
+};
+export const DEFAULT_BEST_OF = 3;
+
+/** Before each game after the first, each player has this long to sideboard (not counted on the clock). */
+export const SIDEBOARD_SECONDS = 120;
 
 /** A player who stays disconnected this long loses the match. */
 export const DISCONNECT_SECONDS = 180;
@@ -37,8 +51,9 @@ export interface QueueDef {
 
 /** The play menu's big buttons, equally prominent. There is no casual queue: custom games are the casual way to play. */
 export const QUEUES: readonly QueueDef[] = [
-  { id: "standard-ranked", label: "Ranked", format: "standard", bestOf: 1, clock: "25", rated: true, source: "queue", open: true },
-  { id: "standard-league", label: "League", format: "standard", bestOf: 3, clock: "25", rated: true, source: "league", open: false },
+  // Best of 3 with 22 minutes once ranked players can be expected to sideboard (spec-tournaments.md)
+  { id: "standard-ranked", label: "Ranked", format: "standard", bestOf: 1, clock: "10", rated: true, source: "queue", open: true },
+  { id: "standard-league", label: "League", format: "standard", bestOf: 3, clock: "22", rated: true, source: "league", open: false },
 ];
 export const queueById = (id: string) => QUEUES.find((q) => q.id === id);
 

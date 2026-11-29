@@ -13,6 +13,10 @@ export function legacyRedirect(pathname: string): string | null {
   const decklist = /^\/decklist=([\w-]+)$/.exec(path);
   if (decklist) return `/decks/${decklist[1]}`;
 
+  // Old tournament pages: by Challonge ID or URL name
+  const tournament = /^\/tournament=([\w-]+)$/.exec(path);
+  if (tournament) return /^\d+$/.test(tournament[1]!) ? `/tournaments/challonge-${tournament[1]}` : "/tournaments";
+
   const search = /^\/search=(.*?)(?:&pg=(\d+))?$/.exec(path);
   if (search) {
     const q = search[1] === "null" ? "" : search[1]!;

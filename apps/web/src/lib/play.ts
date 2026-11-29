@@ -6,7 +6,9 @@ import { deck, deckVersion, match, matchGame, matchPlayer, openGame, queueEntry,
 import { findCard } from "./cards";
 import { eventsUrl, gameServer, siteUrl, type GameDeckCard } from "./game-server";
 import { isAway, onlineIds, playChanged } from "./play-bus";
-import { AWAY_MS, clockById, DISCONNECT_SECONDS, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES } from "./play-config";
+import { AWAY_MS, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS } from "./play-config";
+import { READY_SECONDS } from "./tournament-config";
+import { tournamentStrip, type TournamentStrip } from "./tournaments";
 
 export class PlayError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -14,7 +16,7 @@ export class PlayError extends Error {
   }
 }
 
-type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Conn = Db | Tx;
 
 const newId = () => randomBytes(9).toString("base64url");
@@ -73,13 +75,14 @@ export function gameDeck(format: string, entries: readonly StoredEntry[]): { mai
 
 // ── Matches ──────────────────────────────────────────────────────────────
 
-/** The user's unfinished match, if any. */
+/** The user's unfinished match, if any; a tournament match first. */
 export async function activeMatchId(db: Conn, userId: string): Promise<string | null> {
   const [row] = await db
     .select({ id: match.id })
     .from(matchPlayer)
     .innerJoin(match, eq(match.id, matchPlayer.matchId))
     .where(and(eq(matchPlayer.userId, userId), inArray(match.status, ACTIVE), gt(match.createdAt, new Date(Date.now() - MATCH_STALE_MS))))
+    .orderBy(desc(sql`${match.tournamentId} is not null`), desc(match.createdAt))
     .limit(1);
   return row?.id ?? null;
 }
@@ -88,17 +91,30 @@ async function assertFree(db: Conn, userId: string) {
   if (await activeMatchId(db, userId)) throw new PlayError("Finish your current match first.", 409);
 }
 
-interface Seat {
+export interface Seat {
   userId: string;
   deck: UsableDeck;
 }
 
+export interface MatchSpec {
+  format: string;
+  bestOf: number;
+  clock: string;
+  source: string;
+  rated?: boolean;
+  queue?: string;
+  tournament?: { id: string; round: number; table: number };
+}
+
 /** Records a match and clears both players' other open games and queue entries. Call `sendMatch` after the transaction. */
-async function recordMatch(tx: Tx, spec: { format: string; bestOf: number; clock: string; source: string; rated?: boolean; queue?: string }, seats: Seat[]): Promise<string> {
+export async function recordMatch(tx: Tx, spec: MatchSpec, seats: Seat[]): Promise<string> {
   const id = newId();
   const ids = seats.map((s) => s.userId);
   const names = new Map((await tx.select({ id: user.id, name: displayName }).from(user).where(inArray(user.id, ids))).map((r) => [r.id, r.name]));
-  await tx.insert(match).values({ id, format: spec.format, bestOf: spec.bestOf, clock: spec.clock, source: spec.source, queue: spec.queue ?? null, rated: spec.rated ?? false, status: "starting" });
+  await tx.insert(match).values({
+    id, format: spec.format, bestOf: spec.bestOf, clock: spec.clock, source: spec.source, queue: spec.queue ?? null, rated: spec.rated ?? false, status: "starting",
+    tournamentId: spec.tournament?.id ?? null, roundNo: spec.tournament?.round ?? null, tableNo: spec.tournament?.table ?? null,
+  });
   await tx.insert(matchPlayer).values(seats.map((s, i) => ({ matchId: id, seat: i + 1, userId: s.userId, name: names.get(s.userId) ?? "?", deckId: s.deck.deckId, deckVersionId: s.deck.versionId })));
   await tx.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.status, "open"), inArray(openGame.hostId, ids)));
   await tx.delete(queueEntry).where(inArray(queueEntry.userId, ids));
@@ -119,6 +135,7 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
   try {
     await gameServer().createMatch({
       matchId: id, format: m.format, bestOf: m.bestOf, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
+      readySeconds: m.source === "tournament" ? READY_SECONDS : null, sideboardSeconds: m.bestOf > 1 ? SIDEBOARD_SECONDS : null,
       players: players.map((p) => ({ seat: p.seat, userId: p.userId!, name: p.name, deck: gameDeck(m.format, p.entries) })),
       eventsUrl: eventsUrl(), returnUrl: `${siteUrl()}/matches/${id}`,
     });
@@ -162,7 +179,7 @@ export interface GameInput {
 function checkSettings(format: string, bestOf: number, clock: string) {
   if (!(PLAY_FORMATS as readonly string[]).includes(format) || !(format in FORMATS)) throw new PlayError("That format can't be played online yet.");
   if (bestOf !== 1 && bestOf !== 3) throw new PlayError("Best of 1 or 3.");
-  if (!clockById(clock)) throw new PlayError("Unknown clock setting.");
+  if (!CLOCK_CHOICES[bestOf]!.ids.includes(clock)) throw new PlayError("Unknown clock setting.");
 }
 
 export async function createOpenGame(db: Db, hostId: string, input: GameInput): Promise<string> {
@@ -349,6 +366,8 @@ export interface PlayState {
   playing: number;
   /** Public open games, and challenges from or to the viewer. */
   games: OpenGameView[];
+  /** Upcoming and running tournaments, and the viewer's part in them. */
+  tournaments: TournamentStrip[];
   me: null | {
     id: string;
     username: string | null;
@@ -375,7 +394,8 @@ export async function playState(db: Db, viewerId: string | null): Promise<PlaySt
     ? or(isNull(openGame.invitedId), eq(openGame.invitedId, viewerId), eq(openGame.hostId, viewerId))
     : isNull(openGame.invitedId);
   const games = await openGameViews(db, and(eq(openGame.status, "open"), visible));
-  if (!viewerId) return { online, queues, playing, games, me: null };
+  const tournaments = await tournamentStrip(db, viewerId);
+  if (!viewerId) return { online, queues, playing, games, tournaments, me: null };
 
   const [q] = await db.select().from(queueEntry).where(eq(queueEntry.userId, viewerId));
   const [u] = await db.select({ username: user.username }).from(user).where(eq(user.id, viewerId));
@@ -387,7 +407,7 @@ export async function playState(db: Db, viewerId: string | null): Promise<PlaySt
       .where(and(eq(match.id, mid), or(isNull(matchPlayer.userId), ne(matchPlayer.userId, viewerId))));
     current = { id: mid, status: row?.status ?? "starting", opponent: row?.opponent ?? "?" };
   }
-  return { online, queues, playing, games, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current } };
+  return { online, queues, playing, games, tournaments, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current } };
 }
 
 export interface MatchView {
@@ -400,6 +420,8 @@ export interface MatchView {
   status: string;
   winnerSeat: number | null;
   endReason: string | null;
+  tournamentId: string | null;
+  roundNo: number | null;
   createdAt: Date;
   finishedAt: Date | null;
   players: { seat: number; userId: string | null; name: string; username: string | null; deckId: string; deckName: string; deckVisibility: string; deckOwnerId: string | null; versionNo: number; gamesWon: number; result: string | null }[];

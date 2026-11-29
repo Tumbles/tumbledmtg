@@ -43,13 +43,14 @@ export default async function MatchPage({ params }: { params: Params }) {
         {getFormat(m.format).name} · Best of {m.bestOf} · {clockById(m.clock)?.label ?? m.clock} · {SOURCE_LABELS[m.source] ?? m.source}
         {m.rated && " · rated"} · {m.createdAt.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
       </p>
+      {m.tournamentId && <p className="small"><Link href={`/tournaments/${m.tournamentId}`}>Tournament page</Link> · round {m.roundNo}</p>}
       <p className="outcome">{outcome(m)}</p>
       <MatchActions id={m.id} player={player} status={m.status} />
       <table className="deck-table">
         <thead><tr><th>Player</th><th>Deck</th><th>Games</th><th /></tr></thead>
         <tbody>
           {m.players.map((p) => {
-            const showDeck = p.deckVisibility === "public" || p.deckVisibility === "unlisted" || (me && me.id === p.deckOwnerId && p.deckVisibility !== "deleted");
+            const showDeck = p.deckVisibility === "public" || p.deckVisibility === "unlisted" || (m.source === "tournament" && p.deckVisibility !== "deleted") || (me && me.id === p.deckOwnerId && p.deckVisibility !== "deleted");
             return (
               <tr key={p.seat}>
                 <td>{p.username ? <Link href={`/players/${p.username}`}>{p.name}</Link> : p.name}</td>

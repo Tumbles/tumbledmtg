@@ -423,15 +423,24 @@ export default function Builder(props: BuilderProps) {
             {deckId && <Link href={`/decks/${deckId}`} className="small">Deck page</Link>}
           </div>
           <div className="line buttons">
-            <button type="button" onClick={() => void save()}>Save</button>
-            <button type="button" className="secondary" onClick={undo} disabled={hist.i === 0}>Undo</button>
-            <button type="button" className="secondary" onClick={redo} disabled={hist.i === hist.states.length - 1}>Redo</button>
+            <FileMenu items={[
+              { label: "Save", hint: "Ctrl+S", run: () => void save() },
+              "-",
+              { label: "Import…", run: () => setDialog("import") },
+              { label: "Export…", run: () => setDialog("export") },
+              { label: "Autosaves…", run: () => setDialog("autosaves") },
+            ]} />
+            <button type="button" className="secondary icon-btn" title="Undo (Ctrl+Z)" aria-label="Undo" onClick={undo} disabled={hist.i === 0}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3 2 6.5 5.5 10" /><path d="M2.5 6.5H10a3.5 3.5 0 0 1 0 7H6" /></svg>
+            </button>
+            <button type="button" className="secondary icon-btn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" onClick={redo} disabled={hist.i === hist.states.length - 1}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3 14 6.5 10.5 10" /><path d="M13.5 6.5H6a3.5 3.5 0 0 0 0 7h4" /></svg>
+            </button>
             <button type="button" className={cx("secondary sort-btn", sortMode && "active")} title="Click, then click a category to sort it. Double-click to sort the whole deck."
               onClick={() => setSortMode((m) => !m)} onDoubleClick={() => { apply((s) => sortAll(s, compare)); setSortMode(false); }}>Sort</button>
-            <button type="button" className={cx("secondary", basicsOpen && "active")} onClick={() => setBasicsOpen((o) => !o)}>Basics</button>
-            <button type="button" className="secondary" onClick={() => setDialog("import")}>Import</button>
-            <button type="button" className="secondary" onClick={() => setDialog("export")}>Export</button>
-            <button type="button" className="secondary" onClick={() => setDialog("autosaves")}>Autosaves</button>
+            <button type="button" className={cx("secondary icon-btn", basicsOpen && "active")} title="Basic lands" aria-label="Basic lands" onClick={() => setBasicsOpen((o) => !o)}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13.5 6 5l3 5.5 1.5-2.5 4 5.5z" /></svg>
+            </button>
             <button type="button" className="secondary" disabled title="Coming later">Analysis</button>
           </div>
           {validation && (
@@ -458,8 +467,7 @@ export default function Builder(props: BuilderProps) {
           </div>
         ) : (
           <div key={s.id} className="db-aside deck-lists">
-            <button type="button" className="icon collapse-side" title={`Collapse ${s.label}`} onClick={() => ctx.toggleCollapsed(s.id)}>⇥</button>
-            <SectionView ctx={ctx} def={s} />
+            <SectionView ctx={ctx} def={s} aside />
           </div>
         ),
       )}
@@ -508,6 +516,41 @@ export default function Builder(props: BuilderProps) {
 }
 
 // ---------- windows and dialogs ----------
+
+function FileMenu({ items }: { items: ("-" | { label: string; hint?: string; run: () => void })[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("mousedown", away);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("mousedown", away);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <div className="menu" ref={ref}>
+      <button type="button" className={cx("secondary", open && "active")} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>File ▾</button>
+      {open && (
+        <div className="menu-list" role="menu">
+          {items.map((it, i) =>
+            it === "-" ? (
+              <hr key={i} />
+            ) : (
+              <button key={it.label} type="button" role="menuitem" onClick={() => { setOpen(false); it.run(); }}>
+                <span>{it.label}</span>
+                {it.hint && <span className="hint">{it.hint}</span>}
+              </button>
+            ),
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {

@@ -27,6 +27,14 @@ label.radio { display: flex; gap: 6px; align-items: center; color: var(--text); 
 .db-header { padding: 10px 14px 8px; border-bottom: 1px solid var(--line); display: grid; gap: 6px; }
 .db-header .line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .db-header .buttons button { padding: 5px 12px; font-size: 13px; }
+.db-header .buttons button.icon-btn { padding: 5px 9px; display: inline-flex; align-items: center; }
+.db-header .buttons button.icon-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.menu { position: relative; }
+.menu-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 190px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 8px 24px #0008; display: grid; }
+.db-header .menu-list button { background: none; color: var(--text); border: 0; text-align: left; font-weight: 400; font-size: 13px; padding: 6px 10px; border-radius: 4px; display: flex; justify-content: space-between; gap: 18px; }
+.db-header .menu-list button:hover { background: #262a36; }
+.menu-list .hint { color: var(--muted); }
+.menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
 .deck-name { font-size: 18px !important; font-weight: 600; max-width: 360px; padding: 4px 8px !important; }
 .db-header .state { color: var(--muted); font-size: 13px; }
 .db-header .state.dirty { color: #f0c674; }
@@ -38,10 +46,12 @@ label.radio { display: flex; gap: 6px; align-items: center; color: var(--text); 
 .db-section.s-side:not(.collapsed) { flex: 0 1 auto; max-height: 40%; }
 .db-section.s-captain { flex: 0 0 auto; }
 .db-section-head { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: var(--panel); font-weight: 600; }
+.db-section-head.toggle { cursor: pointer; user-select: none; }
+.db-section-head.toggle:hover { background: #262a36; }
 .db-section-head .count { color: var(--muted); font-weight: 400; }
 .db-section-head button.link { font-size: 13px; }
-.db-section-body { padding: 4px 8px 24px; flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-content: start; gap: 0 18px; }
-.db-aside .db-section-body { grid-template-columns: 1fr; }
+.db-section-body { padding: 4px 8px 24px; flex: 1; display: flex; gap: 18px; align-items: flex-start; scrollbar-gutter: stable; }
+.db-col { flex: 1 1 0; min-width: 0; }
 .db-marker { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px; margin-top: 6px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; cursor: pointer; }
 .db-marker .name { flex: 1; font-weight: 600; color: var(--text); }
 .db-marker .tools { visibility: hidden; }
@@ -53,8 +63,6 @@ label.radio { display: flex; gap: 6px; align-items: center; color: var(--text); 
 .empty { padding: 8px; }
 .db-aside { width: 280px; flex: none; border-left: 1px solid var(--line); display: flex; flex-direction: column; position: relative; min-height: 0; }
 .db-aside .db-section { flex: 1; border-bottom: 0; }
-.db-aside .db-section-head { padding-right: 30px; }
-.collapse-side { position: absolute; right: 4px; top: 8px; z-index: 2; }
 .db-strip { width: 28px; flex: none; border-left: 1px solid var(--line); background: var(--panel); cursor: pointer; display: flex; justify-content: center; padding-top: 10px; }
 .db-strip span { writing-mode: vertical-rl; color: var(--muted); font-size: 13px; }
 .basics-window { position: fixed; z-index: 30; left: 340px; right: 300px; bottom: 16px; max-height: 46vh; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px #000a; }

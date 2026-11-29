@@ -20,8 +20,9 @@ Items marked **(default)** were chosen without Brett's input and can be changed 
 +------------------+-----------------------------+-----------+
 ```
 
-- **Pool** on the left, **deck** in the middle, **maybeboard** on the right. The maybeboard panel collapses sideways to a thin strip at the side of the screen.
+- **Pool** on the left, **deck** in the middle, **maybeboard** on the right. The maybeboard panel collapses sideways to a thin strip at the side of the screen. Its collapse arrow (▸) is at the left of its header, and is the same kind of arrow as the sideboard's.
 - The sideboard section collapses downwards to its header row, and the main deck then uses the freed height.
+- Clicking anywhere on the sideboard header or the maybeboard header collapses or expands it; the arrow is only an indicator. The "+ Category" button on those headers does not toggle.
 - All lists are text rows: count (deck only), card name, and mana cost as mana symbols.
 - Hovering a row in any list shows the card picture in a popup beside the cursor.
 
@@ -39,7 +40,8 @@ A format defines the deck's sections. For Standard these are Main, Sideboard (at
 
 - Each section contains user-made **categories**. Each card row belongs to at most one category.
 - A category is shown as a marker row (its name and card count) followed by its cards.
-- Cards that are not in a category are shown at the top of the section, under no marker. **(default)**
+- Cards that are not in a category are shown at the top of the section's first column, under no marker. **(default)**
+- **Stable layout:** a section's categories are stacked in as many columns as fit its width (at least 260 px each). The category at position *i* in the section's order is always in column *i* mod *n*, below the categories before it in that column. Adding or removing cards, or showing or hiding the uncategorised cards, therefore moves only the categories below the change in the same column; no category switches columns until the user reorders categories or the width changes the number of columns. **(default)**
 - A new deck starts with one category, **Lands**, in the main deck.
 - Categories can be created, renamed, deleted and dragged to reorder them. Deleting a category leaves its cards uncategorised. **(default: the controls for these actions)**
 - A section has one row per card. Adding a card that is already in the section adds a copy to its existing row and does not move that row. **(default)**
@@ -75,14 +77,17 @@ A format defines the deck's sections. For Standard these are Main, Sideboard (at
 
 ## Basic lands
 
-- A **Basics** button in the deck header opens a window with one tab per basic land type. Each tab is a scrollable gallery of that land's arts.
+- A **Basics** button in the deck header (a mountain symbol, titled "Basic lands") opens a window with one tab per basic land type. Each tab is a scrollable gallery of that land's arts.
 - Double-clicking an art adds one copy of that art, to the same destination as a double-click in the pool. Dragging an art into the deck also works. **(default)**
 - The deck shows one row per basic land type (for example "Plains", with the total count). An arrow on the row expands a list of subtotal rows, one per art (for example "Plains 32 ×5", "Plains 04 ×3").
 - Add and remove actions on a subtotal row act on that art. On the collapsed row they act on the art with the highest count. **(default)**
 
 ## Deck header
 
-Deck name, format, visibility, validity status, and the buttons Save, Undo, Redo, Sort, Basics, Import, Export, Autosaves and Analysis.
+Deck name, format, visibility, validity status, and the buttons File, Undo, Redo, Sort, Basics and Analysis.
+
+- **File** opens a menu with Save (`Ctrl+S`), Import, Export and Autosaves.
+- **Undo**, **Redo** and **Basics** are symbols (arrows and a mountain) with a hover title, not text labels.
 
 - **Validity status:** section counts (for example "Main 58/60 · Side 15/15") and a list of rule problems from the rules package, such as too few cards or too many copies. Cards that can't be played online (for example from an imported list) are marked in the deck and listed as a problem.
 - **Analysis** is shown greyed out and can't be clicked. It will later open a popup with analysis widgets. The deckbuilder shows no deck statistics on screen.

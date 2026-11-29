@@ -1,5 +1,5 @@
 "use client";
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import type { SiteCard } from "@tbld/cards";
 import { artLabel, highestArt, sectionTotal, type Category, type DeckState, type Place, type Row, type SectionDef } from "@tbld/rules";
 import { search, type IndexedCard, type SearchIndex } from "@tbld/search";
@@ -359,7 +359,30 @@ function CategoryView({ ctx, section, cat, index, isLast }: { ctx: Ctx; section:
   );
 }
 
-export function SectionView({ ctx, def }: { ctx: Ctx; def: SectionDef }) {
+const COLUMN_MIN = 260;
+const COLUMN_GAP = 18;
+
+/** How many columns of at least `COLUMN_MIN` px fit in the element; it changes with the element's width only. */
+function useColumnCount() {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  const [n, setN] = useState(1);
+  useLayoutEffect(() => {
+    if (!el) return;
+    const measure = () => {
+      const s = getComputedStyle(el);
+      const w = el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      setN(Math.max(1, Math.floor((w + COLUMN_GAP) / (COLUMN_MIN + COLUMN_GAP))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return [setEl, n] as const;
+}
+
+export function SectionView({ ctx, def, aside }: { ctx: Ctx; def: SectionDef; aside?: boolean }) {
+  const [bodyRef, columnCount] = useColumnCount();
   const sec = ctx.deck.sections[def.id];
   if (!sec) return null;
   const collapsed = Boolean(def.collapsible && ctx.collapsed[def.id]);
@@ -380,30 +403,44 @@ export function SectionView({ ctx, def }: { ctx: Ctx; def: SectionDef }) {
       ctx.drop();
     },
   });
+  /** The sideboard and the maybeboard collapse; clicking anywhere on their header toggles it. */
+  const toggles = Boolean(def.collapsible || aside);
+  // A category stays in the column it has in the list, so adding or removing cards moves only the categories below it in that column.
+  const columns: ReactNode[][] = Array.from({ length: columnCount }, () => []);
+  sec.categories.forEach((c, i) => columns[i % columnCount]!.push(
+    <CategoryView key={c.id} ctx={ctx} section={def.id} cat={c} index={i} isLast={i === sec.categories.length - 1} />,
+  ));
   return (
     <section className={cx("db-section", `s-${def.id}`, collapsed && "collapsed")}>
-      <header className="db-section-head" {...target(top)}>
-        {def.collapsible && (
-          <button type="button" className="icon" onClick={() => ctx.toggleCollapsed(def.id)} aria-label={collapsed ? `Show ${def.label}` : `Collapse ${def.label}`}>
-            {collapsed ? "▸" : "▾"}
+      <header
+        className={cx("db-section-head", toggles && "toggle")}
+        title={toggles ? (collapsed ? `Show ${def.label}` : `Collapse ${def.label}`) : undefined}
+        onClick={toggles ? () => ctx.toggleCollapsed(def.id) : undefined}
+        {...target(top)}
+      >
+        {toggles && (
+          <button type="button" className="icon" aria-label={collapsed ? `Show ${def.label}` : `Collapse ${def.label}`}>
+            {aside || collapsed ? "▸" : "▾"}
           </button>
         )}
         <span className="label">{def.label}</span>
         <span className="count">{total}{limit}</span>
         <span className="spacer" />
-        <button type="button" className="link" onClick={() => ctx.newCategory(def.id)}>+ Category</button>
+        <button type="button" className="link" onClick={(e) => { e.stopPropagation(); ctx.newCategory(def.id); }}>+ Category</button>
       </header>
       {!collapsed && (
-        <div className="db-list db-section-body" {...target(bottom)}>
-          {sec.loose.length > 0 && (
-            <div className="db-cat">
-              <Rows ctx={ctx} section={def.id} category={null} rows={sec.loose} />
+        <div className="db-list db-section-body" ref={bodyRef} {...target(bottom)}>
+          {columns.map((cats, k) => (
+            <div className="db-col" key={k}>
+              {k === 0 && sec.loose.length > 0 && (
+                <div className="db-cat">
+                  <Rows ctx={ctx} section={def.id} category={null} rows={sec.loose} />
+                </div>
+              )}
+              {cats}
+              {k === 0 && sec.loose.length === 0 && sec.categories.length === 0 && <p className="empty muted">Drag cards here</p>}
             </div>
-          )}
-          {sec.categories.map((c, i) => (
-            <CategoryView key={c.id} ctx={ctx} section={def.id} cat={c} index={i} isLast={i === sec.categories.length - 1} />
           ))}
-          {total === 0 && sec.categories.length === 0 && <p className="empty muted">Drag cards here</p>}
         </div>
       )}
     </section>

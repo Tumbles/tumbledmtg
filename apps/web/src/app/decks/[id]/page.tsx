@@ -40,13 +40,16 @@ export default async function DeckPage({ params, searchParams }: { params: Param
     const c = findCard(row.name);
     const vid = versionOf.get(`${section}:${row.name}`);
     const old = typeof vid === "number" ? versions.get(vid) : undefined;
+    // A card that has left the pool still shows as it was; an older version of a card in the pool is marked as such
+    const gone = !c && old;
     const stale = old && !old.current;
-    const pic = row.arts ? highestArt(row) : stale ? old.picture : c?.picture;
+    const pic = row.arts ? highestArt(row) : gone || stale ? old.picture : c?.picture;
+    const note = gone ? `Old card · ${month(old.validFrom)}` : stale ? `Old version · ${month(old.validFrom)}` : undefined;
     return (
-      <div key={row.id} className={v.marked.has(row.name) ? "line bad" : "line"} data-name={row.name} data-pic={cardPictureUrl(pic) ?? ""} data-note={stale ? `Old version · ${month(old.validFrom)}` : undefined}>
+      <div key={row.id} className={v.marked.has(row.name) ? "line bad" : "line"} data-name={row.name} data-pic={cardPictureUrl(pic) ?? ""} data-note={note}>
         <span className="n">{row.count}</span>
         <span className="name">{c ? <Link href={`/card/${encodeURIComponent(c.name)}`}>{row.name}</Link> : row.name}</span>
-        {c && <Mana cost={c.cost} />}
+        {(c || gone) && <Mana cost={c ? c.cost : old!.cost} />}
       </div>
     );
   };

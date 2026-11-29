@@ -189,6 +189,8 @@ export async function getAutosave(db: Db, ownerId: string, id: number) {
 
 export interface VersionInfo {
   picture: string | null;
+  /** The mana cost of that version, for a card that is no longer in the pool. */
+  cost: string;
   validFrom: string;
   current: boolean;
 }
@@ -202,5 +204,5 @@ export async function versionInfo(db: Db, entries: readonly StoredEntry[]): Prom
   const latest = await db.select({ cardId: cardVersion.cardId, max: sql<number>`max(${cardVersion.versionNo})` }).from(cardVersion)
     .where(inArray(cardVersion.cardId, [...new Set(rows.map((r) => r.cardId))])).groupBy(cardVersion.cardId);
   const maxOf = new Map(latest.map((l) => [l.cardId, Number(l.max)]));
-  return new Map(rows.map((r) => [r.id, { picture: r.data.picture, validFrom: r.validFrom, current: r.versionNo >= (maxOf.get(r.cardId) ?? 0) }]));
+  return new Map(rows.map((r) => [r.id, { picture: r.data.picture, cost: r.data.cost, validFrom: r.validFrom, current: r.versionNo >= (maxOf.get(r.cardId) ?? 0) }]));
 }

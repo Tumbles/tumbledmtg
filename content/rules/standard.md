@@ -1,6 +1,6 @@
 # TumbledMTG Rules
 
-<p class="muted">TumbledMTG rules differ from standard Magic: the Gathering rules in the following ways.</p>
+<p class="muted">TumbledMTG rules differ from standard Magic: the Gathering rules in the following ways:</p>
 
 ## Important rules
 

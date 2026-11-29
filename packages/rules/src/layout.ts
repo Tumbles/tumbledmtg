@@ -291,7 +291,7 @@ export function fromList(list: DeckList, formatId: string): DeckState {
   // Insert each group's entries in position order; merging happens in addCopy.
   for (const { e } of sorted) {
     const category = e.category === null ? null : (catIds[e.section]?.[e.category] ?? null);
-    state = addCopy(state, e.name, { section: e.section, category }, e.art === undefined ? undefined : e.art, e.count);
+    state = addCopy(state, e.name, { section: e.section, category }, e.art ?? undefined, e.count);
   }
   const f = getFormat(formatId);
   for (const s of f.sections) if (!state.sections[s.id]) state = withSection(state, s.id, { loose: [], categories: [] });

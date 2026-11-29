@@ -19,7 +19,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const q = qParam ?? "";
   const result = search(getPool().index, qParam === undefined ? DEFAULT_QUERY : q);
   // Basic lands list every art, one tile each.
-  const tiles = result.cards.flatMap((c) => (c.basicVersions?.length ? c.basicVersions.map((v) => ({ ...c, picture: v.picture })) : [c]));
+  const tiles = result.cards.flatMap((c) => (c.basicVersions?.length ? [...new Set(c.basicVersions.map((v) => v.picture))].map((picture) => ({ ...c, picture })) : [c]));
   const pages = Math.max(1, Math.ceil(tiles.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1));
   const shown = tiles.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);

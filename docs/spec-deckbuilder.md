@@ -57,13 +57,14 @@ A format defines the deck's sections. For Standard these are Main, Sideboard (at
 | Double-click a pool row | Add one copy (destination as in "Selecting a category") |
 | Drag a pool row into a section or category | Add one copy at the drop position |
 | Double-click a deck row | Add one copy |
-| Right-click a deck row | Remove one copy |
-| `+` / `-` key | Add / remove one copy of the hovered row |
+| Right-click a deck row | Remove one copy; the row stays when it reaches 0. Right-clicking a row at 0 removes it |
+| `+` / `-` key | Add / remove one copy of the hovered row (`-` removes a row at its last copy or at 0) |
 | Drag a deck row to another category in the same section | Move the row |
 | Drag a deck row to another section | Move one copy **(default)** |
-| Drag a deck row onto the pool | Remove one copy |
+| Drag a deck row onto the pool | Remove one copy; a row down to its last copy, or at 0, is removed |
 
-- Cards stay in the order in which they were placed. A row removed down to 0 copies disappears.
+- Cards stay in the order in which they were placed.
+- A row at 0 copies (after a right-click) is shown dimmed with a 0. It does not count toward section totals, the copy counts in the pool, or validity, and it is left out of exports, saves and autosaves. Adding a copy raises it to 1 in place; a basic land row at 0 remembers its last art. Dragging it into another section moves the row at 0. **(default)**
 - `Ctrl+Z` undoes and `Ctrl+Shift+Z` / `Ctrl+Y` redoes, back to the time the deck was opened. **(default)**
 
 ## Sort tool

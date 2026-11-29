@@ -97,10 +97,12 @@ function bumpArt(row: Row, art: string | null | undefined, delta: number): Row {
   const arts = [...(row.arts ?? [{ art: null, count: row.count }])];
   const key = art === undefined ? highestArt(row) : art;
   const i = arts.findIndex((a) => a.art === key);
-  if (i >= 0) arts[i] = { art: key, count: arts[i]!.count + delta };
+  if (i >= 0) arts[i] = { art: key, count: Math.max(0, arts[i]!.count + delta) };
   else if (delta > 0) arts.push({ art: key, count: delta });
   const kept = arts.filter((a) => a.count > 0);
-  return { ...row, arts: kept, count: kept.reduce((n, a) => n + a.count, 0) };
+  // A row at 0 keeps the art it last had, so that adding a copy back restores it.
+  const next = kept.length > 0 || i < 0 ? kept : [arts[i]!];
+  return { ...row, arts: next, count: kept.reduce((n, a) => n + a.count, 0) };
 }
 
 /** The art with the most copies: the one that a collapsed basic land row acts on. */
@@ -125,12 +127,26 @@ export function addCopy(state: DeckState, name: string, place: Place, art?: stri
   return withSection(state, place.section, withGroup(sec, target, rows));
 }
 
-/** Removes one copy of a row; for a basic land, of `art` or else of its highest-count art. A row at 0 disappears. */
+function lowered(row: Row, art: string | null | undefined): Row {
+  return bumpArt(row, row.arts ? (art === undefined ? highestArt(row) : art) : undefined, -1);
+}
+
+/**
+ * Removes one copy of a row; for a basic land, of `art` or else of its highest-count art.
+ * A row that is down to its last copy, or is at 0 already, disappears.
+ */
 export function removeCopy(state: DeckState, section: string, rowId: string, art?: string | null): DeckState {
   const loc = findById(state, section, rowId);
   if (!loc) return state;
-  const row = bumpArt(loc.row, loc.row.arts ? (art === undefined ? highestArt(loc.row) : art) : undefined, -1);
-  return replaceRow(state, section, loc, row.count > 0 ? row : null);
+  const row = lowered(loc.row, art);
+  return replaceRow(state, section, loc, loc.row.count > 0 && row.count > 0 ? row : null);
+}
+
+/** Right-click: removes one copy but keeps the row when it reaches 0 (shown as 0, not counted). A row at 0 disappears. */
+export function lowerCopy(state: DeckState, section: string, rowId: string, art?: string | null): DeckState {
+  const loc = findById(state, section, rowId);
+  if (!loc) return state;
+  return replaceRow(state, section, loc, loc.row.count > 0 ? lowered(loc.row, art) : null);
 }
 
 /**
@@ -142,7 +158,8 @@ export function moveRow(state: DeckState, fromSection: string, rowId: string, to
   if (!loc || !state.sections[to.section]) return state;
   if (fromSection !== to.section) {
     const moved = loc.row.arts ? (art === undefined ? highestArt(loc.row) : art) : undefined;
-    return addCopy(removeCopy(state, fromSection, rowId, moved), loc.row.name, to, moved);
+    // A row at 0 moves as a row at 0.
+    return addCopy(removeCopy(state, fromSection, rowId, moved), loc.row.name, to, moved, loc.row.count > 0 ? 1 : 0);
   }
   const sec = state.sections[fromSection]!;
   const target = groupRows(sec, to.category) ? to.category : null;
@@ -226,16 +243,16 @@ export function allRows(state: DeckState): { section: string; row: Row }[] {
   return Object.entries(state.sections).flatMap(([section, sec]) => [...sec.loose, ...sec.categories.flatMap((c) => c.rows)].map((row) => ({ section, row })));
 }
 
-/** For validation: one entry per row. */
+/** For validation: one entry per row, except rows at 0. */
 export function countedEntries(state: DeckState): CountedEntry[] {
-  return allRows(state).map(({ section, row }) => ({ name: row.name, count: row.count, section }));
+  return allRows(state).filter(({ row }) => row.count > 0).map(({ section, row }) => ({ name: row.name, count: row.count, section }));
 }
 
-/** Copies in the deck (all sections except those outside the deck), by lower-cased name. */
+/** Copies in the deck (all sections except those outside the deck), by lower-cased name. Rows at 0 do not count. */
 export function deckCounts(state: DeckState, format: FormatDef): Map<string, number> {
   const out = new Map<string, number>();
   for (const { section, row } of allRows(state)) {
-    if (format.sections.find((s) => s.id === section)?.outside) continue;
+    if (row.count === 0 || format.sections.find((s) => s.id === section)?.outside) continue;
     const k = row.name.toLowerCase();
     out.set(k, (out.get(k) ?? 0) + row.count);
   }
@@ -249,6 +266,7 @@ export function toList(state: DeckState): DeckList {
     categories[section] = sec.categories.map((c) => c.name);
     const push = (rows: Row[], category: number | null) =>
       rows.forEach((row, position) => {
+        if (row.count === 0) return;
         if (row.arts) for (const a of row.arts) entries.push({ name: row.name, count: a.count, section, category, position, art: a.art });
         else entries.push({ name: row.name, count: row.count, section, category, position });
       });

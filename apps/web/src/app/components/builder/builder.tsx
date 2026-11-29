@@ -5,7 +5,7 @@ import { pictureUrl, type SiteCard } from "@tbld/cards";
 import {
   addCategory, addCopy, artLabel, changeFormat, countedEntries, countLabel, deckCounts, defaultArt, deleteCategory, emptyDeck,
   exportDeckText, findById, findByName, FORMATS, fromList, getFormat, isBasicLand, moveCategory, moveRow, parseDeckText,
-  removeCopy, renameCategory, sectionTotal, sortAll, sortGroup, toList, validate, VISIBILITIES, type DeckList, type DeckState, type Place,
+  lowerCopy, removeCopy, renameCategory, sectionTotal, sortAll, sortGroup, toList, validate, VISIBILITIES, type DeckList, type DeckState, type Place,
   type Visibility,
 } from "@tbld/rules";
 import { buildIndex, defaultCompare } from "@tbld/search";
@@ -166,6 +166,7 @@ export default function Builder(props: BuilderProps) {
       return loc ? addCopy(s, loc.row.name, { section, category: loc.category }, art) : s;
     });
   const removeFromRow = (section: string, rowId: string, art?: string | null) => apply((s) => removeCopy(s, section, rowId, art));
+  const lowerRow = (section: string, rowId: string, art?: string | null) => apply((s) => lowerCopy(s, section, rowId, art));
   const removeByName = (name: string) =>
     apply((s) => {
       for (const def of getFormat(s.format).sections) {
@@ -224,7 +225,7 @@ export default function Builder(props: BuilderProps) {
     editing, expanded, collapsed,
     select: (section, category) => setSelected((c) => (c?.section === section && c.category === category ? null : { section, category })),
     sortGroup: (section, category) => apply((s) => sortGroup(s, section, category, compare)),
-    addToRow, removeFromRow, addFromPool: (c) => addFromPool(c), removeByName, setDropAt, setCatDrop, drop, startDrag, endDrag,
+    addToRow, removeFromRow, lowerRow, addFromPool: (c) => addFromPool(c), removeByName, setDropAt, setCatDrop, drop, startDrag, endDrag,
     setHovered: (h) => (hovered.current = h),
     toggleExpand: (id) => setExpanded((s) => {
       const n = new Set(s);

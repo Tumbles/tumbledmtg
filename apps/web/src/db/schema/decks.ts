@@ -1,13 +1,17 @@
 import { boolean, index, integer, jsonb, pgTable, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
 import type { StoredEntry } from "@tbld/rules";
 import { user } from "./auth";
+import { legacyUser } from "./legacy";
 
 /** A deck. Its contents live in deck versions; `currentVersionId` is the latest. */
 export const deck = pgTable(
   "deck",
   {
     id: text("id").primaryKey(),
-    ownerId: text("owner_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    /** Null for an old-site decklist whose author hasn't signed in yet; `legacyOwnerId` names them. */
+    ownerId: text("owner_id").references(() => user.id, { onDelete: "cascade" }),
+    /** The imported old-site account that wrote the deck. Claiming that account sets `ownerId`. */
+    legacyOwnerId: text("legacy_owner_id").references(() => legacyUser.id),
     name: text("name").notNull(),
     format: text("format").notNull(),
     description: text("description").notNull().default(""),

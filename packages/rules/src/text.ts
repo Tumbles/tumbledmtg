@@ -45,7 +45,8 @@ function resolve(raw: string, lookup: Lookup): { name: string; art?: string | nu
   for (const cand of [raw, stripped]) {
     const c = lookup(cand);
     if (c) return { name: c.name, art: defaultArt(c), known: true };
-    const m = cand.match(/^(.*\S)\s+(\d+)$/);
+    // "Plains 32", and "Plains32" as the old site wrote it
+    const m = cand.match(/^(.*?\D)\s*(\d+)$/);
     const basic = m ? lookup(m[1]!) : undefined;
     if (basic && isBasicLand(basic)) {
       const i = (basic.basicVersions ?? []).findIndex((v, idx) => Number(artLabel(v.pictureFile, idx)) === Number(m![2]));

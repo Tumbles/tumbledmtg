@@ -7,7 +7,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
   if (!/^[0-9a-f]{64}\.png$/.test(file)) return new Response("Not found", { status: 404 });
   try {
     const body = await readFile(path.join(/*turbopackIgnore: true*/ process.env.PICTURES_DIR ?? "./pictures", file));
-    return new Response(body, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=31536000, immutable" } });
+    // Files are named <sha256>.png whatever their format; the pool's pictures are JPEGs
+    const jpeg = body[0] === 0xff && body[1] === 0xd8;
+    return new Response(body, { headers: { "Content-Type": jpeg ? "image/jpeg" : "image/png", "Cache-Control": "public, max-age=31536000, immutable" } });
   } catch {
     return new Response("Not found", { status: 404 });
   }

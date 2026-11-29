@@ -402,7 +402,7 @@ export interface MatchView {
   endReason: string | null;
   createdAt: Date;
   finishedAt: Date | null;
-  players: { seat: number; userId: string | null; name: string; username: string | null; deckId: string; deckName: string; deckVisibility: string; deckOwnerId: string; versionNo: number; gamesWon: number; result: string | null }[];
+  players: { seat: number; userId: string | null; name: string; username: string | null; deckId: string; deckName: string; deckVisibility: string; deckOwnerId: string | null; versionNo: number; gamesWon: number; result: string | null }[];
   games: { gameNo: number; winnerSeat: number | null; reason: string; log: string[] }[];
 }
 

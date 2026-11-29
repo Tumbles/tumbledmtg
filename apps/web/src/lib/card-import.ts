@@ -89,7 +89,9 @@ export async function importCards(db: Db, cards: readonly SiteCard[], opts: Impo
         const seen = new Set(have.map((a) => a.picture));
         let artNo = have.reduce((m, a) => Math.max(m, a.artNo), 0);
         for (const v of c.basicVersions) {
+          // Two art numbers can share one picture; the first keeps it
           if (seen.has(v.picture)) continue;
+          seen.add(v.picture);
           await tx.insert(basicArt).values({ cardId: row.id, artNo: ++artNo, picture: v.picture, pictureFile: v.pictureFile });
         }
       }

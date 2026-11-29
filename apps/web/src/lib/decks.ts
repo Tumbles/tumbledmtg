@@ -2,10 +2,13 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 import { getFormat, validate, type AutosaveInput, type DeckInput, type DeckList, type StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
-import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, user } from "@/db/schema";
+import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, legacyUser, user } from "@/db/schema";
 import { findCard } from "./cards";
 
 export const AUTOSAVE_LIMIT = 50;
+
+/** The deck owner's name: the account's, or the old-site account's while nobody has claimed it. */
+const ownerName = sql<string>`coalesce(${user.displayUsername}, ${user.username}, ${user.name}, ${legacyUser.username})`;
 
 export const newDeckId = () => randomBytes(8).toString("base64url");
 
@@ -82,7 +85,8 @@ export async function deleteDeck(db: Db, ownerId: string, id: string): Promise<b
 
 export interface LoadedDeck {
   id: string;
-  ownerId: string;
+  /** Null for an old-site deck whose author hasn't claimed their account. */
+  ownerId: string | null;
   owner: string;
   name: string;
   format: string;
@@ -98,12 +102,13 @@ export interface LoadedDeck {
 /** A deck with its current version (or version `versionNo`), if `viewerId` may see it (owner, or not private). */
 export async function getDeck(db: Db, id: string, viewerId: string | null, versionNo?: number): Promise<LoadedDeck | null> {
   const [row] = await db
-    .select({ d: deck, v: deckVersion, owner: sql<string>`coalesce(${user.displayUsername}, ${user.username}, ${user.name})` })
+    .select({ d: deck, v: deckVersion, owner: ownerName })
     .from(deck)
     .innerJoin(deckVersion, versionNo ? and(eq(deckVersion.deckId, deck.id), eq(deckVersion.versionNo, versionNo)) : eq(deckVersion.id, deck.currentVersionId))
-    .innerJoin(user, eq(user.id, deck.ownerId))
+    .leftJoin(user, eq(user.id, deck.ownerId))
+    .leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId))
     .where(and(eq(deck.id, id), isNull(deck.deletedAt)));
-  if (!row || (row.d.visibility === "private" && row.d.ownerId !== viewerId)) return null;
+  if (!row || (row.d.visibility === "private" && (!viewerId || row.d.ownerId !== viewerId))) return null;
   const { d, v } = row;
   return {
     id: d.id, ownerId: d.ownerId, owner: row.owner, name: d.name, format: d.format, visibility: d.visibility, description: d.description,
@@ -126,11 +131,12 @@ function summaries(db: Db) {
   return db
     .select({
       id: deck.id, name: deck.name, format: deck.format, visibility: deck.visibility, updatedAt: deck.updatedAt,
-      owner: sql<string>`coalesce(${user.displayUsername}, ${user.username}, ${user.name})`, legal: deckVersion.legal, entries: deckVersion.entries,
+      owner: ownerName, legal: deckVersion.legal, entries: deckVersion.entries,
     })
     .from(deck)
     .innerJoin(deckVersion, eq(deckVersion.id, deck.currentVersionId))
-    .innerJoin(user, eq(user.id, deck.ownerId));
+    .leftJoin(user, eq(user.id, deck.ownerId))
+    .leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId));
 }
 
 export async function listMyDecks(db: Db, ownerId: string): Promise<DeckSummary[]> {

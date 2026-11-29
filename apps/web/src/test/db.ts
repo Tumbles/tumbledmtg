@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { sql } from "drizzle-orm";
 
@@ -7,7 +8,7 @@ export async function resetTestDb() {
   const { getDb } = await import("@/db");
   const db = getDb();
   await db.execute(sql`drop schema public cascade; drop schema if exists drizzle cascade; create schema public;`);
-  await migrate(db, { migrationsFolder: new URL("../../drizzle", import.meta.url).pathname });
+  await migrate(db, { migrationsFolder: fileURLToPath(new URL("../../drizzle", import.meta.url)) });
   return db;
 }
 

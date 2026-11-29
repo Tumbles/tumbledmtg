@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./versioning": "./src/versioning.ts",
-    "./fixture": "./fixtures/sample-cards.json"
+    "./fixture": "./fixtures/sample-cards.json",
+    "./pool": "./src/pool.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

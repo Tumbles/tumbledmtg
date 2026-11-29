@@ -454,8 +454,8 @@ export function SectionView({ ctx, def, aside }: { ctx: Ctx; def: SectionDef; as
         )}
         <span className="label">{def.label}</span>
         <span className="count">{total}{limit}</span>
-        <span className="spacer" />
         <button type="button" className="link" onClick={(e) => { e.stopPropagation(); ctx.newCategory(def.id); }}>+ Category</button>
+        <span className="spacer" />
       </header>
       {!collapsed && (
         <div className="db-list db-section-body" ref={bodyRef} {...target(bottom)}>

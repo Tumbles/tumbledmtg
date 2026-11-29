@@ -24,7 +24,7 @@ function ColorBar({ entries }: { entries: DeckSummary["entries"] }) {
   );
 }
 
-/** Columns: colour bar, title, stars (not built yet), creator (visibility on your own decks), format (blank for Standard), date. */
+/** Columns: colour bar, title, stars (not built yet), creator (visibility on your own decks), format (blank for Standard), date, and an ✕ when the deck isn't legal. */
 function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: boolean }) {
   return (
     <table className="deck-table">
@@ -37,7 +37,7 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
             {showOwner ? <td className="muted">{d.owner}</td> : <td className="muted">{d.visibility}</td>}
             <td className="muted">{d.format === "standard" ? "" : getFormat(d.format).name}</td>
             <td className="muted">{d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</td>
-            <td className="muted">{d.legal ? "" : "incomplete"}</td>
+            <td className="legal-cell">{d.legal ? null : <span className="error" title="Not legal in its format" aria-label="Not legal in its format">✕</span>}</td>
           </tr>
         ))}
       </tbody>

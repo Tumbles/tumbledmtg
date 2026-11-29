@@ -4,8 +4,8 @@
 
 ## Important rules
 
-- The 'instant' card type and 'flash' keyword are removed. Instead there is a 'Flash' supertype. A card having the Flash supertype can be played any time you have priority, just like an instant. (There are also various other more minor templating changes)
-- The first land a player plays on their first turn enters the battlefield tapped.
+- The 'instant' card type and 'flash' keyword are removed. Instead there is a 'Flash' supertype. A card having the Flash supertype can be played any time you have priority, just like an instant.
+- The first land each player plays during their first turn enters the battlefield tapped.
 - Each player begins the game with an emblem:
 
 <div class="emblems">
@@ -21,5 +21,6 @@
 
 ## Smaller tweaks
 
+- Various minor templating tweaks
 - When a player searches their library, the last step of searching is always to shuffle their library.
 - The legendary rule does not check copies. Thus, if a creature you control becomes a copy of another legendary creature you control, you are not forced to sacrifice one of them.

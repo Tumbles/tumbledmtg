@@ -155,7 +155,7 @@ export async function cancelMatch(db: Db, userId: string, id: string): Promise<v
   const [row] = await db.select({ status: match.status, source: match.source }).from(match)
     .innerJoin(matchPlayer, eq(matchPlayer.matchId, match.id)).where(and(eq(match.id, id), eq(matchPlayer.userId, userId)));
   if (!row) throw new PlayError("Not your match.", 404);
-  if (row.status !== "starting" || !["custom", "queue"].includes(row.source)) throw new PlayError("This match can't be cancelled now.", 409);
+  if (row.status !== "starting" || !["custom", "queue", "league"].includes(row.source)) throw new PlayError("This match can't be cancelled now.", 409);
   await db.update(match).set({ status: "aborted", endReason: "cancelled", finishedAt: new Date() }).where(and(eq(match.id, id), eq(match.status, "starting")));
   await gameServer().deleteMatch(id).catch((e) => console.error("delete match", id, e));
   playChanged();

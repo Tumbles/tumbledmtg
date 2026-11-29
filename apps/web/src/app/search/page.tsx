@@ -20,6 +20,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const shown = result.cards.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const href = (p: number) => `/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`;
 
+  const pager = pages > 1 && (
+    <p className="pager">
+      <span className="muted">Page {page} of {pages}</span>
+      {page > 1 && <Link href={href(page - 1)} className="button">Previous page</Link>}
+      {page < pages && <Link href={href(page + 1)} className="button">Next page</Link>}
+    </p>
+  );
+
   return (
     <>
       <SearchBar q={q} />
@@ -30,6 +38,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {result.warnings.map((w) => (
         <p key={w} className="error">{w}</p>
       ))}
+      {pager}
       <div className="grid">
         {shown.map((c) => (
           <Link key={c.name} href={`/card/${encodeURIComponent(c.name)}`} className="tile">
@@ -38,13 +47,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </Link>
         ))}
       </div>
-      {pages > 1 && (
-        <p className="pager">
-          {page > 1 && <Link href={href(page - 1)}>← Previous</Link>}
-          <span className="muted">Page {page} of {pages}</span>
-          {page < pages && <Link href={href(page + 1)}>Next →</Link>}
-        </p>
-      )}
+      {pager}
     </>
   );
 }

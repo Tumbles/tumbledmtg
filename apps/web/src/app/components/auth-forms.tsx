@@ -41,8 +41,29 @@ function DiscordButton({ callbackURL, label }: { callbackURL: string; label: str
   );
 }
 
-/** `onDone` replaces going to `next` after signing in with a password (the sign-in popup reloads the page). */
-export function SignInForm({ discord, next = "/", onDone, title = "Sign in" }: { discord: boolean; next?: string; onDone?: () => void; title?: string }) {
+/** The big Discord button at the top of the sign-in popup. It shows even where Discord sign-in isn't set up yet. */
+function FeaturedDiscord({ enabled, callbackURL }: { enabled: boolean; callbackURL: string }) {
+  const [note, setNote] = useState(false);
+  return (
+    <div className="discord-feature">
+      <button
+        type="button"
+        className="discord-btn"
+        onClick={() => (enabled ? authClient.signIn.social({ provider: "discord", callbackURL }) : setNote(true))}
+      >
+        Continue with Discord
+      </button>
+      {note && <p className="muted">Discord sign-in isn&apos;t available yet. Use your email or username below.</p>}
+      <p className="discord-or muted"><span>or sign in with your account</span></p>
+    </div>
+  );
+}
+
+/**
+ * `onDone` replaces going to `next` after signing in with a password (the sign-in popup reloads the page).
+ * `featureDiscord` puts a prominent Discord button first, shown even when `discord` is false.
+ */
+export function SignInForm({ discord, next = "/", onDone, title = "Sign in", featureDiscord = false }: { discord: boolean; next?: string; onDone?: () => void; title?: string; featureDiscord?: boolean }) {
   const router = useRouter();
   const [id, setId] = useState("");
   const [password, setPassword] = useState("");
@@ -57,7 +78,7 @@ export function SignInForm({ discord, next = "/", onDone, title = "Sign in" }: {
   return (
     <>
       <h1>{title}</h1>
-      {discord && <p><DiscordButton callbackURL={next} label="Continue with Discord" /></p>}
+      {featureDiscord ? <FeaturedDiscord enabled={discord} callbackURL={next} /> : discord && <p><DiscordButton callbackURL={next} label="Continue with Discord" /></p>}
       <form className="stack" onSubmit={submit}>
         <Field label="Email or username" value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required />
         <Field label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />

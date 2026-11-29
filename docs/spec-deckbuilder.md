@@ -88,7 +88,8 @@ A format defines the deck's sections. For Standard these are Main, Sideboard (at
 
 Deck name, format, visibility, validity status, and the buttons File, Undo, Redo, Sort, Basics and Analysis.
 
-- **File** opens a menu with Save (`Ctrl+S`), Import, Export and Autosaves.
+- **File** opens a menu with New Deck, Save (`Ctrl+S`), Import, Export and Autosaves.
+- **New Deck** replaces the working deck with an empty one in the same format (new deck, no name, private, no description, no undo history; the address becomes `/build`). A signed-in user with unsaved changes is asked "Start a new deck without saving this one?" first. A visitor isn't asked, because their deck stays in this browser (listed under "Decks in this browser") and an autosave of it can still be opened.
 - **Undo**, **Redo** and **Basics** are symbols (arrows and a mountain) with a hover title, not text labels.
 
 - **Validity status:** section counts (for example "Main 58/60 · Side 15/15") and a list of rule problems from the rules package, such as too few cards or too many copies. Cards that can't be played online (for example from an imported list) are marked in the deck and listed as a problem.

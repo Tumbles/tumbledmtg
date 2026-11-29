@@ -349,6 +349,26 @@ export default function Builder(props: BuilderProps) {
     };
   }, [mustWarn]);
 
+  /** File > New Deck: an empty deck in the same format, with no history. A signed-in user with unsaved changes is asked first. */
+  const newDeck = () => {
+    if (mustWarn && !window.confirm("Start a new deck without saving this one?")) return;
+    if (!signedIn && (current !== savedSnap || localIdRef.current)) persistLocal(); // a visitor's deck stays in this browser
+    const fresh = emptyDeck(deck.format);
+    const m: Meta = { name: "", visibility: "private", description: "" };
+    setHist({ states: [fresh], i: 0 });
+    setMeta(m);
+    setDeckId(null);
+    localIdRef.current = null;
+    setSavedSnap(snap(m, fresh));
+    lastAuto.current = snap(m, fresh);
+    setSelected(null);
+    setSortMode(false);
+    setEditing(null);
+    setExpanded(new Set());
+    setStatus(null);
+    window.history.replaceState(null, "", "/build");
+  };
+
   // ----- keyboard and sort mode -----
 
   const onKey = useRef<(e: KeyboardEvent) => void>(() => {});
@@ -424,6 +444,7 @@ export default function Builder(props: BuilderProps) {
           </div>
           <div className="line buttons">
             <FileMenu items={[
+              { label: "New Deck", run: newDeck },
               { label: "Save", hint: "Ctrl+S", run: () => void save() },
               "-",
               { label: "Import…", run: () => setDialog("import") },

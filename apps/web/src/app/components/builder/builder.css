@@ -12,7 +12,7 @@
 .modes { display: grid; gap: 2px; }
 label.radio { display: flex; gap: 6px; align-items: center; color: var(--text); font-size: 13px; }
 .db-list { overflow-y: auto; min-height: 0; user-select: none; }
-.pool-list { flex: 1; }
+.pool-list { flex: 1; scrollbar-gutter: stable; padding-right: 6px; }
 .db-line { display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; border-radius: 4px; cursor: default; white-space: nowrap; }
 .db-line:hover { background: #2a2a2a; }
 .db-line .n { width: 22px; text-align: right; color: var(--muted); flex: none; font-variant-numeric: tabular-nums; }

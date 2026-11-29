@@ -16,7 +16,7 @@ Plan: [architecture.md](architecture.md), "Build order", step 3. The game server
 - **Profiles**: `/players/<username>` with match history, public decks and a Challenge button.
 - **Rules that keep the lobby clean**: a player can't queue, host or join while in an unfinished match. When a match starts, both players' open games and queue entries are cleared. A player with no site tab open for a minute leaves the queue and their open games are cancelled. A match the game server refuses is recorded as aborted and the players see why.
 
-`pnpm typecheck`, `pnpm test` (69 tests, with Postgres) and `pnpm build` pass. Run in Chromium with Playwright against the built app and the stand-in server, with two signed-in players and a visitor: the sign-in popup, a custom game created, seen live and joined, both players sent to the game with their tokens, a win recorded on the match page and profile, queue pairing, cancelling a match, a challenge seen as a notice on another page and accepted, and the play menu at phone width.
+`pnpm typecheck`, `pnpm test` (72 tests, with Postgres) and `pnpm build` pass. Run in Chromium with Playwright against the built app and the stand-in server, with two signed-in players and a visitor: the sign-in popup, a custom game created, seen live and joined, both players sent to the game with their tokens, a win recorded on the match page and profile, queue pairing, cancelling a match, a challenge seen as a notice on another page and accepted, and the play menu at phone width.
 
 ## Choices made that Brett may want to change
 

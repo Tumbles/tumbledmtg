@@ -90,46 +90,71 @@ interface PlayDeck {
   id: string;
   name: string;
   format: string;
+  owner: string;
+  stars: number;
   problem: string | null;
 }
 
-const DECK_KEY = "tbld.playDeck";
-let deckList: Promise<PlayDeck[]> | null = null;
+interface DeckLists {
+  mine: PlayDeck[];
+  pub: PlayDeck[];
+}
 
-/** The user's decks for online play, loaded once per page. */
-function useDecks(): PlayDeck[] | null {
-  const [decks, setDecks] = useState<PlayDeck[] | null>(null);
+const DECK_KEY = "tbld.playDeck";
+let deckList: Promise<DeckLists> | null = null;
+
+/** The user's decks and the public decks for online play, loaded once per page. Each list is already in display order. */
+function useDecks(): DeckLists | null {
+  const [decks, setDecks] = useState<DeckLists | null>(null);
   useEffect(() => {
-    deckList ??= call("GET", "/api/play/decks").then(({ data }) => (data.decks as PlayDeck[] | undefined) ?? []);
+    deckList ??= call("GET", "/api/play/decks").then(({ data }) => ({ mine: (data.decks as PlayDeck[] | undefined) ?? [], pub: (data.publicDecks as PlayDeck[] | undefined) ?? [] }));
     void deckList.then(setDecks);
   }, []);
   return decks;
 }
 
-/** A list of the user's decks to pick one from; starts on the deck used last. */
-export function DeckChoice({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+/** A list of decks to pick one from, with a filter bar; starts on the deck used last. With `publicTab`, a second tab lists public decks. */
+export function DeckChoice({ value, onChange, publicTab = false }: { value: string; onChange: (id: string) => void; publicTab?: boolean }) {
   const decks = useDecks();
+  const [tab, setTab] = useState<"mine" | "pub">("mine");
+  const [filter, setFilter] = useState("");
   useEffect(() => {
     if (!decks || value) return;
     let saved = "";
     try { saved = localStorage.getItem(DECK_KEY) ?? ""; } catch {}
-    const usable = decks.filter((d) => !d.problem);
-    const pick = usable.find((d) => d.id === saved)?.id ?? usable[0]?.id;
-    if (pick) onChange(pick);
-  }, [decks, value, onChange]);
+    const usable = [...decks.mine, ...(publicTab ? decks.pub : [])].filter((d) => !d.problem);
+    const pick = usable.find((d) => d.id === saved) ?? decks.mine.find((d) => !d.problem) ?? usable[0];
+    if (pick) {
+      onChange(pick.id);
+      if (decks.pub.some((d) => d.id === pick.id)) setTab("pub");
+    }
+  }, [decks, value, onChange, publicTab]);
   if (!decks) return <p className="muted">Loading your decks…</p>;
-  if (!decks.length) return <p>You have no saved Standard decks. <a href="/build">Build one</a> to play.</p>;
+  if (!decks.mine.length && !(publicTab && decks.pub.length)) return <p>You have no saved Standard decks. <a href="/build">Build one</a> to play.</p>;
+  const shown = tab === "pub" ? decks.pub : decks.mine;
+  const q = filter.trim().toLowerCase();
+  const list = q ? shown.filter((d) => d.name.toLowerCase().includes(q) || (tab === "pub" && d.owner?.toLowerCase().includes(q))) : shown;
   return (
     <fieldset className="deck-choice">
-      <legend>Your deck</legend>
-      {decks.map((d) => (
-        <label key={d.id} className={d.problem ? "off" : value === d.id ? "on" : ""}>
-          <input type="radio" name="deck" value={d.id} checked={value === d.id} disabled={Boolean(d.problem)}
-            onChange={() => { onChange(d.id); try { localStorage.setItem(DECK_KEY, d.id); } catch {} }} />
-          <span>{d.name}</span>
-          {d.problem && <span className="small muted">{d.problem}</span>}
-        </label>
-      ))}
+      {publicTab ? (
+        <div className="deck-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "on" : ""} onClick={() => setTab("mine")}>Your decks</button>
+          <button type="button" role="tab" aria-selected={tab === "pub"} className={tab === "pub" ? "on" : ""} onClick={() => setTab("pub")}>Public decks</button>
+        </div>
+      ) : <legend>Your deck</legend>}
+      <input type="search" className="deck-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tab === "pub" ? "Filter by deck or player" : "Filter your decks"} aria-label="Filter decks" />
+      <div className="deck-list">
+        {list.length === 0 && <p className="muted small">{shown.length ? "No decks match." : tab === "pub" ? "No public decks yet." : "You have no saved decks."}</p>}
+        {list.map((d) => (
+          <label key={d.id} className={d.problem ? "off" : value === d.id ? "on" : ""}>
+            <input type="radio" name="deck" value={d.id} checked={value === d.id} disabled={Boolean(d.problem)}
+              onChange={() => { onChange(d.id); try { localStorage.setItem(DECK_KEY, d.id); } catch {} }} />
+            <span>{d.name}</span>
+            {tab === "pub" && <span className="small muted">by {d.owner}{d.stars ? " · " + "★".repeat(d.stars) : ""}</span>}
+            {d.problem && <span className="small muted">{d.problem}</span>}
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }

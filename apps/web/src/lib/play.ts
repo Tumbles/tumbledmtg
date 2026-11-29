@@ -41,14 +41,14 @@ export interface UsableDeck {
   entries: StoredEntry[];
 }
 
-/** The user's deck, if its current version can be played online in `format`. */
-export async function usableDeck(db: Conn, userId: string, deckId: string, format: string): Promise<UsableDeck> {
+/** The user's deck (or, with `allowPublic`, anyone's public deck), if its current version can be played online in `format`. */
+export async function usableDeck(db: Conn, userId: string, deckId: string, format: string, allowPublic = false): Promise<UsableDeck> {
   const [row] = await db
     .select({ d: deck, v: deckVersion })
     .from(deck)
     .innerJoin(deckVersion, eq(deckVersion.id, deck.currentVersionId))
-    .where(and(eq(deck.id, deckId), eq(deck.ownerId, userId), isNull(deck.deletedAt)));
-  if (!row) throw new PlayError("Choose one of your saved decks.");
+    .where(and(eq(deck.id, deckId), allowPublic ? or(eq(deck.ownerId, userId), eq(deck.visibility, "public")) : eq(deck.ownerId, userId), isNull(deck.deletedAt)));
+  if (!row) throw new PlayError(allowPublic ? "Choose one of your decks or a public deck." : "Choose one of your saved decks.");
   if (row.d.format !== format) throw new PlayError(`That deck isn't a ${getFormat(format).name} deck.`);
   const v = validate(getFormat(format), row.v.entries, findCard);
   if (!v.legal) throw new PlayError("That deck isn't legal: " + v.problems.filter((p) => p.kind === "rule").map((p) => p.text).join(" "));
@@ -185,7 +185,7 @@ function checkSettings(format: string, bestOf: number, clock: string) {
 export async function createOpenGame(db: Db, hostId: string, input: GameInput): Promise<string> {
   checkSettings(input.format, input.bestOf, input.clock);
   await assertFree(db, hostId);
-  const d = await usableDeck(db, hostId, input.deckId, input.format);
+  const d = await usableDeck(db, hostId, input.deckId, input.format, true);
   let invitedId: string | null = null;
   if (input.invite) {
     const [u] = await db.select({ id: user.id }).from(user).where(eq(user.username, input.invite.toLowerCase()));
@@ -220,7 +220,7 @@ export async function joinOpenGame(db: Db, userId: string, id: string, input: { 
     if (g.invitedId && g.invitedId !== userId) throw new PlayError("That challenge is for another player.", 403);
     if (g.passwordHash && !checkPassword(input.password ?? "", g.passwordHash)) throw new PlayError("Wrong password.", 403);
     if (await activeMatchId(tx, g.hostId)) throw new PlayError("The host is in another match.", 409);
-    const mine = await usableDeck(tx, userId, input.deckId, g.format);
+    const mine = await usableDeck(tx, userId, input.deckId, g.format, true);
     const [hv] = await tx.select({ entries: deckVersion.entries }).from(deckVersion).where(eq(deckVersion.id, g.hostDeckVersionId));
     const host: Seat = { userId: g.hostId, deck: { deckId: g.hostDeckId, versionId: g.hostDeckVersionId, entries: hv!.entries } };
     const mid = await recordMatch(tx, { format: g.format, bestOf: g.bestOf, clock: g.clock, source: "custom" }, [host, { userId, deck: mine }]);
@@ -275,7 +275,7 @@ export async function joinQueue(db: Db, userId: string, queueId: string, deckId:
   if (!q) throw new PlayError("Unknown queue.", 404);
   if (!q.open) throw new PlayError(`${q.label} play hasn't started yet.`, 409);
   await assertFree(db, userId);
-  const mine = await usableDeck(db, userId, deckId, q.format);
+  const mine = await usableDeck(db, userId, deckId, q.format, true);
   const matchId = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"queue:" + q.id}))`);
     await tx.delete(queueEntry).where(eq(queueEntry.userId, userId));

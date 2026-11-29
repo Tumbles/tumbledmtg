@@ -1,6 +1,6 @@
 import { deckInputSchema } from "@tbld/rules";
 import { getDb } from "@/db";
-import { createDeck, listMyDecks } from "@/lib/decks";
+import { createDeck, listMyDecksRecent } from "@/lib/decks";
 import { currentUser } from "@/lib/session";
 
 const unauthorised = () => Response.json({ error: "Sign in to save decks." }, { status: 401 });
@@ -8,7 +8,7 @@ const unauthorised = () => Response.json({ error: "Sign in to save decks." }, { 
 export async function GET() {
   const me = await currentUser();
   if (!me) return unauthorised();
-  const decks = await listMyDecks(getDb(), me.id);
+  const decks = await listMyDecksRecent(getDb(), me.id);
   return Response.json({ decks: decks.map(({ entries, ...d }) => d) });
 }
 

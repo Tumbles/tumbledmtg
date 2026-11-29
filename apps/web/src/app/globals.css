@@ -133,7 +133,12 @@ label.check { display: inline-flex; gap: 8px; align-items: center; color: var(--
 .play-dialog { display: grid; gap: 14px; }
 .play-dialog .settings { display: flex; gap: 12px; flex-wrap: wrap; }
 .play-dialog .actions { display: flex; justify-content: flex-end; gap: 10px; }
-.deck-choice { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; max-height: 300px; overflow: auto; }
+.deck-choice { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.deck-list { display: grid; gap: 4px; max-height: 260px; overflow: auto; }
+.deck-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.deck-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 6px 10px; border-radius: 0; cursor: pointer; }
+.deck-tabs button.on { color: var(--text); border-bottom-color: var(--accent); }
+.deck-filter { width: 100%; }
 .deck-choice legend { color: var(--muted); font-size: 14px; margin-bottom: 4px; }
 .deck-choice label { display: flex; gap: 10px; align-items: center; color: var(--text); font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .deck-choice label.on { border-color: var(--accent); background: #a4e3a014; }

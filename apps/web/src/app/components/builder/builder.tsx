@@ -47,7 +47,7 @@ interface History {
   i: number;
 }
 
-type Dialog = null | "import" | "export" | "autosaves" | "signin" | "description";
+type Dialog = null | "import" | "export" | "load" | "autosaves" | "signin" | "description";
 
 const MAX_HISTORY = 2000;
 const AUTOSAVE_MS = 30_000;
@@ -511,6 +511,7 @@ export default function Builder(props: BuilderProps) {
         }} />
       )}
       {dialog === "export" && <ExportDialog list={toList(deck)} format={deck.format} lookup={lookup} name={meta.name} onClose={() => setDialog(null)} />}
+      {dialog === "load" && <LoadDialog signedIn={signedIn} onClose={() => setDialog(null)} />}
       {dialog === "autosaves" && (
         <AutosavesDialog signedIn={signedIn} onClose={() => setDialog(null)} onOpen={async (a) => {
           setDialog(null);
@@ -717,6 +718,41 @@ function AutosavesDialog({ signedIn, onClose, onOpen }: { signedIn: boolean; onC
             <li key={String(a.id)}>
               <button type="button" className="link" onClick={() => onOpen(a)}>{a.name || "Untitled deck"}</button>
               <span className="muted small"> {getFormat(a.format).name} · {new Date(a.createdAt).toLocaleString()}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}
+
+type LoadItem = { id: string; name: string; format: string; at: string };
+
+/** Opens one of the user's decks (or, for a visitor, one kept in this browser) in the builder. The server lists them most recently changed or played first. */
+function LoadDialog({ signedIn, onClose }: { signedIn: boolean; onClose: () => void }) {
+  const [items, setItems] = useState<LoadItem[] | null>(null);
+  const [filter, setFilter] = useState("");
+  useEffect(() => {
+    if (!signedIn) {
+      setItems(localDecks().map((d) => ({ id: d.id, name: d.name, format: d.format, at: d.updatedAt })));
+      return;
+    }
+    fetch("/api/decks")
+      .then((r) => r.json())
+      .then((r: { decks: { id: string; name: string; format: string; updatedAt: string }[] }) => setItems(r.decks.map((d) => ({ id: d.id, name: d.name, format: d.format, at: d.updatedAt }))))
+      .catch(() => setItems([]));
+  }, [signedIn]);
+  const q = filter.trim().toLowerCase();
+  const shown = items?.filter((d) => d.name.toLowerCase().includes(q));
+  return (
+    <Modal title="Load a deck" onClose={onClose}>
+      <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter your decks" aria-label="Filter decks" autoFocus />
+      {shown === undefined ? <p className="muted">Loading…</p> : shown.length === 0 ? <p className="muted">{items!.length ? "No decks match." : "No saved decks yet."}</p> : (
+        <ul className="autosaves">
+          {shown.map((d) => (
+            <li key={d.id}>
+              <a href={signedIn ? `/decks/${d.id}/edit` : `/build?local=${d.id}`}>{d.name || "Untitled deck"}</a>
+              <span className="muted small"> {getFormat(d.format).name} · {new Date(d.at).toLocaleDateString()}</span>
             </li>
           ))}
         </ul>

@@ -85,7 +85,7 @@ export function PlayDialog({ spec, onClose }: { spec: DialogSpec; onClose: () =>
           </div>
         )}
         {game?.locked && <label>Password <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></label>}
-        <DeckChoice value={deckId} onChange={setDeckId} />
+        <DeckChoice value={deckId} onChange={setDeckId} publicTab />
         {error && <p className="error">{error}</p>}
         <div className="actions">
           <button className="secondary" type="button" onClick={onClose}>Back</button>

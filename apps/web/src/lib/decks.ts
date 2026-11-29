@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
-import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, max, ne, notInArray, or, sql } from "drizzle-orm";
 import { getFormat, validate, type AutosaveInput, type DeckInput, type DeckList, type StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
-import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, legacyUser, tournament, tournamentPlayer, user } from "@/db/schema";
+import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, legacyUser, match, matchPlayer, tournament, tournamentPlayer, user } from "@/db/schema";
 import { findCard } from "./cards";
 
 export const AUTOSAVE_LIMIT = 50;
@@ -150,6 +150,42 @@ function summaries(db: Db) {
 
 export async function listMyDecks(db: Db, ownerId: string): Promise<DeckSummary[]> {
   return summaries(db).where(and(eq(deck.ownerId, ownerId), isNull(deck.deletedAt))).orderBy(desc(deck.updatedAt));
+}
+
+const time = (d: Date | null | undefined) => d?.getTime() ?? 0;
+
+export type RankedDeck = DeckSummary & { lastPlayedAt: Date | null };
+
+/** The user's decks, newest first by the later of the last change and the last time the user played it. */
+export async function listMyDecksRecent(db: Db, ownerId: string): Promise<RankedDeck[]> {
+  const decks = await listMyDecks(db, ownerId);
+  const played = decks.length
+    ? await db.select({ deckId: matchPlayer.deckId, at: max(match.createdAt) }).from(matchPlayer).innerJoin(match, eq(match.id, matchPlayer.matchId))
+        .where(and(eq(matchPlayer.userId, ownerId), ne(match.status, "aborted"), inArray(matchPlayer.deckId, decks.map((d) => d.id)))).groupBy(matchPlayer.deckId)
+    : [];
+  const at = new Map(played.map((p) => [p.deckId, p.at]));
+  const recent = (d: RankedDeck) => Math.max(time(d.updatedAt), time(d.lastPlayedAt));
+  return decks.map((d) => ({ ...d, lastPlayedAt: at.get(d.id) ?? null })).sort((a, b) => recent(b) - recent(a));
+}
+
+/** Other people's public decks in `formats`: most stars first, then the latest ranked or tournament game, then the latest use or change. */
+export async function listPublicDecksRanked(db: Db, viewerId: string, formats: readonly string[]): Promise<RankedDeck[]> {
+  const decks = await summaries(db)
+    .where(and(eq(deck.visibility, "public"), isNull(deck.deletedAt), or(isNull(deck.ownerId), ne(deck.ownerId, viewerId)), inArray(deck.format, [...formats])))
+    .orderBy(desc(deck.stars), desc(deck.updatedAt)).limit(300);
+  if (!decks.length) return [];
+  const live = and(ne(match.status, "aborted"), inArray(matchPlayer.deckId, decks.map((d) => d.id)));
+  const [used, ranked] = await Promise.all([
+    db.select({ deckId: matchPlayer.deckId, at: max(match.createdAt) }).from(matchPlayer).innerJoin(match, eq(match.id, matchPlayer.matchId)).where(live).groupBy(matchPlayer.deckId),
+    db.select({ deckId: matchPlayer.deckId, at: max(match.createdAt) }).from(matchPlayer).innerJoin(match, eq(match.id, matchPlayer.matchId))
+      .where(and(live, or(eq(match.rated, true), eq(match.source, "tournament")))).groupBy(matchPlayer.deckId),
+  ]);
+  const usedAt = new Map(used.map((p) => [p.deckId, p.at]));
+  const rankedAt = new Map(ranked.map((p) => [p.deckId, time(p.at)]));
+  const recent = (d: RankedDeck) => Math.max(time(d.updatedAt), time(d.lastPlayedAt));
+  return decks
+    .map((d) => ({ ...d, lastPlayedAt: usedAt.get(d.id) ?? null }))
+    .sort((a, b) => b.stars - a.stars || (rankedAt.get(b.id) ?? 0) - (rankedAt.get(a.id) ?? 0) || recent(b) - recent(a));
 }
 
 export async function listPublicDecks(db: Db, format?: string): Promise<DeckSummary[]> {

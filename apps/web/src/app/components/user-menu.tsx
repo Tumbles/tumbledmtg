@@ -17,12 +17,7 @@ export function UserMenu() {
 
   if (isPending) return null;
   if (!user) {
-    return (
-      <>
-        <Link href="/sign-in">Sign in</Link>
-        <Link href="/sign-up">Sign up</Link>
-      </>
-    );
+    return <Link href="/sign-in">Sign in</Link>;
   }
   return <Link href="/account">{user.displayUsername || user.username || user.name}</Link>;
 }

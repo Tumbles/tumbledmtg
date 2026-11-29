@@ -1,6 +1,6 @@
 :root {
-  --bg: #14151a; --panel: #1d1f27; --line: #2d303b; --text: #e6e7ec; --muted: #9a9eae;
-  --accent: #8ab4ff; --danger: #ff8a8a; --ok: #8fd19e;
+  --bg: #151515; --panel: #1e1e1e; --line: #2e2e2e; --text: #e7e7e7; --muted: #9d9d9d;
+  --accent: #a4e3a0; --danger: #ff8a8a; --ok: #8fd19e;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -19,7 +19,7 @@ input, button, select { font: inherit; }
 input[type=text], input[type=email], input[type=password], input[type=search] {
   background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%;
 }
-button, .button { background: var(--accent); color: #0b1020; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-weight: 600; display: inline-block; }
+button, .button { background: var(--accent); color: #0d1511; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-weight: 600; display: inline-block; }
 button.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
 button:disabled { opacity: .6; cursor: default; }
 .discord-feature { margin: 4px 0 14px; }
@@ -96,7 +96,7 @@ select { background: var(--bg); color: var(--text); border: 1px solid var(--line
 .panel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .panel-head button { white-space: nowrap; font-size: 14px; padding: 6px 12px; }
 .queues { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
-.hero { padding: 12px 20px 24px; text-align: center; background: linear-gradient(160deg, #22304d, var(--panel) 65%); border-color: #3a4d75; }
+.hero { padding: 12px 20px 24px; text-align: center; background: linear-gradient(160deg, #313a30, var(--panel) 65%); border-color: #465945; }
 .hero h2 { font-size: 26px; margin-bottom: 4px; }
 button.big { font-size: 19px; padding: 16px 28px; border-radius: 10px; margin-top: 8px; }
 .searching { display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; margin-top: 8px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 10px; font-size: 17px; }
@@ -117,6 +117,6 @@ label.check { display: inline-flex; gap: 8px; align-items: center; color: var(--
 .deck-choice { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; max-height: 300px; overflow: auto; }
 .deck-choice legend { color: var(--muted); font-size: 14px; margin-bottom: 4px; }
 .deck-choice label { display: flex; gap: 10px; align-items: center; color: var(--text); font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
-.deck-choice label.on { border-color: var(--accent); background: #8ab4ff14; }
+.deck-choice label.on { border-color: var(--accent); background: #a4e3a014; }
 .deck-choice label.off { opacity: .55; cursor: default; }
 .deck-choice label .small { margin-left: auto; }

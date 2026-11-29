@@ -1,5 +1,5 @@
 "use client";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 export interface Hover {
   src: string | null;
@@ -19,8 +19,9 @@ export function showHover(h: Hover | null) {
 }
 export const hideHover = () => showHover(null);
 
-const W = 250;
-const H = 349;
+/** The preview's size: 250 x 349 for a portrait card, 349 x 250 for a landscape one (a split card). */
+const LONG = 349;
+const SHORT = 250;
 
 /** The card picture beside the cursor. Render once per page. */
 export function HoverPreview() {
@@ -32,13 +33,17 @@ export function HoverPreview() {
     () => current,
     () => null,
   );
+  const [landscape, setLandscape] = useState<{ src: string; yes: boolean } | null>(null);
   if (!h) return null;
+  const wide = Boolean(h.src) && landscape?.src === h.src && landscape.yes;
+  const W = wide ? LONG : SHORT;
+  const H = wide ? SHORT : LONG;
   const left = h.x + 24 + W > window.innerWidth ? Math.max(8, h.x - 24 - W) : h.x + 24;
   const top = Math.max(8, Math.min(h.y - H / 2, window.innerHeight - H - 8));
   return (
     <div className="hover-pic" style={{ left, top }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {h.src ? <img src={h.src} alt={h.name} /> : <div className="nopic">{h.name}</div>}
+      {h.src ? <img src={h.src} alt={h.name} onLoad={(e) => setLandscape({ src: h.src!, yes: e.currentTarget.naturalWidth > e.currentTarget.naturalHeight })} /> : <div className="nopic">{h.name}</div>}
       {h.note && <div className="watermark">{h.note}</div>}
     </div>
   );

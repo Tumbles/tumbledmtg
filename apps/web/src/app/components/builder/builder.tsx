@@ -602,10 +602,20 @@ function BasicsWindow({ cards, pic, startDrag, endDrag, onAdd, onClose }: {
 }) {
   const basics = useMemo(() => cards.filter(isBasicLand), [cards]);
   const [tab, setTab] = useState(0);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // click outside closes; the toggle button handles its own click
+    const h = (e: MouseEvent) => {
+      const t = e.target as Element | null;
+      if (t && !ref.current?.contains(t) && !t.closest("button[aria-label='Basic lands']")) onClose();
+    };
+    document.addEventListener("mousedown", h);
+    return () => document.removeEventListener("mousedown", h);
+  }, [onClose]);
   const c = basics[tab];
   const arts = c ? (c.basicVersions?.length ? c.basicVersions : [{ picture: c.picture, pictureFile: c.pictureFile }]) : [];
   return (
-    <div className="basics-window" role="dialog" aria-label="Basic lands">
+    <div ref={ref} className="basics-window" role="dialog" aria-label="Basic lands">
       <header>
         <div className="tabs">
           {basics.map((b, i) => (

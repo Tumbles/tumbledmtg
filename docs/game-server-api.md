@@ -32,6 +32,7 @@ Every call carries `Authorization: Bearer <GAME_SERVER_SECRET>`. Anything else g
   "bestOf": 3,
   "clock": { "seconds": 1320 },
   "readySeconds": 300,
+  "sideboardSeconds": 120,
   "disconnectSeconds": 180,
   "players": [
     {
@@ -50,9 +51,10 @@ Every call carries `Authorization: Bearer <GAME_SERVER_SECRET>`. Anything else g
 }
 ```
 
-- `clock`: each player's time for the whole match, shared by all its games. It runs while the engine waits for that player's decision, including sideboarding between games. `null` means no clock. A player whose time runs out loses the match (`timeout`).
+- `clock`: each player's time for the whole match, shared by all its games. It runs while the engine waits for that player's decision, but not during sideboarding. `null` means no clock. A player whose time runs out loses the match (`timeout`).
+- `sideboardSeconds`: time for each player to sideboard before each game after the first, separate from the clock. The next game starts when each player has either confirmed a deck or run out of sideboarding time. A player who runs out plays the deck from the previous game, without any of the unconfirmed changes. Running out of sideboarding time is not a loss.
 - `bestOf`: 1 or 3. A match never ends drawn. It ends when a player has won more than half of `bestOf` games, or when at least `bestOf` games have been played and one player has won more games than the other. Otherwise the players play another game, until one player leads or a clock runs out. After a drawn game, the player who chose who plays first in that game chooses again (without choosing built, the same player plays first).
-- `readySeconds`: tournament matches only; `null` otherwise. The client shows a countdown of this length from the moment the match is created, with a Ready button for each player. Game 1 starts when both players have pressed Ready or when the countdown ends, whichever is first; clocks don't run before then. With `null`, game 1 starts when every seat has connected.
+- `readySeconds`: tournament matches only; `null` otherwise. The client shows a countdown of this length from the moment the match is created, with a Ready button for each player. Game 1 starts when both players have pressed Ready, or when the countdown ends if that is sooner. Clocks don't run before game 1 starts. With `null`, game 1 starts when every seat has connected.
 - `disconnectSeconds`: a player who is disconnected this long in a row loses the match (`disconnect`). A player who never connects counts as disconnected from the moment the match is created, or from the end of the ready countdown when there is one. If no player has connected after this long, the match ends with no result (`abandoned`).
 - `deck`: card names as in the site's card data (`cards.json`, from `TbldPool export-site`). `art` is a basic land's version number (`Mountain|TBLD|69`); without it, use the default version. The site only sends decks that are legal and contain only implemented cards.
 - `returnUrl`: the client's "back to the site" link after the match.
@@ -104,5 +106,5 @@ Each item is tested before the next starts. The first five are needed before the
 4. Seat tokens on `/ws`, replacing `?seat=N`; the client served at `/match/<id>`. The playtest page and `?seat=N` can stay behind a `-Dtbld.playtest=true` flag.
 5. Events to the site, with retries.
 6. Match clock, ready countdown, the disconnect rule, and extra games instead of drawn matches (`bestOf` above).
-7. Best of 3 with sideboarding (tournament step): the client needs a sideboard screen.
+7. Best of 3 with sideboarding and the sideboarding timer: the client needs a sideboard screen.
 8. Duplex online (last).

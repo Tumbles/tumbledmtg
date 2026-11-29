@@ -94,11 +94,11 @@ interface Seat {
 }
 
 /** Records a match and clears both players' other open games and queue entries. Call `sendMatch` after the transaction. */
-async function recordMatch(tx: Tx, spec: { format: string; bestOf: number; clock: string; source: string; rated?: boolean }, seats: Seat[]): Promise<string> {
+async function recordMatch(tx: Tx, spec: { format: string; bestOf: number; clock: string; source: string; rated?: boolean; queue?: string }, seats: Seat[]): Promise<string> {
   const id = newId();
   const ids = seats.map((s) => s.userId);
   const names = new Map((await tx.select({ id: user.id, name: displayName }).from(user).where(inArray(user.id, ids))).map((r) => [r.id, r.name]));
-  await tx.insert(match).values({ id, format: spec.format, bestOf: spec.bestOf, clock: spec.clock, source: spec.source, rated: spec.rated ?? false, status: "starting" });
+  await tx.insert(match).values({ id, format: spec.format, bestOf: spec.bestOf, clock: spec.clock, source: spec.source, queue: spec.queue ?? null, rated: spec.rated ?? false, status: "starting" });
   await tx.insert(matchPlayer).values(seats.map((s, i) => ({ matchId: id, seat: i + 1, userId: s.userId, name: names.get(s.userId) ?? "?", deckId: s.deck.deckId, deckVersionId: s.deck.versionId })));
   await tx.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.status, "open"), inArray(openGame.hostId, ids)));
   await tx.delete(queueEntry).where(inArray(queueEntry.userId, ids));
@@ -256,6 +256,7 @@ async function openGameViews(db: Conn, where: ReturnType<typeof and>): Promise<O
 export async function joinQueue(db: Db, userId: string, queueId: string, deckId: string): Promise<string | null> {
   const q = queueById(queueId);
   if (!q) throw new PlayError("Unknown queue.", 404);
+  if (!q.open) throw new PlayError(`${q.label} play hasn't started yet.`, 409);
   await assertFree(db, userId);
   const mine = await usableDeck(db, userId, deckId, q.format);
   const matchId = await db.transaction(async (tx) => {
@@ -268,7 +269,7 @@ export async function joinQueue(db: Db, userId: string, queueId: string, deckId:
     }
     const [ov] = await tx.select({ entries: deckVersion.entries }).from(deckVersion).where(eq(deckVersion.id, other.deckVersionId));
     const them: Seat = { userId: other.userId, deck: { deckId: other.deckId, versionId: other.deckVersionId, entries: ov!.entries } };
-    return recordMatch(tx, { format: q.format, bestOf: q.bestOf, clock: q.clock, source: "queue" }, [them, { userId, deck: mine }]);
+    return recordMatch(tx, { format: q.format, bestOf: q.bestOf, clock: q.clock, source: q.source, rated: q.rated, queue: q.id }, [them, { userId, deck: mine }]);
   });
   if (matchId) await sendMatch(db, matchId);
   else playChanged();
@@ -343,7 +344,8 @@ export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
 
 export interface PlayState {
   online: { id: string; name: string; username: string | null }[];
-  queues: Record<string, number>;
+  /** Per queue: players waiting, and players in its unfinished matches. */
+  queues: Record<string, { waiting: number; playing: number }>;
   playing: number;
   /** Public open games, and challenges from or to the viewer. */
   games: OpenGameView[];
@@ -359,8 +361,14 @@ export interface PlayState {
 export async function playState(db: Db, viewerId: string | null): Promise<PlayState> {
   const ids = onlineIds();
   const online = ids.length ? await db.select({ id: user.id, name: displayName, username: user.username }).from(user).where(inArray(user.id, ids)).orderBy(asc(displayName)) : [];
-  const counts = await db.select({ queue: queueEntry.queue, n: sql<number>`count(*)::int` }).from(queueEntry).groupBy(queueEntry.queue);
-  const queues = Object.fromEntries(QUEUES.map((q) => [q.id, counts.find((c) => c.queue === q.id)?.n ?? 0]));
+  const recent = gt(match.createdAt, new Date(Date.now() - MATCH_STALE_MS));
+  const waiting = await db.select({ queue: queueEntry.queue, n: sql<number>`count(*)::int` }).from(queueEntry).groupBy(queueEntry.queue);
+  const playingIn = await db.select({ queue: match.queue, n: sql<number>`count(*)::int` }).from(matchPlayer)
+    .innerJoin(match, eq(match.id, matchPlayer.matchId)).where(and(inArray(match.status, ACTIVE), recent)).groupBy(match.queue);
+  const queues = Object.fromEntries(QUEUES.map((q) => [q.id, {
+    waiting: waiting.find((c) => c.queue === q.id)?.n ?? 0,
+    playing: playingIn.find((c) => c.queue === q.id)?.n ?? 0,
+  }]));
   const [{ playing }] = (await db.select({ playing: sql<number>`count(*)::int` }).from(match)
     .where(and(inArray(match.status, ACTIVE), gt(match.createdAt, new Date(Date.now() - MATCH_STALE_MS))))) as [{ playing: number }];
   const visible = viewerId

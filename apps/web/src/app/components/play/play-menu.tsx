@@ -3,20 +3,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import type { OpenGameView, PlayState } from "@/lib/play";
-import { CLOCKS, clockById, DEFAULT_CLOCK, PLAY_FORMATS, QUEUES } from "@/lib/play-config";
-import { ALERT_KEY, call, DeckPicker, DeckProvider, SignInGate, useDeck, useGated, usePlayState } from "./play-client";
+import { CLOCKS, clockById, DEFAULT_CLOCK, PLAY_FORMATS, QUEUES, type QueueDef } from "@/lib/play-config";
+import { ALERT_KEY, call, DeckChoice, Modal, SignInGate, useGated, usePlayState } from "./play-client";
 
 const FORMAT_NAMES: Record<string, string> = { standard: "Standard", duplex: "Duplex" };
 export const gameLabel = (g: { format: string; bestOf: number; clock: string }) =>
   `${FORMAT_NAMES[g.format] ?? g.format} · Best of ${g.bestOf} · ${clockById(g.clock)?.label ?? g.clock}`;
 
-/** Sign-in popup and deck choice for play controls outside the play menu (profiles, share links). */
+/** The sign-in popup for play buttons outside the play menu (profiles, share links). */
 export function PlayShell({ signedIn, discord, next, children }: { signedIn: boolean; discord: boolean; next: string; children: ReactNode }) {
-  return (
-    <SignInGate signedIn={signedIn} discord={discord} next={next}>
-      <DeckProvider signedIn={signedIn}>{children}</DeckProvider>
-    </SignInGate>
-  );
+  return <SignInGate signedIn={signedIn} discord={discord} next={next}>{children}</SignInGate>;
 }
 
 function useAction() {
@@ -35,62 +31,81 @@ function useAction() {
   return { run, error, busy };
 }
 
-/** Create a custom game, or challenge `invite` (a username). */
-export function GameForm({ invite, onDone }: { invite?: string; onDone?: () => void }) {
-  const gated = useGated();
-  const { deckId } = useDeck();
+// ── The one popup for every way into a game ──────────────────────────────
+
+export type DialogSpec =
+  | { kind: "queue"; queue: QueueDef }
+  | { kind: "join"; game: OpenGameView }
+  | { kind: "accept"; game: OpenGameView }
+  | { kind: "create" }
+  | { kind: "challenge"; username: string; name: string };
+
+export function PlayDialog({ spec, onClose }: { spec: DialogSpec; onClose: () => void }) {
   const { run, error, busy } = useAction();
+  const [deckId, setDeckId] = useState("");
   const [bestOf, setBestOf] = useState(1);
   const [clock, setClock] = useState(DEFAULT_CLOCK);
   const [password, setPassword] = useState("");
-  const submit = gated(async () => {
-    const res = await run("POST", "/api/play/games", { format: PLAY_FORMATS[0], bestOf, clock, deckId, password, invite });
-    if (res.ok) {
-      setPassword("");
-      onDone?.();
-    }
-  });
+  const settings = spec.kind === "create" || spec.kind === "challenge";
+  const game = spec.kind === "join" || spec.kind === "accept" ? spec.game : null;
+
+  const title = { queue: `Play a ${spec.kind === "queue" ? spec.queue.label.toLowerCase() : ""} game`, join: `Join ${game?.host}'s game`, accept: `${game?.host} challenges you`, create: "Create a custom game", challenge: `Challenge ${spec.kind === "challenge" ? spec.name : ""}` }[spec.kind];
+  const action = { queue: "Find an opponent", join: "Join game", accept: "Accept", create: "Create game", challenge: "Send challenge" }[spec.kind];
+
+  const submit = async () => {
+    const res =
+      spec.kind === "queue" ? await run("POST", "/api/play/queue", { queue: spec.queue.id, deckId })
+      : game ? await run("POST", `/api/play/games/${game.id}/join`, { deckId, password })
+      : await run("POST", "/api/play/games", { format: PLAY_FORMATS[0], bestOf, clock, deckId, password: spec.kind === "create" ? password : undefined, invite: spec.kind === "challenge" ? spec.username : undefined });
+    if (res.ok) onClose();
+  };
+
   return (
-    <form className="game-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      <label>Format <select disabled><option>Standard</option></select></label>
-      <label>
-        Games
-        <select value={bestOf} onChange={(e) => setBestOf(Number(e.target.value))}>
-          <option value={1}>Best of 1</option>
-          <option value={3}>Best of 3</option>
-        </select>
-      </label>
-      <label>
-        Clock
-        <select value={clock} onChange={(e) => setClock(e.target.value)}>
-          {CLOCKS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-        </select>
-      </label>
-      {!invite && <label>Password <input type="text" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Optional" maxLength={100} /></label>}
-      <button disabled={busy}>{invite ? "Send challenge" : "Create game"}</button>
-      {error && <p className="error">{error}</p>}
-    </form>
+    <Modal title={title} onClose={onClose}>
+      <form className="play-dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        {spec.kind === "queue" && <p className="muted">{gameLabel(spec.queue)}</p>}
+        {game && <p className="muted">{gameLabel(game)}</p>}
+        {settings && (
+          <div className="settings">
+            <label>Games
+              <select value={bestOf} onChange={(e) => setBestOf(Number(e.target.value))}>
+                <option value={1}>Best of 1</option>
+                <option value={3}>Best of 3</option>
+              </select>
+            </label>
+            <label>Clock
+              <select value={clock} onChange={(e) => setClock(e.target.value)}>
+                {CLOCKS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+              </select>
+            </label>
+            {spec.kind === "create" && <label>Password <input type="text" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="None" maxLength={100} /></label>}
+          </div>
+        )}
+        {game?.locked && <label>Password <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus /></label>}
+        <DeckChoice value={deckId} onChange={setDeckId} />
+        {error && <p className="error">{error}</p>}
+        <div className="actions">
+          <button className="secondary" type="button" onClick={onClose}>Back</button>
+          <button disabled={busy || !deckId}>{action}</button>
+        </div>
+      </form>
+    </Modal>
   );
 }
 
-function JoinButton({ game, label = "Join" }: { game: OpenGameView; label?: string }) {
+/** A button that opens a play popup (or the sign-in popup when signed out). */
+export function PlayButton({ spec, className, children }: { spec: DialogSpec; className?: string; children: ReactNode }) {
   const gated = useGated();
-  const { deckId } = useDeck();
-  const { run, error, busy } = useAction();
-  const [asking, setAsking] = useState(false);
-  const [password, setPassword] = useState("");
-  const join = gated(() => {
-    if (game.locked && !asking) return setAsking(true);
-    void run("POST", `/api/play/games/${game.id}/join`, { deckId, password });
-  });
+  const [open, setOpen] = useState(false);
   return (
-    <span className="join">
-      {asking && <input type="password" aria-label="Password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={(e) => e.key === "Enter" && join()} autoFocus />}
-      <button onClick={join} disabled={busy}>{label}</button>
-      {error && <span className="error small">{error}</span>}
-    </span>
+    <>
+      <button className={className} onClick={gated(() => setOpen(true))}>{children}</button>
+      {open && <PlayDialog spec={spec} onClose={() => setOpen(false)} />}
+    </>
   );
 }
+
+// ── Page parts ───────────────────────────────────────────────────────────
 
 function CloseButton({ id, label }: { id: string; label: string }) {
   const { run, busy } = useAction();
@@ -101,74 +116,35 @@ function CopyLink({ id }: { id: string }) {
   const [done, setDone] = useState(false);
   return (
     <button className="secondary" onClick={() => void navigator.clipboard.writeText(`${location.origin}/play/game/${id}`).then(() => setDone(true))}>
-      {done ? "Link copied" : "Copy link"}
+      {done ? "Copied" : "Copy link"}
     </button>
   );
 }
 
-function CurrentMatch({ m }: { m: NonNullable<NonNullable<PlayState["me"]>["match"]> }) {
-  return (
-    <div className="banner">
-      <span>Your match against <b>{m.opponent}</b> {m.status === "playing" ? "is in progress" : "is ready"}.</span>
-      <a className="button" href={`/matches/${m.id}/play`}>Go to match</a>
-      <Link href={`/matches/${m.id}`}>Match page</Link>
-    </div>
-  );
-}
-
-function CustomGames({ s }: { s: PlayState }) {
-  const me = s.me?.id;
-  const mine = s.games.filter((g) => g.hostId === me && !g.invitedId);
-  const open = s.games.filter((g) => !g.invitedId && g.hostId !== me);
+/** Things that need the player now: their match, challenges to and from them. */
+function Notices({ s }: { s: PlayState }) {
+  const me = s.me;
+  if (!me) return null;
+  const m = me.match;
   return (
     <>
-      {mine.map((g) => (
-        <div key={g.id} className="row mine">
-          <span>Waiting for an opponent · {gameLabel(g)}{g.locked && " · 🔒"}</span>
-          <CopyLink id={g.id} />
-          <CloseButton id={g.id} label="Cancel" />
+      {m && (
+        <div className="notice go">
+          <span>Your match against <b>{m.opponent}</b> {m.status === "playing" ? "is in progress" : "is ready"}.</span>
+          <a className="button" href={`/matches/${m.id}/play`}>Go to match</a>
+          <Link className="small" href={`/matches/${m.id}`}>Match page</Link>
         </div>
-      ))}
-      <h2>Open games</h2>
-      {open.length ? (
-        <table className="games">
-          <tbody>
-            {open.map((g) => (
-              <tr key={g.id}>
-                <td>{g.hostUsername ? <Link href={`/players/${g.hostUsername}`}>{g.host}</Link> : g.host}</td>
-                <td>{gameLabel(g)}</td>
-                <td>{g.locked && <span title="Password">🔒</span>}</td>
-                <td><JoinButton game={g} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : <p className="muted">No open games.</p>}
-      {!mine.length && (
-        <>
-          <h2>Create a game</h2>
-          <GameForm />
-        </>
       )}
-    </>
-  );
-}
-
-/** Challenges to and from the viewer, shown above the tabs. */
-function Challenges({ s }: { s: PlayState }) {
-  const me = s.me?.id;
-  return (
-    <>
-      {s.games.filter((g) => g.invitedId === me).map((g) => (
-        <div key={g.id} className="row challenge">
+      {s.games.filter((g) => g.invitedId === me.id).map((g) => (
+        <div key={g.id} className="notice">
           <span><b>{g.host}</b> challenges you · {gameLabel(g)}</span>
-          <JoinButton game={g} label="Accept" />
+          <PlayButton spec={{ kind: "accept", game: g }}>Accept</PlayButton>
           <CloseButton id={g.id} label="Decline" />
         </div>
       ))}
-      {s.games.filter((g) => g.invitedId && g.hostId === me).map((g) => (
-        <div key={g.id} className="row mine">
-          <span>Waiting for <b>{g.invited}</b> to accept · {gameLabel(g)}</span>
+      {s.games.filter((g) => g.invitedId && g.hostId === me.id).map((g) => (
+        <div key={g.id} className="notice quiet">
+          <span>Waiting for <b>{g.invited}</b> to accept your challenge · {gameLabel(g)}</span>
           <CloseButton id={g.id} label="Cancel" />
         </div>
       ))}
@@ -177,54 +153,49 @@ function Challenges({ s }: { s: PlayState }) {
 }
 
 function elapsed(since: string, now: number) {
-  const s = Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  const sec = Math.max(0, Math.floor((now - Date.parse(since)) / 1000));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 }
 
-function Queues({ s }: { s: PlayState }) {
-  const gated = useGated();
-  const { deckId } = useDeck();
-  const { run, error, busy } = useAction();
+/** A queue as a big button: "Play Ranked Game (n)", n = players waiting plus playing in it. */
+function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
+  const { run, busy } = useAction();
   const [now, setNow] = useState(Date.now());
-  const queued = s.me?.queue;
+  const queued = s.me?.queue?.id === q.id ? s.me.queue : null;
+  const c = s.queues[q.id] ?? { waiting: 0, playing: 0 };
   useEffect(() => {
     if (!queued) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [queued]);
+  const label = `Play ${q.label} Game (${c.waiting + c.playing})`;
   return (
-    <>
-      <table className="games">
-        <tbody>
-          {QUEUES.map((q) => (
-            <tr key={q.id}>
-              <td><b>{q.label}</b></td>
-              <td>Best of {q.bestOf} · {clockById(q.clock)?.label}</td>
-              <td className="muted">{s.queues[q.id] ?? 0} waiting</td>
-              <td>
-                {queued?.id === q.id ? (
-                  <span className="join">
-                    <span>In queue {elapsed(queued.since, now)}</span>
-                    <button className="secondary" disabled={busy} onClick={() => void run("DELETE", "/api/play/queue")}>Leave</button>
-                  </span>
-                ) : (
-                  <button disabled={busy} onClick={gated(() => void run("POST", "/api/play/queue", { queue: q.id, deckId }))}>Join queue</button>
-                )}
-              </td>
-            </tr>
-          ))}
-          <tr className="muted"><td><b>Standard · Ranked</b></td><td colSpan={3}>Coming with ratings</td></tr>
-        </tbody>
-      </table>
-      {error && <p className="error">{error}</p>}
-      <QueueAlertToggle />
-    </>
+    <section className="panel hero" data-queue={q.id}>
+      <h2>{q.label}</h2>
+      <p className="muted">{gameLabel(q)}</p>
+      {queued ? (
+        <div className="searching">
+          <span className="pulse" aria-hidden />
+          <span>Finding an opponent… <span className="muted">{elapsed(queued.since, now)}</span></span>
+          <button className="secondary" disabled={busy} onClick={() => void run("DELETE", "/api/play/queue")}>Cancel</button>
+        </div>
+      ) : q.open ? (
+        <PlayButton spec={{ kind: "queue", queue: q }} className="big">{label}</PlayButton>
+      ) : (
+        <>
+          <button className="big" disabled>{label}</button>
+          <p className="small muted">Leagues haven&apos;t started yet.</p>
+        </>
+      )}
+    </section>
   );
 }
 
 function QueueAlertToggle() {
   const [on, setOn] = useState(false);
+  const [supported, setSupported] = useState(false);
   useEffect(() => {
+    setSupported(typeof Notification !== "undefined");
     try { setOn(localStorage.getItem(ALERT_KEY) === "1" && Notification.permission === "granted"); } catch {}
   }, []);
   const toggle = async (want: boolean) => {
@@ -232,96 +203,96 @@ function QueueAlertToggle() {
     try { localStorage.setItem(ALERT_KEY, want ? "1" : "0"); } catch {}
     setOn(want);
   };
-  if (typeof Notification === "undefined") return null;
+  if (!supported) return null;
   return (
-    <label className="check">
-      <input type="checkbox" checked={on} onChange={(e) => void toggle(e.target.checked)} /> Notify me when someone joins a queue (while the site is open)
+    <label className="check small">
+      <input type="checkbox" checked={on} onChange={(e) => void toggle(e.target.checked)} /> Notify me when someone is waiting for a ranked or league game
     </label>
   );
 }
 
-function OnlineList({ s }: { s: PlayState }) {
-  const [challenging, setChallenging] = useState<string | null>(null);
-  const gated = useGated();
+function CustomGames({ s }: { s: PlayState }) {
+  const me = s.me?.id;
+  const mine = s.games.filter((g) => g.hostId === me && !g.invitedId);
+  const open = s.games.filter((g) => !g.invitedId && g.hostId !== me);
   return (
-    <aside className="online">
-      <h2>Online now ({s.online.length})</h2>
-      {s.online.map((u) => (
-        <div key={u.id}>
-          <div className="who">
-            {u.username ? <Link href={`/players/${u.username}`}>{u.name}</Link> : u.name}
-            {u.id !== s.me?.id && u.username && (
-              <button className="link" onClick={gated(() => setChallenging(challenging === u.username ? null : u.username))}>Challenge</button>
-            )}
-          </div>
-          {challenging === u.username && <GameForm invite={u.username!} onDone={() => setChallenging(null)} />}
+    <section className="panel custom">
+      <div className="panel-head">
+        <h2>Custom games</h2>
+        {!mine.length && <PlayButton spec={{ kind: "create" }} className="secondary">Create custom game</PlayButton>}
+      </div>
+      {mine.map((g) => (
+        <div key={g.id} className="game mine">
+          <div><b>Your game</b> <span className="muted">· waiting for an opponent</span><div className="small muted">{gameLabel(g)}{g.locked && " · 🔒"}</div></div>
+          <span className="game-actions"><CopyLink id={g.id} /><CloseButton id={g.id} label="Cancel" /></span>
         </div>
       ))}
-      {!s.online.length && <p className="muted small">Nobody is online.</p>}
-    </aside>
+      {open.map((g) => (
+        <div key={g.id} className="game">
+          <div>
+            <b>{g.host}</b>{g.locked && <span title="Needs a password"> 🔒</span>}
+            <div className="small muted">{gameLabel(g)}</div>
+          </div>
+          <PlayButton spec={{ kind: "join", game: g }}>Join</PlayButton>
+        </div>
+      ))}
+      {!open.length && !mine.length && <p className="muted small">No open games right now.</p>}
+    </section>
   );
 }
 
-const TABS = [
-  { id: "custom", label: "Custom games" },
-  { id: "queues", label: "Queues" },
-  { id: "league", label: "League", later: true },
-  { id: "tournaments", label: "Tournaments", later: true },
-] as const;
-const TAB_KEY = "tbld.playTab";
-
-function Menu({ initial, signedIn }: { initial: PlayState; signedIn: boolean }) {
-  const s = usePlayState(initial) ?? initial;
-  const [tab, setTab] = useState<string>("custom");
-  useEffect(() => {
-    try { const t = localStorage.getItem(TAB_KEY); if (t === "custom" || t === "queues") setTab(t); } catch {}
-  }, []);
-  const choose = (id: string) => {
-    setTab(id);
-    try { localStorage.setItem(TAB_KEY, id); } catch {}
-  };
-  const inQueues = Object.values(s.queues).reduce((a, b) => a + b, 0);
+function Tournaments() {
   return (
-    <>
+    <section className="panel">
+      <h2>Tournaments</h2>
+      <p className="muted small">No tournaments scheduled yet.</p>
+    </section>
+  );
+}
+
+function Online({ s }: { s: PlayState }) {
+  const others = s.online.filter((u) => u.id !== s.me?.id);
+  return (
+    <section className="panel online">
+      <h2>Online now <span className="muted">{s.online.length}</span></h2>
+      {others.map((u) => (
+        <div key={u.id} className="who">
+          {u.username ? <Link href={`/players/${u.username}`}>{u.name}</Link> : u.name}
+          {u.username && <PlayButton spec={{ kind: "challenge", username: u.username, name: u.name }} className="link">Challenge</PlayButton>}
+        </div>
+      ))}
+      {!others.length && <p className="muted small">Nobody else is online.</p>}
+    </section>
+  );
+}
+
+function Menu({ initial }: { initial: PlayState }) {
+  const s = usePlayState(initial) ?? initial;
+  return (
+    <div className="play-page">
       <div className="play-head">
         <h1>Play</h1>
-        <span className="muted">{s.online.length} online · {inQueues} in queues · {s.playing} {s.playing === 1 ? "game" : "games"} in progress</span>
+        <span className="muted small">{s.online.length} online · {s.playing} {s.playing === 1 ? "game" : "games"} in progress</span>
+        <span className="spacer" />
+        {s.me?.username && <Link className="small" href={`/players/${s.me.username}`}>Your matches</Link>}
       </div>
-      {s.me?.match && <CurrentMatch m={s.me.match} />}
-      {s.me && <Challenges s={s} />}
-      <div className="play-layout">
-        <div>
-          <DeckPicker />
-          <nav className="tabs">
-            {TABS.map((t) => (
-              <button key={t.id} className={tab === t.id ? "tab on" : "tab"} disabled={"later" in t} onClick={() => choose(t.id)} title={"later" in t ? "Coming later" : undefined}>
-                {t.label}{"later" in t && <span className="small muted"> · later</span>}
-              </button>
-            ))}
-          </nav>
-          {tab === "queues" ? <Queues s={s} /> : <CustomGames s={s} />}
-          {signedIn && s.me?.username && <p className="small"><Link href={`/players/${s.me.username}`}>Your match history</Link></p>}
+      <Notices s={s} />
+      <div className="play-grid">
+        <div className="col main">
+          <div className="queues">{QUEUES.map((q) => <QueuePanel key={q.id} q={q} s={s} />)}</div>
+          <QueueAlertToggle />
+          <Tournaments />
         </div>
-        <OnlineList s={s} />
+        <div className="col side"><CustomGames s={s} /><Online s={s} /></div>
       </div>
-    </>
+    </div>
   );
 }
 
 export function PlayMenu({ initial, signedIn, discord }: { initial: PlayState; signedIn: boolean; discord: boolean }) {
   return (
     <PlayShell signedIn={signedIn} discord={discord} next="/play">
-      <Menu initial={initial} signedIn={signedIn} />
+      <Menu initial={initial} />
     </PlayShell>
-  );
-}
-
-/** The share-link page's join button. */
-export function JoinShared({ game }: { game: OpenGameView }) {
-  return (
-    <>
-      <DeckPicker />
-      <JoinButton game={game} label="Join game" />
-    </>
   );
 }

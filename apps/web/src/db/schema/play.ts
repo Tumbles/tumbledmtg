@@ -16,6 +16,8 @@ export const match = pgTable(
     clock: text("clock").notNull(),
     /** custom, queue, league or tournament. */
     source: text("source").notNull(),
+    /** The queue that made it (lib/play-config.ts QUEUES), if any. */
+    queue: text("queue"),
     rated: boolean("rated").notNull().default(false),
     status: text("status").notNull(),
     winnerSeat: integer("winner_seat"),

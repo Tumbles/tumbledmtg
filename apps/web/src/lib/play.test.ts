@@ -77,7 +77,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("online play (needs TEST_DATABAS
   it("plays a custom game with a password from creation to result", async () => {
     const gid = await p.createOpenGame(db, "a", { format: "standard", bestOf: 3, clock: "15", deckId: decks.a!, password: "pw" });
     expect((await p.playState(db, null)).games).toMatchObject([{ id: gid, host: "A", locked: true, bestOf: 3 }]);
-    await p.joinQueue(db, "a", "standard-casual", decks.a!);
+    await p.joinQueue(db, "a", "standard-ranked", decks.a!);
     await expect(p.joinOpenGame(db, "b", gid, { deckId: decks.b!, password: "no" })).rejects.toThrow(/Wrong password/);
     const mid = await p.joinOpenGame(db, "b", gid, { deckId: decks.b!, password: "pw" });
 
@@ -90,7 +90,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("online play (needs TEST_DATABAS
     expect(m.returnUrl).toMatch(new RegExp(`/matches/${mid}$`));
     expect(await db.select().from(s.queueEntry)).toEqual([]);
     expect((await p.playState(db, "a")).me?.match).toMatchObject({ id: mid, status: "starting", opponent: "B" });
-    await expect(p.joinQueue(db, "b", "standard-casual", decks.b!)).rejects.toThrow(/current match/);
+    await expect(p.joinQueue(db, "b", "standard-ranked", decks.b!)).rejects.toThrow(/current match/);
 
     expect(await p.applyEvent(db, { type: "match_started", matchId: mid })).toBe(true);
     const g1 = { type: "game_ended" as const, matchId: mid, game: 1, winnerSeat: 2, reason: "game_loss", log: ["A attacks", "B wins"] };
@@ -110,21 +110,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("online play (needs TEST_DATABAS
   });
 
   it("pairs the first two players in a queue", async () => {
-    expect(await p.joinQueue(db, "a", "standard-casual", decks.a!)).toBeNull();
-    expect((await p.playState(db, "c")).queues["standard-casual"]).toBe(1);
-    const mid = await p.joinQueue(db, "b", "standard-casual", decks.b!);
+    expect(await p.joinQueue(db, "a", "standard-ranked", decks.a!)).toBeNull();
+    expect((await p.playState(db, "c")).queues["standard-ranked"]).toEqual({ waiting: 1, playing: 0 });
+    await expect(p.joinQueue(db, "c", "standard-league", decks.c!)).rejects.toThrow(/hasn't started/);
+    const mid = await p.joinQueue(db, "b", "standard-ranked", decks.b!);
     expect(mid).toEqual(expect.any(String));
     expect(sent[0]!.players.map((x) => x.userId)).toEqual(["a", "b"]);
     expect(await db.select().from(s.queueEntry)).toEqual([]);
-    expect((await p.getMatch(db, mid!))!.source).toBe("queue");
+    expect((await p.getMatch(db, mid!))).toMatchObject({ source: "queue", queue: "standard-ranked", rated: true });
+    expect((await p.playState(db, "c")).queues["standard-ranked"]).toEqual({ waiting: 0, playing: 2 });
     await p.cancelMatch(db, "a", mid!);
     expect((await p.getMatch(db, mid!))).toMatchObject({ status: "aborted", endReason: "cancelled" });
   });
 
   it("aborts a match the game server refuses", async () => {
-    await p.joinQueue(db, "a", "standard-casual", decks.a!);
+    await p.joinQueue(db, "a", "standard-ranked", decks.a!);
     failNext = true;
-    const mid = await p.joinQueue(db, "b", "standard-casual", decks.b!);
+    const mid = await p.joinQueue(db, "b", "standard-ranked", decks.b!);
     expect(await p.getMatch(db, mid!)).toMatchObject({ status: "aborted", endReason: "server_error" });
   });
 
@@ -140,7 +142,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("online play (needs TEST_DATABAS
   it("removes queue entries and open games of players who left the site", async () => {
     bus.resetBus();
     bus.join("b");
-    await p.joinQueue(db, "a", "standard-casual", decks.a!);
+    await p.joinQueue(db, "a", "standard-ranked", decks.a!);
     await p.createOpenGame(db, "b", { format: "standard", bestOf: 1, clock: "25", deckId: decks.b! });
     await p.sweepAway(db, Date.now() + 61_000);
     expect(await db.select().from(s.queueEntry)).toEqual([]);

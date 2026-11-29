@@ -101,7 +101,7 @@ The play menu has four entries: Custom games, Queues, League and Tournaments. Al
 
 ### Queues
 
-- Casual and Ranked queues per format. A queue pairs the first two players who are waiting.
+- Ranked and League queues, shown as two equally prominent buttons with the number of players waiting or playing in each. No casual queue: custom games are the casual way to play (Brett, 2026-11-29). A queue pairs the first two players who are waiting.
 - For a small player base the menu shows live counts: players online, players in each queue, games in progress.
 - Players can opt in to a notification when someone joins a queue (browser notification, or a post in a Discord channel).
 

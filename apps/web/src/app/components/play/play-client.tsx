@@ -33,11 +33,28 @@ export function usePlayState(initial: PlayState | null = null, enabled = true): 
 
 export const ALERT_KEY = "tbld.queueAlerts";
 
-// ── Actions ──────────────────────────────────────────────────────────────
-
 export async function call(method: string, url: string, body?: unknown): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   const res = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });
   return { ok: res.ok, status: res.status, data: (await res.json().catch(() => ({}))) as Record<string, unknown> };
+}
+
+// ── Popups ───────────────────────────────────────────────────────────────
+
+export function Modal({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [onClose]);
+  return (
+    <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="modal" role="dialog" aria-label={typeof title === "string" ? title : undefined}>
+        <button className="icon close" aria-label="Close" onClick={onClose}>×</button>
+        <h2>{title}</h2>
+        {children}
+      </div>
+    </div>
+  );
 }
 
 // ── Sign-in popup: any play button pressed while signed out opens it ─────
@@ -67,7 +84,7 @@ export function useGated() {
   return <A extends unknown[]>(fn: (...args: A) => unknown) => (...args: A) => (signedIn ? fn(...args) : ask());
 }
 
-// ── Deck choice, shared by every play button ─────────────────────────────
+// ── Deck choice, inside each play popup ──────────────────────────────────
 
 interface PlayDeck {
   id: string;
@@ -77,47 +94,42 @@ interface PlayDeck {
 }
 
 const DECK_KEY = "tbld.playDeck";
-const DeckContext = createContext<{ deckId: string; decks: PlayDeck[] | null; setDeckId: (id: string) => void }>({ deckId: "", decks: null, setDeckId: () => {} });
+let deckList: Promise<PlayDeck[]> | null = null;
 
-export function DeckProvider({ signedIn, children }: { signedIn: boolean; children: ReactNode }) {
+/** The user's decks for online play, loaded once per page. */
+function useDecks(): PlayDeck[] | null {
   const [decks, setDecks] = useState<PlayDeck[] | null>(null);
-  const [deckId, setDeckIdState] = useState("");
   useEffect(() => {
-    if (!signedIn) return;
-    void call("GET", "/api/play/decks").then(({ data }) => {
-      const list = (data.decks as PlayDeck[] | undefined) ?? [];
-      setDecks(list);
-      let saved = "";
-      try { saved = localStorage.getItem(DECK_KEY) ?? ""; } catch {}
-      const usable = list.filter((d) => !d.problem);
-      setDeckIdState(usable.find((d) => d.id === saved)?.id ?? usable[0]?.id ?? "");
-    });
-  }, [signedIn]);
-  const setDeckId = (id: string) => {
-    setDeckIdState(id);
-    try { localStorage.setItem(DECK_KEY, id); } catch {}
-  };
-  return <DeckContext.Provider value={{ deckId, decks, setDeckId }}>{children}</DeckContext.Provider>;
+    deckList ??= call("GET", "/api/play/decks").then(({ data }) => (data.decks as PlayDeck[] | undefined) ?? []);
+    void deckList.then(setDecks);
+  }, []);
+  return decks;
 }
 
-export const useDeck = () => useContext(DeckContext);
-
-export function DeckPicker() {
-  const { deckId, decks, setDeckId } = useDeck();
-  const { signedIn } = useContext(SignInContext);
-  if (!signedIn) return <label className="deck-picker">Your deck <select disabled><option>Sign in to choose a deck</option></select></label>;
-  if (decks && !decks.length) return <p className="deck-picker">You have no saved Standard decks. <a href="/build">Build one</a> to play.</p>;
+/** A list of the user's decks to pick one from; starts on the deck used last. */
+export function DeckChoice({ value, onChange }: { value: string; onChange: (id: string) => void }) {
+  const decks = useDecks();
+  useEffect(() => {
+    if (!decks || value) return;
+    let saved = "";
+    try { saved = localStorage.getItem(DECK_KEY) ?? ""; } catch {}
+    const usable = decks.filter((d) => !d.problem);
+    const pick = usable.find((d) => d.id === saved)?.id ?? usable[0]?.id;
+    if (pick) onChange(pick);
+  }, [decks, value, onChange]);
+  if (!decks) return <p className="muted">Loading your decks…</p>;
+  if (!decks.length) return <p>You have no saved Standard decks. <a href="/build">Build one</a> to play.</p>;
   return (
-    <label className="deck-picker">
-      Your deck
-      <select value={deckId} onChange={(e) => setDeckId(e.target.value)} disabled={!decks}>
-        {!decks && <option>Loading…</option>}
-        {decks?.map((d) => (
-          <option key={d.id} value={d.id} disabled={Boolean(d.problem)}>
-            {d.name}{d.problem ? ` (${d.problem.toLowerCase()})` : ""}
-          </option>
-        ))}
-      </select>
-    </label>
+    <fieldset className="deck-choice">
+      <legend>Your deck</legend>
+      {decks.map((d) => (
+        <label key={d.id} className={d.problem ? "off" : value === d.id ? "on" : ""}>
+          <input type="radio" name="deck" value={d.id} checked={value === d.id} disabled={Boolean(d.problem)}
+            onChange={() => { onChange(d.id); try { localStorage.setItem(DECK_KEY, d.id); } catch {} }} />
+          <span>{d.name}</span>
+          {d.problem && <span className="small muted">{d.problem}</span>}
+        </label>
+      ))}
+    </fieldset>
   );
 }

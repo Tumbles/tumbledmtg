@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { gameLabel, JoinShared, PlayShell } from "../../../components/play/play-menu";
+import { gameLabel, PlayButton, PlayShell } from "../../../components/play/play-menu";
 import { getDb } from "@/db";
 import { getOpenGame } from "@/lib/play";
 import { currentUser } from "@/lib/session";
@@ -20,7 +20,7 @@ export default async function SharedGame({ params }: { params: Promise<{ id: str
       {g.status === "open" ? (
         me?.id === g.hostId ? <p className="muted">This is your game. Send this page&apos;s link to your opponent.</p> : (
           <PlayShell signedIn={Boolean(me)} discord={Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET)} next={`/play/game/${id}`}>
-            <div className="join-shared"><JoinShared game={g} /></div>
+            <PlayButton spec={{ kind: "join", game: g }} className="big">Join game</PlayButton>
           </PlayShell>
         )
       ) : g.matchId ? (

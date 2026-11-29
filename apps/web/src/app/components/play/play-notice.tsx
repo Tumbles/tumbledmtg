@@ -20,13 +20,13 @@ export function PlayNotice() {
   useEffect(() => {
     if (!s?.me) return;
     const before = seen.current;
-    seen.current = s.queues;
+    seen.current = Object.fromEntries(Object.entries(s.queues).map(([id, q]) => [id, q.waiting]));
     if (!before || s.me.queue || s.me.match) return;
     let on = false;
     try { on = localStorage.getItem(ALERT_KEY) === "1" && Notification.permission === "granted"; } catch {}
     if (!on) return;
     for (const q of QUEUES) {
-      if ((s.queues[q.id] ?? 0) > (before[q.id] ?? 0)) new Notification(`Someone is waiting in the ${q.label} queue`, { body: "Join from the play menu.", tag: q.id });
+      if ((s.queues[q.id]?.waiting ?? 0) > (before[q.id] ?? 0)) new Notification(`Someone is looking for a ${q.label.toLowerCase()} game`, { body: "Play from the play menu.", tag: q.id });
     }
   }, [s]);
 

@@ -3,8 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq, isNull } from "drizzle-orm";
 import { getFormat } from "@tbld/rules";
-import { GameForm, PlayShell } from "../../components/play/play-menu";
-import { DeckPicker } from "../../components/play/play-client";
+import { PlayButton, PlayShell } from "../../components/play/play-menu";
 import { getDb } from "@/db";
 import { deck, user } from "@/db/schema";
 import { displayName, matchHistory } from "@/lib/play";
@@ -38,13 +37,9 @@ export default async function PlayerPage({ params }: { params: Params }) {
       <h1>{u.name}</h1>
       <p className="muted">Joined {u.createdAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</p>
       {me?.id !== u.id && (
-        <details className="challenge-box">
-          <summary className="button">Challenge</summary>
-          <PlayShell signedIn={Boolean(me)} discord={Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET)} next={`/players/${u.username}`}>
-            <DeckPicker />
-            <GameForm invite={u.username!} />
-          </PlayShell>
-        </details>
+        <PlayShell signedIn={Boolean(me)} discord={Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET)} next={`/players/${u.username}`}>
+          <PlayButton spec={{ kind: "challenge", username: u.username!, name: u.name }}>Challenge</PlayButton>
+        </PlayShell>
       )}
       <h2>Matches</h2>
       {history.length ? (

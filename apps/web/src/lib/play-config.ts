@@ -28,9 +28,18 @@ export interface QueueDef {
   format: string;
   bestOf: number;
   clock: string;
+  /** Matches count for ratings (computed from all rated matches once ratings exist). */
+  rated: boolean;
+  source: "queue" | "league";
+  /** False until it can be joined (the league comes with step 5). */
+  open: boolean;
 }
 
-export const QUEUES: readonly QueueDef[] = [{ id: "standard-casual", label: "Standard · Casual", format: "standard", bestOf: 1, clock: "25" }];
+/** The play menu's big buttons, equally prominent. There is no casual queue: custom games are the casual way to play. */
+export const QUEUES: readonly QueueDef[] = [
+  { id: "standard-ranked", label: "Ranked", format: "standard", bestOf: 1, clock: "25", rated: true, source: "queue", open: true },
+  { id: "standard-league", label: "League", format: "standard", bestOf: 3, clock: "25", rated: true, source: "league", open: false },
+];
 export const queueById = (id: string) => QUEUES.find((q) => q.id === id);
 
 /** A match that hasn't finished after this long no longer counts as the player's current match. */

@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./versioning": "./src/versioning.ts",
     "./fixture": "./fixtures/sample-cards.json",
-    "./pool": "./src/pool.ts"
+    "./pool": "./src/pool.ts",
+    "./cockatrice": "./src/cockatrice.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

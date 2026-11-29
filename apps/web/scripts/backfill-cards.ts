@@ -2,24 +2,27 @@
  * One-time backfill of the card history from the TumbledMTG-Cockatrice repository (github.com/OKThomas1/TumbledMTG-Cockatrice).
  *
  *   git clone --filter=blob:none --no-checkout https://github.com/OKThomas1/TumbledMTG-Cockatrice.git <repo>
- *   pnpm cards:backfill --repo <repo> --forge <TBLD_forge dir> [--current <cards.json>] [--renames-out <file>] [--dry-run]
+ *   pnpm cards:backfill --repo <repo> --forge <TBLD_forge dir> --java <java> [--work <dir>] [--current <cards.json>]
+ *                       [--renames-out <file>] [--dry-run] [--no-pictures]
  *   pnpm cards:import --cards <cards.json> --pictures <forge>/forge-gui/res/tbld/pics --renames <file>
  *
  * Walks the first-parent history of origin/auto (the published states), takes the card and token XML of each state
  * that differs from the one before, and records the changes with `importCards(…, { source: "backfill", date })`,
  * oldest first, into an empty card table. The current import comes after it.
  *
- * Pictures: an old picture is only known when it has the same bytes as the file that TBLD_forge's JPEG was made from
- * (pictures.txt names the source folder and file; the bytes are in the local clone of the repository's `auto` branch
- * and in Brett's "Next Patch" folder). Then the version shows that JPEG and a later import sees the same picture.
- * Any other old picture is left empty: changing between two of those starts no version, because there is nothing
- * to show of it (the 2022 reorganisation of the picture folders would otherwise make a version of every card).
+ * Pictures: every version gets the picture of its own state. The picture files of all states (data/pics/CUSTOM) are
+ * fetched from the repository's history by blob ID, shrunk by ConvertPictures.java exactly as TBLD_forge's TbldPool
+ * does (so the same source gives the same bytes) and stored as <sha256>.png in PICTURES_DIR. A picture that
+ * TBLD_forge's JPEG was made from is not fetched: that JPEG is used (pictures.txt names the source folder and file; the
+ * bytes are in the local clone of the `auto` branch and in Brett's "Next Patch" folder). Pictures with the same
+ * pixels but different file bytes (a re-saved PNG) end up as the same JPEG, so they start no new version.
  * TBLD_forge is only read.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { sql } from "drizzle-orm";
 import { parseCockatriceXml, pictureKey } from "@tbld/cards/cockatrice";
@@ -37,6 +40,9 @@ const { values } = parseArgs({
     current: { type: "string" },
     "renames-out": { type: "string" },
     "dry-run": { type: "boolean", default: false },
+    work: { type: "string" },
+    java: { type: "string", default: process.env.JAVA ?? "java" },
+    "no-pictures": { type: "boolean", default: false },
   },
 });
 if (!values.repo || !values.forge) throw new Error("--repo and --forge are required");
@@ -144,23 +150,31 @@ const blobText = (blob: string) => git(["cat-file", "blob", blob]);
 // ── One state as cards ─────────────────────────────────────────────────────────────────
 const BASIC = /^(Plains|Island|Swamp|Mountain|Forest|Wastes)$/;
 
-function cardsOf(snap: Snapshot, known: Map<string, PictureRef>) {
+type Resolver = (blob: string, file: string) => PictureRef | null;
+
+/** The other arts of a basic land are not listed in the history, so their pictures aren't needed. */
+const NUMBERED_BASIC = /^(?:Plains|Island|Swamp|Mountain|Forest|Wastes)(\d+)$/;
+
+function cardsOf(snap: Snapshot, pictureOf: Resolver) {
   const blobOf = (name: string) => snap.pictures.get(pictureKey(name));
   const { file, warnings } = buildCards({
     cards: parseCockatriceXml(blobText(snap.cardsBlob), { tokens: false }),
     tokens: parseCockatriceXml(blobText(snap.tokensBlob), { tokens: true }),
     status: new Map(),
     generatedAt: snap.date,
-    picture: (name) => {
-      const blob = blobOf(name.slice(5, -4));
-      return (blob && known.get(blob)) || null;
+    picture: (fileName) => {
+      const name = fileName.slice(5, -4);
+      const art = name.match(NUMBERED_BASIC);
+      const blob = blobOf(name);
+      return blob && (!art || art[1] === "1") ? pictureOf(blob, fileName) : null;
     },
   });
   const cards: SiteCard[] = file.cards.map((c) => {
     if (!BASIC.test(c.name)) return c;
-    // A basic land's picture is its first art (the unnumbered file, else number 1); the other arts are not listed
-    const blob = blobOf(c.name) ?? blobOf(`${c.name}1`);
-    const ref = blob ? known.get(blob) : undefined;
+    // A basic land's picture is its first art (the unnumbered file, else number 1)
+    const first = blobOf(c.name) ? c.name : `${c.name}1`;
+    const blob = blobOf(first);
+    const ref = blob ? pictureOf(blob, `TBLD ${first}.jpg`) : null;
     return { ...c, basicVersions: undefined, picture: ref?.picture ?? null, pictureFile: ref?.pictureFile ?? null };
   });
   return { cards, skipped: warnings.filter((w) => w.includes("unreadable")).length };
@@ -197,10 +211,71 @@ if (!values["dry-run"]) {
 }
 prefetch(snaps);
 
+// ── Pictures ───────────────────────────────────────────────────────────────────────────
+const work = resolve(values.work ?? join(repo, "..", "picture-work"));
+const srcDir = join(work, "src");
+const jpgDir = join(work, "jpg");
+const forgePics = join(forge, "forge-gui/res/tbld/pics");
+/** SHA-256 → the JPEG file to put in PICTURES_DIR */
+const placed = new Map<string, string>();
+const shaOfBlob = new Map<string, string>();
+
+function pictureOf(blob: string, file: string): PictureRef | null {
+  const ref = known.get(blob);
+  if (ref) {
+    placed.set(ref.picture, join(forgePics, ref.pictureFile));
+    return ref;
+  }
+  if (values["no-pictures"]) return null;
+  const jpg = join(jpgDir, `${blob}.jpg`);
+  if (!existsSync(jpg)) return null;
+  let sha = shaOfBlob.get(blob);
+  if (!sha) shaOfBlob.set(blob, (sha = sha256(readFileSync(jpg))));
+  placed.set(sha, jpg);
+  return { picture: sha, pictureFile: file };
+}
+
+/** Writes each blob (a picture of some old state) to <srcDir>/<blob>.bin; the ones that failed to download are listed. */
+function fetchBlobs(blobs: string[]) {
+  mkdirSync(srcDir, { recursive: true });
+  const todo = blobs.filter((b) => !existsSync(join(srcDir, `${b}.bin`)) && !existsSync(join(jpgDir, `${b}.jpg`)));
+  console.log(`${blobs.length} pictures of old states to fetch, ${todo.length} not here yet`);
+  const batchSize = 100;
+  for (let i = 0; i < todo.length; i += batchSize) {
+    const batch = todo.slice(i, i + batchSize);
+    git(["fetch", "-q", "origin", "--no-tags", "--filter=blob:none", ...batch]);
+    const out = execFileSync("git", ["-C", repo, "cat-file", "--batch"], { input: batch.join("\n") + "\n", maxBuffer: 1024 * 1024 * 1024 });
+    let pos = 0;
+    while (pos < out.length) {
+      const nl = out.indexOf(10, pos);
+      const [id, kind, size] = out.subarray(pos, nl).toString().split(" ");
+      if (kind !== "blob") {
+        console.log(`missing: ${id}`);
+        pos = nl + 1;
+        continue;
+      }
+      writeFileSync(join(srcDir, `${id}.bin`), out.subarray(nl + 1, nl + 1 + Number(size)));
+      pos = nl + 1 + Number(size) + 1;
+    }
+    if ((i / batchSize) % 10 === 9 || i + batchSize >= todo.length) console.log(`  fetched ${Math.min(i + batchSize, todo.length)} of ${todo.length}`);
+  }
+}
+
+if (!values["no-pictures"]) {
+  // Which pictures do the states use? A first pass over all of them, with no pictures.
+  const needed = new Set<string>();
+  for (const snap of snaps) cardsOf(snap, (blob) => (needed.add(blob), null));
+  const unknown = [...needed].filter((b) => !known.has(b));
+  console.log(`${needed.size} different pictures are used; ${needed.size - unknown.length} are files TBLD_forge's JPEGs came from`);
+  fetchBlobs(unknown);
+  console.log(execFileSync(values.java!, [fileURLToPath(new URL("./ConvertPictures.java", import.meta.url)), srcDir, jpgDir], { encoding: "utf8", maxBuffer: 64 << 20 }).split("\n").slice(-30).join("\n"));
+  rmSync(srcDir, { recursive: true, force: true });
+}
+
 let previous: SiteCard[] = [];
 const allRenames: Record<string, string> = {};
 for (const snap of snaps) {
-  const { cards, skipped } = cardsOf(snap, known);
+  const { cards, skipped } = cardsOf(snap, pictureOf);
   const renames = detectRenames(previous, cards);
   Object.assign(allRenames, renames);
   if (values["dry-run"]) {
@@ -210,6 +285,20 @@ for (const snap of snaps) {
     console.log(snap.date, snap.commit.slice(0, 7), `${cards.length} cards`, r, skipped ? `(${skipped} with unreadable costs)` : "");
   }
   previous = cards;
+}
+
+if (!values["dry-run"]) {
+  const dest = resolve(process.env.PICTURES_DIR ?? "./pictures");
+  mkdirSync(dest, { recursive: true });
+  let copied = 0;
+  for (const [sha, src] of placed) {
+    const to = join(dest, `${sha}.png`);
+    if (!existsSync(to)) {
+      copyFileSync(src, to);
+      copied++;
+    }
+  }
+  console.log(`${placed.size} pictures are used by old versions, ${copied} copied to ${dest}`);
 }
 
 if (values.current) {

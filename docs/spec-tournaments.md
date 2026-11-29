@@ -58,7 +58,7 @@ Items marked **(default)** were chosen without Brett's input and can be changed 
 ### Round robin (3 players)
 
 - 3 rounds of one match. Each player sits out one round, with no points for sitting out. The match order is random.
-- Places are by match wins. Two tied players are ordered by their match with each other. Three players at 1–1 are ordered by games won minus games lost, and then at random **(default)**.
+- Places are by match wins. Two tied players are ordered by their match with each other. Three players at 1–1 all place 3rd (p = 3 for stars), and the tournament has no winner.
 
 ### Swiss (hand-planned only)
 

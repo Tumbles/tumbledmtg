@@ -5,7 +5,9 @@ import { CardArt } from "../components/card-art";
 import { SearchBar } from "../components/search-bar";
 import { getPool } from "@/lib/cards";
 
-const PAGE_SIZE = 60;
+const PAGE_SIZE = 40;
+/** First visit (no q at all) shows the basic lands; an empty q still lists the whole pool. */
+const DEFAULT_QUERY = "t:basic";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ q?: string }> }): Promise<Metadata> {
   const { q } = await searchParams;
@@ -13,12 +15,21 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
-  const { q = "", page: pageParam } = await searchParams;
-  const result = search(getPool().index, q);
+  const { q: qParam, page: pageParam } = await searchParams;
+  const q = qParam ?? "";
+  const result = search(getPool().index, qParam === undefined ? DEFAULT_QUERY : q);
   const pages = Math.max(1, Math.ceil(result.cards.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1));
   const shown = result.cards.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const href = (p: number) => `/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`;
+  const href = (p: number) => `/search?${new URLSearchParams({ ...(qParam !== undefined ? { q } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`;
+
+  const pager = pages > 1 && (
+    <p className="pager">
+      <span className="muted">Page {page} of {pages}</span>
+      {page > 1 ? <Link href={href(page - 1)} className="button">Previous page</Link> : <span className="button disabled" aria-disabled="true">Previous page</span>}
+      {page < pages ? <Link href={href(page + 1)} className="button">Next page</Link> : <span className="button disabled" aria-disabled="true">Next page</span>}
+    </p>
+  );
 
   return (
     <>
@@ -30,21 +41,16 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {result.warnings.map((w) => (
         <p key={w} className="error">{w}</p>
       ))}
+      {pager}
       <div className="grid">
         {shown.map((c) => (
           <Link key={c.name} href={`/card/${encodeURIComponent(c.name)}`} className="tile">
             <CardArt name={c.name} picture={c.picture} />
-            {c.status !== "implemented" && <span className="badge">Not playable online yet</span>}
+            {c.status !== "implemented" && <div className="watermark">Not yet scripted</div>}
           </Link>
         ))}
       </div>
-      {pages > 1 && (
-        <p className="pager">
-          {page > 1 && <Link href={href(page - 1)}>← Previous</Link>}
-          <span className="muted">Page {page} of {pages}</span>
-          {page < pages && <Link href={href(page + 1)}>Next →</Link>}
-        </p>
-      )}
+      {pager}
     </>
   );
 }

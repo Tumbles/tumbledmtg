@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FORMATS, getFormat } from "@tbld/rules";
 import { search } from "@tbld/search";
+import { CollapsibleSection } from "../components/decks/collapsible-section";
 import { LocalDecks } from "../components/decks/local-decks";
 import { getDb } from "@/db";
 import { findCard, getPool } from "@/lib/cards";
@@ -65,10 +66,9 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
         <LocalDecks />
       </div>
       {mine.length > 0 && (
-        <>
-          <h2>Your decks</h2>
+        <CollapsibleSection title="Your decks" storageKey="tbld.decks.mine.collapsed">
           <DeckTable decks={mine} showOwner={false} />
-        </>
+        </CollapsibleSection>
       )}
       <h2>Public decks</h2>
       <form className="searchbar" action="/decks" method="get" role="search">

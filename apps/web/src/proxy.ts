@@ -7,5 +7,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/(card=.*|search=.*|standardrules|duplexrules|advancedsearch|signup|settings|logout)"],
+  matcher: ["/(card=.*|decklist=.*|search=.*|standardrules|duplexrules|advancedsearch|signup|settings|logout)"],
 };

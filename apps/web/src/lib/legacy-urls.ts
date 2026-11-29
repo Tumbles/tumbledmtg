@@ -9,6 +9,10 @@ export function legacyRedirect(pathname: string): string | null {
   const card = /^\/card=(.+)$/.exec(path);
   if (card) return `/card/${encodeURIComponent(card[1]!)}`;
 
+  // Old decklists were imported under their old IDs
+  const decklist = /^\/decklist=([\w-]+)$/.exec(path);
+  if (decklist) return `/decks/${decklist[1]}`;
+
   const search = /^\/search=(.*?)(?:&pg=(\d+))?$/.exec(path);
   if (search) {
     const q = search[1] === "null" ? "" : search[1]!;

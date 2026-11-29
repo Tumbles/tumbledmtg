@@ -14,7 +14,9 @@ describe("legacyRedirect", () => {
   });
   it("fixed pages and unknowns", () => {
     expect(legacyRedirect("/standardrules")).toBe("/rules/standard");
-    expect(legacyRedirect("/decklist=abc")).toBeNull();
+    expect(legacyRedirect("/decklist=TphnguJu2KJb4QliYv4J")).toBe("/decks/TphnguJu2KJb4QliYv4J");
+    expect(legacyRedirect("/decklist=")).toBeNull();
+    expect(legacyRedirect("/profile=abc")).toBeNull();
     expect(legacyRedirect("/%E0%A4%A")).toBeNull();
   });
 });

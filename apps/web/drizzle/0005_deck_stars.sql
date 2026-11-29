@@ -1,0 +1,1 @@
+ALTER TABLE "deck" ADD COLUMN "stars" integer DEFAULT 0 NOT NULL;

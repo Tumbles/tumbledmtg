@@ -36,6 +36,13 @@
       "when": 1795936369748,
       "tag": "0004_legacy_decks",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795937232583,
+      "tag": "0005_deck_stars",
+      "breakpoints": true
     }
   ]
 }

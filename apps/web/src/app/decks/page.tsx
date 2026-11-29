@@ -24,14 +24,14 @@ function ColorBar({ entries }: { entries: DeckSummary["entries"] }) {
   );
 }
 
-/** Columns: stars (not built yet), colour bar, title, creator (visibility on your own decks), format (blank for Standard), date, and an ✕ when the deck isn't legal. */
+/** Columns: stars (only old decklists have any so far), colour bar, title, creator (visibility on your own decks), format (blank for Standard), date, and an ✕ when the deck isn't legal. */
 function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: boolean }) {
   return (
     <table className="deck-table">
       <tbody>
         {decks.map((d) => (
           <tr key={d.id}>
-            <td className="stars-cell" />
+            <td className="stars-cell">{d.stars > 0 ? <span title={`${d.stars} ${d.stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(d.stars, 4))}</span> : null}</td>
             <td className="bar-cell"><ColorBar entries={d.entries} /></td>
             <td><Link href={`/decks/${d.id}`}>{d.name}</Link></td>
             {showOwner ? <td className="muted">{d.owner}</td> : <td className="muted">{d.visibility}</td>}

@@ -17,6 +17,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("claimLegacyUser (needs TEST_DAT
     await db.insert(s.legacyUser).values([
       { id: "fs1", discordId: "111", username: "OldName" },
       { id: "fs2", discordId: "222", username: "Taken" },
+      { id: "fs3", discordId: "333", username: "Decks" },
     ]);
   });
   afterAll(closeTestDb);
@@ -28,6 +29,18 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("claimLegacyUser (needs TEST_DAT
     expect(u).toMatchObject({ username: "oldname", displayUsername: "OldName" });
     const [l] = await db.select().from(s.legacyUser).where(eq(s.legacyUser.id, "fs1"));
     expect(l?.claimedBy).toBe("u1");
+  });
+
+  it("gives the old decklists to the new account", async () => {
+    await db.insert(s.deck).values([
+      { id: "old1", ownerId: null, legacyOwnerId: "fs3", name: "Old list", format: "standard", visibility: "public", legacyId: "old1" },
+      { id: "other", ownerId: null, legacyOwnerId: "fs2", name: "Someone else's", format: "standard", visibility: "public" },
+    ]);
+    await addUser("u6", null);
+    await claimLegacyUser("u6", "333");
+    const decks = await db.select({ id: s.deck.id, ownerId: s.deck.ownerId }).from(s.deck);
+    expect(decks.find((d) => d.id === "old1")?.ownerId).toBe("u6");
+    expect(decks.find((d) => d.id === "other")?.ownerId).toBeNull();
   });
 
   it("a second account cannot claim the same legacy user", async () => {

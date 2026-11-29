@@ -122,6 +122,7 @@ export interface DeckSummary {
   format: string;
   visibility: string;
   owner: string;
+  stars: number;
   updatedAt: Date;
   legal: boolean;
   entries: StoredEntry[];
@@ -130,7 +131,7 @@ export interface DeckSummary {
 function summaries(db: Db) {
   return db
     .select({
-      id: deck.id, name: deck.name, format: deck.format, visibility: deck.visibility, updatedAt: deck.updatedAt,
+      id: deck.id, name: deck.name, format: deck.format, visibility: deck.visibility, stars: deck.stars, updatedAt: deck.updatedAt,
       owner: ownerName, legal: deckVersion.legal, entries: deckVersion.entries,
     })
     .from(deck)

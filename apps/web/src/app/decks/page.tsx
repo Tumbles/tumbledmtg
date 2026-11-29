@@ -4,11 +4,25 @@ import { FORMATS, getFormat } from "@tbld/rules";
 import { search } from "@tbld/search";
 import { LocalDecks } from "../components/decks/local-decks";
 import { getDb } from "@/db";
-import { getPool } from "@/lib/cards";
+import { findCard, getPool } from "@/lib/cards";
+import { deckColors } from "@/lib/deck-colors";
 import { listMyDecks, listPublicDecks, type DeckSummary } from "@/lib/decks";
 import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Decks" };
+
+const BAR_COLORS = ["W", "U", "B", "R", "G"] as const;
+
+/** The deck's colours as a bar: each colour's share of the deck's coloured cards. */
+function ColorBar({ entries }: { entries: DeckSummary["entries"] }) {
+  const shares = deckColors(entries, (n) => findCard(n)?.colors);
+  const label = shares.some((x) => x > 0) ? BAR_COLORS.filter((_, i) => shares[i]! > 0).join("") : "Colourless";
+  return (
+    <span className="color-bar" role="img" aria-label={`Colours: ${label}`}>
+      {BAR_COLORS.map((c, i) => (shares[i]! > 0 ? <span key={c} style={{ flexGrow: shares[i], background: `var(--m-${c})` }} /> : null))}
+    </span>
+  );
+}
 
 function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: boolean }) {
   return (
@@ -16,6 +30,7 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
       <tbody>
         {decks.map((d) => (
           <tr key={d.id}>
+            <td className="bar-cell"><ColorBar entries={d.entries} /></td>
             <td><Link href={`/decks/${d.id}`}>{d.name}</Link></td>
             <td className="muted">{getFormat(d.format).name}</td>
             {showOwner ? <td className="muted">{d.owner}</td> : <td className="muted">{d.visibility}</td>}
@@ -45,6 +60,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
       <div className="deck-head">
         <h1>Decks</h1>
         <Link className="button" href="/build">New deck</Link>
+        <LocalDecks />
       </div>
       {mine.length > 0 && (
         <>
@@ -52,7 +68,6 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
           <DeckTable decks={mine} showOwner={false} />
         </>
       )}
-      <LocalDecks />
       <h2>Public decks</h2>
       <form className="searchbar" action="/decks" method="get" role="search">
         <input type="search" name="q" defaultValue={q} placeholder="Decks that play a card, e.g. t:dragon" aria-label="Search decks by card" />

@@ -68,6 +68,11 @@ select { background: var(--bg); color: var(--text); border: 1px solid var(--line
 .decklist .line .name { flex: 1; }
 .decklist .line.bad .name { color: var(--danger); }
 .deck-table td { padding: 6px 14px 6px 0; }
+.deck-table td.bar-cell { padding-right: 12px; width: 1%; }
+.color-bar { display: flex; width: 50px; height: 15px; border-radius: 3px; overflow: hidden; background: var(--line); vertical-align: middle; }
+.color-bar > span { min-width: 0; }
+.local-decks-btn { background: none; color: var(--muted); border: 0; font-weight: 400; padding: 0; text-decoration: underline; }
+.local-decks-btn:hover { color: var(--text); }
 .offer { display: flex; gap: 12px; align-items: center; padding-top: 10px; }
 .deck-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .deck-head h1 { margin: 0; }

@@ -122,13 +122,10 @@ export function DeckChoice({ value, onChange, publicTab = false }: { value: stri
     if (!decks || value) return;
     let saved = "";
     try { saved = localStorage.getItem(DECK_KEY) ?? ""; } catch {}
-    const usable = [...decks.mine, ...(publicTab ? decks.pub : [])].filter((d) => !d.problem);
-    const pick = usable.find((d) => d.id === saved) ?? decks.mine.find((d) => !d.problem) ?? usable[0];
-    if (pick) {
-      onChange(pick.id);
-      if (decks.pub.some((d) => d.id === pick.id)) setTab("pub");
-    }
-  }, [decks, value, onChange, publicTab]);
+    const usable = decks.mine.filter((d) => !d.problem);
+    const pick = usable.find((d) => d.id === saved) ?? usable[0];
+    if (pick) onChange(pick.id);
+  }, [decks, value, onChange]);
   if (!decks) return <p className="muted">Loading your decks…</p>;
   if (!decks.mine.length && !(publicTab && decks.pub.length)) return <p>You have no saved Standard decks. <a href="/build">Build one</a> to play.</p>;
   const shown = tab === "pub" ? decks.pub : decks.mine;

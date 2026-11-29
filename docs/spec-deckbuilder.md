@@ -20,7 +20,8 @@ Items marked **(default)** were chosen without Brett's input and can be changed 
 +------------------+-----------------------------+-----------+
 ```
 
-- **Pool** on the left, **deck** in the middle, **maybeboard** on the right. The maybeboard panel collapses to a thin strip at the side of the screen.
+- **Pool** on the left, **deck** in the middle, **maybeboard** on the right. The maybeboard panel collapses sideways to a thin strip at the side of the screen.
+- The sideboard section collapses downwards to its header row, and the main deck then uses the freed height.
 - All lists are text rows: count (deck only), card name, and mana cost as mana symbols.
 - Hovering a row in any list shows the card picture in a popup beside the cursor.
 

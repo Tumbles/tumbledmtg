@@ -24,6 +24,7 @@ function ColorBar({ entries }: { entries: DeckSummary["entries"] }) {
   );
 }
 
+/** Columns: colour bar, title, stars (not built yet), creator (visibility on your own decks), format (blank for Standard), date. */
 function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: boolean }) {
   return (
     <table className="deck-table">
@@ -32,8 +33,9 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
           <tr key={d.id}>
             <td className="bar-cell"><ColorBar entries={d.entries} /></td>
             <td><Link href={`/decks/${d.id}`}>{d.name}</Link></td>
-            <td className="muted">{getFormat(d.format).name}</td>
+            <td className="stars-cell" />
             {showOwner ? <td className="muted">{d.owner}</td> : <td className="muted">{d.visibility}</td>}
+            <td className="muted">{d.format === "standard" ? "" : getFormat(d.format).name}</td>
             <td className="muted">{d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</td>
             <td className="muted">{d.legal ? "" : "incomplete"}</td>
           </tr>

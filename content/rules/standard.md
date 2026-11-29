@@ -6,7 +6,7 @@
 
 - The 'instant' card type and 'flash' keyword are removed. Instead there is a 'Flash' supertype. A card having the Flash supertype can be played any time you have priority, just like an instant. (There are also various other more minor templating changes)
 - The first land a player plays on their first turn enters the battlefield tapped.
-- Each player begins the game with an emblem (in both 1v1 and multiplayer games):
+- Each player begins the game with an emblem:
 
 <div class="emblems">
 <img src="/rules/player-one-emblem.jpg" alt="Player One Emblem">

@@ -11,22 +11,24 @@ import { getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
 import { currentUser } from "@/lib/session";
 
 type Params = Promise<{ id: string }>;
+type Search = Promise<{ v?: string }>;
 
-async function load(id: string) {
+async function load(id: string, v?: string) {
   const me = await currentUser();
-  return { me, d: await getDeck(getDb(), id, me?.id ?? null).catch(() => null) };
+  const versionNo = Number(v) > 0 ? Math.floor(Number(v)) : undefined;
+  return { me, d: await getDeck(getDb(), id, me?.id ?? null, versionNo).catch(() => null) };
 }
 
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const { d } = await load((await params).id);
+export async function generateMetadata({ params, searchParams }: { params: Params; searchParams: Search }): Promise<Metadata> {
+  const { d } = await load((await params).id, (await searchParams).v);
   if (!d) return { title: "Deck not found" };
   return { title: d.name, description: `${getFormat(d.format).name} deck by ${d.owner}`, robots: d.visibility === "public" ? undefined : { index: false } };
 }
 
 const month = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
-export default async function DeckPage({ params }: { params: Params }) {
-  const { me, d } = await load((await params).id);
+export default async function DeckPage({ params, searchParams }: { params: Params; searchParams: Search }) {
+  const { me, d } = await load((await params).id, (await searchParams).v);
   if (!d) notFound();
   const format = getFormat(d.format);
   const state = fromList(d.list, d.format);
@@ -67,6 +69,7 @@ export default async function DeckPage({ params }: { params: Params }) {
         {format.name} · by {d.owner} · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
         {d.visibility !== "public" && ` · ${d.visibility}`}
       </p>
+      {!d.current && <p className="banner">Version {d.versionNo}, as played in a match. <Link href={`/decks/${d.id}`}>Current version</Link></p>}
       {d.description && <p className="description">{d.description}</p>}
       <p className="small">
         <span className={v.legal ? "ok" : ""}>{v.counts.map(countLabel).join(" · ")}</span>

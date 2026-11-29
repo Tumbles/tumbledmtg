@@ -89,23 +89,25 @@ export interface LoadedDeck {
   visibility: string;
   description: string;
   versionNo: number;
+  /** False when an older version was asked for. */
+  current: boolean;
   updatedAt: Date;
   list: DeckList;
 }
 
-/** A deck with its current version, if `viewerId` may see it (owner, or not private). */
-export async function getDeck(db: Db, id: string, viewerId: string | null): Promise<LoadedDeck | null> {
+/** A deck with its current version (or version `versionNo`), if `viewerId` may see it (owner, or not private). */
+export async function getDeck(db: Db, id: string, viewerId: string | null, versionNo?: number): Promise<LoadedDeck | null> {
   const [row] = await db
     .select({ d: deck, v: deckVersion, owner: sql<string>`coalesce(${user.displayUsername}, ${user.username}, ${user.name})` })
     .from(deck)
-    .innerJoin(deckVersion, eq(deckVersion.id, deck.currentVersionId))
+    .innerJoin(deckVersion, versionNo ? and(eq(deckVersion.deckId, deck.id), eq(deckVersion.versionNo, versionNo)) : eq(deckVersion.id, deck.currentVersionId))
     .innerJoin(user, eq(user.id, deck.ownerId))
     .where(and(eq(deck.id, id), isNull(deck.deletedAt)));
   if (!row || (row.d.visibility === "private" && row.d.ownerId !== viewerId)) return null;
   const { d, v } = row;
   return {
     id: d.id, ownerId: d.ownerId, owner: row.owner, name: d.name, format: d.format, visibility: d.visibility, description: d.description,
-    versionNo: v.versionNo, updatedAt: d.updatedAt, list: { categories: v.categories, entries: v.entries },
+    versionNo: v.versionNo, current: v.id === d.currentVersionId, updatedAt: d.updatedAt, list: { categories: v.categories, entries: v.entries },
   };
 }
 

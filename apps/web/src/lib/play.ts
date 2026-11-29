@@ -1,0 +1,460 @@
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { artLabel, FORMATS, getFormat, validate, type StoredEntry } from "@tbld/rules";
+import type { Db } from "@/db";
+import { deck, deckVersion, match, matchGame, matchPlayer, openGame, queueEntry, user } from "@/db/schema";
+import { findCard } from "./cards";
+import { eventsUrl, gameServer, siteUrl, type GameDeckCard } from "./game-server";
+import { isAway, onlineIds, playChanged } from "./play-bus";
+import { AWAY_MS, clockById, DISCONNECT_SECONDS, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES } from "./play-config";
+
+export class PlayError extends Error {
+  constructor(message: string, readonly status = 400) {
+    super(message);
+  }
+}
+
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type Conn = Db | Tx;
+
+const newId = () => randomBytes(9).toString("base64url");
+export const displayName = sql<string>`coalesce(${user.displayUsername}, ${user.username}, ${user.name})`;
+const ACTIVE = ["starting", "playing"];
+
+function hashPassword(pw: string): string {
+  const salt = randomBytes(16).toString("hex");
+  return `${salt}:${scryptSync(pw, salt, 32).toString("hex")}`;
+}
+function checkPassword(pw: string, stored: string): boolean {
+  const [salt, hash] = stored.split(":");
+  const got = scryptSync(pw, salt!, 32);
+  return timingSafeEqual(got, Buffer.from(hash!, "hex"));
+}
+
+// ── Decks ────────────────────────────────────────────────────────────────
+
+export interface UsableDeck {
+  deckId: string;
+  versionId: number;
+  entries: StoredEntry[];
+}
+
+/** The user's deck, if its current version can be played online in `format`. */
+export async function usableDeck(db: Conn, userId: string, deckId: string, format: string): Promise<UsableDeck> {
+  const [row] = await db
+    .select({ d: deck, v: deckVersion })
+    .from(deck)
+    .innerJoin(deckVersion, eq(deckVersion.id, deck.currentVersionId))
+    .where(and(eq(deck.id, deckId), eq(deck.ownerId, userId), isNull(deck.deletedAt)));
+  if (!row) throw new PlayError("Choose one of your saved decks.");
+  if (row.d.format !== format) throw new PlayError(`That deck isn't a ${getFormat(format).name} deck.`);
+  const v = validate(getFormat(format), row.v.entries, findCard);
+  if (!v.legal) throw new PlayError("That deck isn't legal: " + v.problems.filter((p) => p.kind === "rule").map((p) => p.text).join(" "));
+  if (!v.playableOnline) throw new PlayError(v.problems.find((p) => p.kind === "online")?.text ?? "That deck can't be played online yet.");
+  return { deckId, versionId: row.v.id, entries: row.v.entries };
+}
+
+/** The deck as the game server takes it: main deck and sideboard, basic lands by art number. */
+export function gameDeck(format: string, entries: readonly StoredEntry[]): { main: GameDeckCard[]; sideboard: GameDeckCard[] } {
+  const sections = getFormat(format).sections.filter((s) => !s.outside).map((s) => s.id);
+  const out = { main: [] as GameDeckCard[], sideboard: [] as GameDeckCard[] };
+  for (const e of entries) {
+    if (!sections.includes(e.section)) continue;
+    const list = e.section === "side" ? out.sideboard : out.main;
+    const versions = findCard(e.name)?.basicVersions;
+    const i = e.art && versions ? versions.findIndex((v) => v.picture === e.art) : -1;
+    const art = i >= 0 ? Number(artLabel(versions![i]!.pictureFile, i)) : undefined;
+    const same = list.find((c) => c.name === e.name && c.art === art);
+    if (same) same.count += e.count;
+    else list.push(art === undefined ? { name: e.name, count: e.count } : { name: e.name, count: e.count, art });
+  }
+  return out;
+}
+
+// ── Matches ──────────────────────────────────────────────────────────────
+
+/** The user's unfinished match, if any. */
+export async function activeMatchId(db: Conn, userId: string): Promise<string | null> {
+  const [row] = await db
+    .select({ id: match.id })
+    .from(matchPlayer)
+    .innerJoin(match, eq(match.id, matchPlayer.matchId))
+    .where(and(eq(matchPlayer.userId, userId), inArray(match.status, ACTIVE), gt(match.createdAt, new Date(Date.now() - MATCH_STALE_MS))))
+    .limit(1);
+  return row?.id ?? null;
+}
+
+async function assertFree(db: Conn, userId: string) {
+  if (await activeMatchId(db, userId)) throw new PlayError("Finish your current match first.", 409);
+}
+
+interface Seat {
+  userId: string;
+  deck: UsableDeck;
+}
+
+/** Records a match and clears both players' other open games and queue entries. Call `sendMatch` after the transaction. */
+async function recordMatch(tx: Tx, spec: { format: string; bestOf: number; clock: string; source: string; rated?: boolean }, seats: Seat[]): Promise<string> {
+  const id = newId();
+  const ids = seats.map((s) => s.userId);
+  const names = new Map((await tx.select({ id: user.id, name: displayName }).from(user).where(inArray(user.id, ids))).map((r) => [r.id, r.name]));
+  await tx.insert(match).values({ id, format: spec.format, bestOf: spec.bestOf, clock: spec.clock, source: spec.source, rated: spec.rated ?? false, status: "starting" });
+  await tx.insert(matchPlayer).values(seats.map((s, i) => ({ matchId: id, seat: i + 1, userId: s.userId, name: names.get(s.userId) ?? "?", deckId: s.deck.deckId, deckVersionId: s.deck.versionId })));
+  await tx.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.status, "open"), inArray(openGame.hostId, ids)));
+  await tx.delete(queueEntry).where(inArray(queueEntry.userId, ids));
+  return id;
+}
+
+/** Sends a recorded match to the game server. If that fails the match is aborted. */
+export async function sendMatch(db: Db, id: string): Promise<void> {
+  const [m] = await db.select().from(match).where(eq(match.id, id));
+  if (!m) return;
+  const players = await db
+    .select({ seat: matchPlayer.seat, userId: matchPlayer.userId, name: matchPlayer.name, entries: deckVersion.entries })
+    .from(matchPlayer)
+    .innerJoin(deckVersion, eq(deckVersion.id, matchPlayer.deckVersionId))
+    .where(eq(matchPlayer.matchId, id))
+    .orderBy(asc(matchPlayer.seat));
+  const seconds = clockById(m.clock)?.seconds ?? null;
+  try {
+    await gameServer().createMatch({
+      matchId: id, format: m.format, bestOf: m.bestOf, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
+      players: players.map((p) => ({ seat: p.seat, userId: p.userId!, name: p.name, deck: gameDeck(m.format, p.entries) })),
+      eventsUrl: eventsUrl(), returnUrl: `${siteUrl()}/matches/${id}`,
+    });
+  } catch (e) {
+    console.error("match not started", id, e);
+    await db.update(match).set({ status: "aborted", endReason: "server_error", finishedAt: new Date() }).where(eq(match.id, id));
+  }
+  playChanged();
+}
+
+/** A player cancels a match nobody has started playing. */
+export async function cancelMatch(db: Db, userId: string, id: string): Promise<void> {
+  const [row] = await db.select({ status: match.status, source: match.source }).from(match)
+    .innerJoin(matchPlayer, eq(matchPlayer.matchId, match.id)).where(and(eq(match.id, id), eq(matchPlayer.userId, userId)));
+  if (!row) throw new PlayError("Not your match.", 404);
+  if (row.status !== "starting" || !["custom", "queue"].includes(row.source)) throw new PlayError("This match can't be cancelled now.", 409);
+  await db.update(match).set({ status: "aborted", endReason: "cancelled", finishedAt: new Date() }).where(and(eq(match.id, id), eq(match.status, "starting")));
+  await gameServer().deleteMatch(id).catch((e) => console.error("delete match", id, e));
+  playChanged();
+}
+
+/** The seat a user holds in an unfinished match, or null. */
+export async function seatOf(db: Db, matchId: string, userId: string) {
+  const [row] = await db.select({ seat: matchPlayer.seat, name: matchPlayer.name, status: match.status }).from(matchPlayer)
+    .innerJoin(match, eq(match.id, matchPlayer.matchId)).where(and(eq(matchPlayer.matchId, matchId), eq(matchPlayer.userId, userId)));
+  return row && ACTIVE.includes(row.status) ? row : null;
+}
+
+// ── Custom games and challenges ──────────────────────────────────────────
+
+export interface GameInput {
+  format: string;
+  bestOf: number;
+  clock: string;
+  deckId: string;
+  password?: string;
+  /** Username of the player challenged. */
+  invite?: string;
+}
+
+function checkSettings(format: string, bestOf: number, clock: string) {
+  if (!(PLAY_FORMATS as readonly string[]).includes(format) || !(format in FORMATS)) throw new PlayError("That format can't be played online yet.");
+  if (bestOf !== 1 && bestOf !== 3) throw new PlayError("Best of 1 or 3.");
+  if (!clockById(clock)) throw new PlayError("Unknown clock setting.");
+}
+
+export async function createOpenGame(db: Db, hostId: string, input: GameInput): Promise<string> {
+  checkSettings(input.format, input.bestOf, input.clock);
+  await assertFree(db, hostId);
+  const d = await usableDeck(db, hostId, input.deckId, input.format);
+  let invitedId: string | null = null;
+  if (input.invite) {
+    const [u] = await db.select({ id: user.id }).from(user).where(eq(user.username, input.invite.toLowerCase()));
+    if (!u) throw new PlayError("No player with that name.", 404);
+    if (u.id === hostId) throw new PlayError("You can't challenge yourself.");
+    invitedId = u.id;
+  }
+  const id = newId();
+  await db.insert(openGame).values({
+    id, hostId, hostDeckId: d.deckId, hostDeckVersionId: d.versionId, format: input.format, bestOf: input.bestOf, clock: input.clock,
+    passwordHash: input.password && !invitedId ? hashPassword(input.password) : null, invitedId,
+  });
+  playChanged();
+  return id;
+}
+
+/** The host cancels their game, or the challenged player declines it. */
+export async function closeOpenGame(db: Db, userId: string, id: string): Promise<void> {
+  const [g] = await db.select().from(openGame).where(eq(openGame.id, id));
+  if (!g || g.status !== "open" || (g.hostId !== userId && g.invitedId !== userId)) throw new PlayError("That game is no longer open.", 404);
+  await db.update(openGame).set({ status: g.hostId === userId ? "cancelled" : "declined" }).where(and(eq(openGame.id, id), eq(openGame.status, "open")));
+  playChanged();
+}
+
+/** Joins an open game (or accepts a challenge) and starts the match. Returns the match ID. */
+export async function joinOpenGame(db: Db, userId: string, id: string, input: { deckId: string; password?: string }): Promise<string> {
+  await assertFree(db, userId);
+  const matchId = await db.transaction(async (tx) => {
+    const [g] = await tx.select().from(openGame).where(eq(openGame.id, id)).for("update");
+    if (!g || g.status !== "open") throw new PlayError("That game is no longer open.", 404);
+    if (g.hostId === userId) throw new PlayError("That's your own game.");
+    if (g.invitedId && g.invitedId !== userId) throw new PlayError("That challenge is for another player.", 403);
+    if (g.passwordHash && !checkPassword(input.password ?? "", g.passwordHash)) throw new PlayError("Wrong password.", 403);
+    if (await activeMatchId(tx, g.hostId)) throw new PlayError("The host is in another match.", 409);
+    const mine = await usableDeck(tx, userId, input.deckId, g.format);
+    const [hv] = await tx.select({ entries: deckVersion.entries }).from(deckVersion).where(eq(deckVersion.id, g.hostDeckVersionId));
+    const host: Seat = { userId: g.hostId, deck: { deckId: g.hostDeckId, versionId: g.hostDeckVersionId, entries: hv!.entries } };
+    const mid = await recordMatch(tx, { format: g.format, bestOf: g.bestOf, clock: g.clock, source: "custom" }, [host, { userId, deck: mine }]);
+    await tx.update(openGame).set({ status: "started", matchId: mid }).where(eq(openGame.id, id));
+    return mid;
+  });
+  await sendMatch(db, matchId);
+  return matchId;
+}
+
+export interface OpenGameView {
+  id: string;
+  host: string;
+  hostUsername: string | null;
+  hostId: string;
+  invited: string | null;
+  invitedId: string | null;
+  format: string;
+  bestOf: number;
+  clock: string;
+  locked: boolean;
+  createdAt: string;
+}
+
+/** One open game, for its share page. */
+export async function getOpenGame(db: Db, id: string) {
+  const [g] = await db.select().from(openGame).where(eq(openGame.id, id));
+  if (!g) return null;
+  const [view] = await openGameViews(db, eq(openGame.id, id));
+  return { ...view!, status: g.status, matchId: g.matchId };
+}
+
+async function openGameViews(db: Conn, where: ReturnType<typeof and>): Promise<OpenGameView[]> {
+  const invited = sql<string | null>`(select coalesce(u2.display_username, u2.username, u2.name) from "user" u2 where u2.id = ${openGame.invitedId})`;
+  const rows = await db
+    .select({ g: openGame, host: displayName, hostUsername: user.username, invited })
+    .from(openGame)
+    .innerJoin(user, eq(user.id, openGame.hostId))
+    .where(where)
+    .orderBy(asc(openGame.createdAt));
+  return rows.map(({ g, host, hostUsername, invited }) => ({
+    id: g.id, host, hostUsername, hostId: g.hostId, invited, invitedId: g.invitedId, format: g.format, bestOf: g.bestOf, clock: g.clock,
+    locked: g.passwordHash !== null, createdAt: g.createdAt.toISOString(),
+  }));
+}
+
+// ── Queues ───────────────────────────────────────────────────────────────
+
+/** Joins a queue, or starts a match with the player who has waited longest. Returns the match ID if one started. */
+export async function joinQueue(db: Db, userId: string, queueId: string, deckId: string): Promise<string | null> {
+  const q = queueById(queueId);
+  if (!q) throw new PlayError("Unknown queue.", 404);
+  await assertFree(db, userId);
+  const mine = await usableDeck(db, userId, deckId, q.format);
+  const matchId = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"queue:" + q.id}))`);
+    await tx.delete(queueEntry).where(eq(queueEntry.userId, userId));
+    const [other] = await tx.select().from(queueEntry).where(and(eq(queueEntry.queue, q.id), ne(queueEntry.userId, userId))).orderBy(asc(queueEntry.joinedAt)).limit(1);
+    if (!other) {
+      await tx.insert(queueEntry).values({ userId, queue: q.id, deckId: mine.deckId, deckVersionId: mine.versionId });
+      return null;
+    }
+    const [ov] = await tx.select({ entries: deckVersion.entries }).from(deckVersion).where(eq(deckVersion.id, other.deckVersionId));
+    const them: Seat = { userId: other.userId, deck: { deckId: other.deckId, versionId: other.deckVersionId, entries: ov!.entries } };
+    return recordMatch(tx, { format: q.format, bestOf: q.bestOf, clock: q.clock, source: "queue" }, [them, { userId, deck: mine }]);
+  });
+  if (matchId) await sendMatch(db, matchId);
+  else playChanged();
+  return matchId;
+}
+
+export async function leaveQueue(db: Db, userId: string): Promise<void> {
+  await db.delete(queueEntry).where(eq(queueEntry.userId, userId));
+  playChanged();
+}
+
+/** Removes queue entries and open games of players who have had no site tab open for a minute. */
+export async function sweepAway(db: Db, now = Date.now()): Promise<void> {
+  const queued = await db.select({ id: queueEntry.userId }).from(queueEntry);
+  const hosts = await db.select({ id: openGame.hostId }).from(openGame).where(eq(openGame.status, "open"));
+  const away = [...new Set([...queued, ...hosts].map((r) => r.id))].filter((id) => isAway(id, AWAY_MS, now));
+  if (!away.length) return;
+  await db.delete(queueEntry).where(inArray(queueEntry.userId, away));
+  await db.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.status, "open"), inArray(openGame.hostId, away)));
+  playChanged();
+}
+
+// ── Game server events ───────────────────────────────────────────────────
+
+export type GameServerEvent =
+  | { type: "match_started"; matchId: string }
+  | { type: "game_ended"; matchId: string; game: number; winnerSeat: number | null; reason: string; log: string[] }
+  | { type: "match_ended"; matchId: string; winnerSeat: number | null; reason: string };
+
+const GAME_REASONS = ["game_loss", "concede", "timeout", "disconnect", "draw"];
+const MATCH_REASONS = [...GAME_REASONS, "abandoned"];
+
+/** Applies an event from the game server. Repeated events change nothing. False when the match is unknown. */
+export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
+  const [m] = await db.select().from(match).where(eq(match.id, e.matchId));
+  if (!m) return false;
+  if (m.status === "finished" || m.status === "aborted") return true;
+  const seats = (await db.select({ seat: matchPlayer.seat }).from(matchPlayer).where(eq(matchPlayer.matchId, m.id))).map((r) => r.seat);
+  const validSeat = (s: number | null) => s === null || seats.includes(s);
+
+  if (e.type === "match_started") {
+    await db.update(match).set({ status: "playing", startedAt: m.startedAt ?? new Date() }).where(eq(match.id, m.id));
+  } else if (e.type === "game_ended") {
+    if (!Number.isInteger(e.game) || e.game < 1 || !validSeat(e.winnerSeat) || !GAME_REASONS.includes(e.reason)) throw new PlayError("Bad game_ended event.");
+    await db.transaction(async (tx) => {
+      const inserted = await tx.insert(matchGame).values({ matchId: m.id, gameNo: e.game, winnerSeat: e.winnerSeat, reason: e.reason, log: (e.log ?? []).map(String) })
+        .onConflictDoNothing().returning({ n: matchGame.gameNo });
+      if (inserted.length && e.winnerSeat !== null) {
+        await tx.update(matchPlayer).set({ gamesWon: sql`${matchPlayer.gamesWon} + 1` }).where(and(eq(matchPlayer.matchId, m.id), eq(matchPlayer.seat, e.winnerSeat)));
+      }
+      await tx.update(match).set({ status: "playing", startedAt: m.startedAt ?? new Date() }).where(eq(match.id, m.id));
+    });
+  } else if (e.type === "match_ended") {
+    if (!validSeat(e.winnerSeat) || !MATCH_REASONS.includes(e.reason)) throw new PlayError("Bad match_ended event.");
+    const [{ n }] = (await db.select({ n: sql<number>`count(*)::int` }).from(matchGame).where(eq(matchGame.matchId, m.id))) as [{ n: number }];
+    const finished = n > 0 || e.winnerSeat !== null;
+    await db.transaction(async (tx) => {
+      await tx.update(match).set({ status: finished ? "finished" : "aborted", winnerSeat: e.winnerSeat, endReason: e.reason, finishedAt: new Date() }).where(eq(match.id, m.id));
+      if (finished) {
+        await tx.update(matchPlayer).set({ result: e.winnerSeat === null ? "draw" : sql`case when ${matchPlayer.seat} = ${e.winnerSeat} then 'win' else 'loss' end` })
+          .where(eq(matchPlayer.matchId, m.id));
+      }
+    });
+  } else {
+    throw new PlayError("Unknown event type.");
+  }
+  playChanged();
+  return true;
+}
+
+// ── Views ────────────────────────────────────────────────────────────────
+
+export interface PlayState {
+  online: { id: string; name: string; username: string | null }[];
+  queues: Record<string, number>;
+  playing: number;
+  /** Public open games, and challenges from or to the viewer. */
+  games: OpenGameView[];
+  me: null | {
+    id: string;
+    username: string | null;
+    queue: { id: string; since: string } | null;
+    match: { id: string; status: string; opponent: string } | null;
+  };
+}
+
+/** What the play menu shows `viewerId` (null = a visitor). */
+export async function playState(db: Db, viewerId: string | null): Promise<PlayState> {
+  const ids = onlineIds();
+  const online = ids.length ? await db.select({ id: user.id, name: displayName, username: user.username }).from(user).where(inArray(user.id, ids)).orderBy(asc(displayName)) : [];
+  const counts = await db.select({ queue: queueEntry.queue, n: sql<number>`count(*)::int` }).from(queueEntry).groupBy(queueEntry.queue);
+  const queues = Object.fromEntries(QUEUES.map((q) => [q.id, counts.find((c) => c.queue === q.id)?.n ?? 0]));
+  const [{ playing }] = (await db.select({ playing: sql<number>`count(*)::int` }).from(match)
+    .where(and(inArray(match.status, ACTIVE), gt(match.createdAt, new Date(Date.now() - MATCH_STALE_MS))))) as [{ playing: number }];
+  const visible = viewerId
+    ? or(isNull(openGame.invitedId), eq(openGame.invitedId, viewerId), eq(openGame.hostId, viewerId))
+    : isNull(openGame.invitedId);
+  const games = await openGameViews(db, and(eq(openGame.status, "open"), visible));
+  if (!viewerId) return { online, queues, playing, games, me: null };
+
+  const [q] = await db.select().from(queueEntry).where(eq(queueEntry.userId, viewerId));
+  const [u] = await db.select({ username: user.username }).from(user).where(eq(user.id, viewerId));
+  const mid = await activeMatchId(db, viewerId);
+  let current: NonNullable<PlayState["me"]>["match"] = null;
+  if (mid) {
+    const [row] = await db.select({ status: match.status, opponent: matchPlayer.name }).from(match)
+      .innerJoin(matchPlayer, eq(matchPlayer.matchId, match.id))
+      .where(and(eq(match.id, mid), or(isNull(matchPlayer.userId), ne(matchPlayer.userId, viewerId))));
+    current = { id: mid, status: row?.status ?? "starting", opponent: row?.opponent ?? "?" };
+  }
+  return { online, queues, playing, games, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current } };
+}
+
+export interface MatchView {
+  id: string;
+  format: string;
+  bestOf: number;
+  clock: string;
+  source: string;
+  rated: boolean;
+  status: string;
+  winnerSeat: number | null;
+  endReason: string | null;
+  createdAt: Date;
+  finishedAt: Date | null;
+  players: { seat: number; userId: string | null; name: string; username: string | null; deckId: string; deckName: string; deckVisibility: string; deckOwnerId: string; versionNo: number; gamesWon: number; result: string | null }[];
+  games: { gameNo: number; winnerSeat: number | null; reason: string; log: string[] }[];
+}
+
+export async function getMatch(db: Db, id: string): Promise<MatchView | null> {
+  const [m] = await db.select().from(match).where(eq(match.id, id));
+  if (!m) return null;
+  const players = await db
+    .select({
+      seat: matchPlayer.seat, userId: matchPlayer.userId, name: matchPlayer.name, username: user.username, deckId: matchPlayer.deckId,
+      deckName: deck.name, deckVisibility: deck.visibility, deckOwnerId: deck.ownerId, deckDeleted: deck.deletedAt, versionNo: deckVersion.versionNo,
+      gamesWon: matchPlayer.gamesWon, result: matchPlayer.result,
+    })
+    .from(matchPlayer)
+    .innerJoin(deck, eq(deck.id, matchPlayer.deckId))
+    .innerJoin(deckVersion, eq(deckVersion.id, matchPlayer.deckVersionId))
+    .leftJoin(user, eq(user.id, matchPlayer.userId))
+    .where(eq(matchPlayer.matchId, id))
+    .orderBy(asc(matchPlayer.seat));
+  const games = await db.select().from(matchGame).where(eq(matchGame.matchId, id)).orderBy(asc(matchGame.gameNo));
+  return {
+    ...m,
+    players: players.map(({ deckDeleted, ...p }) => ({ ...p, deckVisibility: deckDeleted ? "deleted" : p.deckVisibility })),
+    games: games.map((g) => ({ gameNo: g.gameNo, winnerSeat: g.winnerSeat, reason: g.reason, log: g.log })),
+  };
+}
+
+export interface HistoryRow {
+  id: string;
+  format: string;
+  bestOf: number;
+  source: string;
+  status: string;
+  result: string | null;
+  gamesWon: number;
+  opponentGames: number;
+  opponent: string;
+  opponentUsername: string | null;
+  createdAt: Date;
+}
+
+/** The user's matches, newest first. */
+export async function matchHistory(db: Db, userId: string, limit = 50): Promise<HistoryRow[]> {
+  const rows = await db
+    .select({ m: match, me: matchPlayer })
+    .from(matchPlayer)
+    .innerJoin(match, eq(match.id, matchPlayer.matchId))
+    .where(eq(matchPlayer.userId, userId))
+    .orderBy(desc(match.createdAt))
+    .limit(limit);
+  if (!rows.length) return [];
+  const others = await db
+    .select({ matchId: matchPlayer.matchId, seat: matchPlayer.seat, name: matchPlayer.name, username: user.username, gamesWon: matchPlayer.gamesWon })
+    .from(matchPlayer)
+    .leftJoin(user, eq(user.id, matchPlayer.userId))
+    .where(inArray(matchPlayer.matchId, rows.map((r) => r.m.id)));
+  return rows.map(({ m, me }) => {
+    const o = others.find((x) => x.matchId === m.id && x.seat !== me.seat);
+    return {
+      id: m.id, format: m.format, bestOf: m.bestOf, source: m.source, status: m.status, result: me.result, gamesWon: me.gamesWon,
+      opponentGames: o?.gamesWon ?? 0, opponent: o?.name ?? "?", opponentUsername: o?.username ?? null, createdAt: m.createdAt,
+    };
+  });
+}

@@ -1,8 +1,8 @@
 # tumbledmtg
 
-The TumbledMTG website: card search and pages, rules, accounts, decks and the deckbuilder, and (in later steps) online play, tournaments and leagues. The game server lives in the TBLD_forge repository.
+The TumbledMTG website: card search and pages, rules, accounts, decks and the deckbuilder, online play (play menu, matches), and (in later steps) tournaments and leagues. The game server lives in the TBLD_forge repository; the contract between them is [docs/game-server-api.md](docs/game-server-api.md).
 
-Plan: [docs/architecture.md](docs/architecture.md). Where the build stands: [docs/handoff-step-2.md](docs/handoff-step-2.md) (and [step 1](docs/handoff-step-1.md)).
+Plan: [docs/architecture.md](docs/architecture.md). Where the build stands: [docs/handoff-step-3.md](docs/handoff-step-3.md) (and steps [1](docs/handoff-step-1.md), [2](docs/handoff-step-2.md)).
 
 ## Layout
 
@@ -27,7 +27,7 @@ pnpm db:migrate
 pnpm dev                                             # http://localhost:3000
 ```
 
-Without `CARDS_JSON` the site uses the 24-card fixture. To give the fixture's decks card IDs and basic-land arts in dev: `pnpm cards:import --cards packages/cards/fixtures/sample-cards.json --pictures packages/cards/fixtures/pictures` (paths from `apps/web`: prefix `../../`). With no `SMTP_URL`, verification and reset emails are printed in the server log. Discord sign-in appears when `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set (redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/discord`).
+Without `CARDS_JSON` the site uses the 24-card fixture. To give the fixture's decks card IDs and basic-land arts in dev: `pnpm cards:import --cards packages/cards/fixtures/sample-cards.json --pictures packages/cards/fixtures/pictures` (paths from `apps/web`: prefix `../../`). Online play needs a game server: `pnpm --filter @tbld/web game:mock` runs a stand-in on port 8091 (set `GAME_SERVER_URL=http://localhost:8091` and `GAME_SERVER_SECRET`). With no `SMTP_URL`, verification and reset emails are printed in the server log. Discord sign-in appears when `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set (redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/discord`).
 
 ```sh
 TEST_DATABASE_URL=postgres://…/tumbledmtg_test pnpm test   # database tests are skipped without it; they wipe that database

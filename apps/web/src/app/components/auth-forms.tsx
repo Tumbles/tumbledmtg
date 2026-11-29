@@ -41,20 +41,22 @@ function DiscordButton({ callbackURL, label }: { callbackURL: string; label: str
   );
 }
 
-export function SignInForm({ discord, next = "/" }: { discord: boolean; next?: string }) {
+/** `onDone` replaces going to `next` after signing in with a password (the sign-in popup reloads the page). */
+export function SignInForm({ discord, next = "/", onDone, title = "Sign in" }: { discord: boolean; next?: string; onDone?: () => void; title?: string }) {
   const router = useRouter();
   const [id, setId] = useState("");
   const [password, setPassword] = useState("");
   const { error, busy, submit } = useSubmit(
     () => (id.includes("@") ? authClient.signIn.email({ email: id, password }) : authClient.signIn.username({ username: id, password })),
     () => {
+      if (onDone) return onDone();
       router.push(next);
       router.refresh();
     },
   );
   return (
     <>
-      <h1>Sign in</h1>
+      <h1>{title}</h1>
       {discord && <p><DiscordButton callbackURL={next} label="Continue with Discord" /></p>}
       <form className="stack" onSubmit={submit}>
         <Field label="Email or username" value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required />
@@ -62,7 +64,7 @@ export function SignInForm({ discord, next = "/" }: { discord: boolean; next?: s
         {error && <p className="error">{error}</p>}
         <button disabled={busy}>Sign in</button>
       </form>
-      <p><Link href="/forgot-password">Forgot password?</Link> · <Link href="/sign-up">Create an account</Link></p>
+      <p><Link href="/forgot-password">Forgot password?</Link> · <Link href={next === "/" ? "/sign-up" : `/sign-up?next=${encodeURIComponent(next)}`}>Create an account</Link></p>
     </>
   );
 }

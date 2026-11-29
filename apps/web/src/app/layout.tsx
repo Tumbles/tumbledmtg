@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { LocalDeckOffer } from "./components/decks/local-decks";
+import { PlayNotice } from "./components/play/play-notice";
 import { UserMenu } from "./components/user-menu";
 import "./globals.css";
 
@@ -21,12 +22,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/search">Cards</Link>
             <Link href="/decks">Decks</Link>
             <Link href="/build">Deckbuilder</Link>
+            <Link href="/play">Play</Link>
             <Link href="/rules/standard">Rules</Link>
             <span className="spacer" />
             <UserMenu />
           </nav>
         </header>
         <LocalDeckOffer />
+        <PlayNotice />
         <main className="container">{children}</main>
       </body>
     </html>

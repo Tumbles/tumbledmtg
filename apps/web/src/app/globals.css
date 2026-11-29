@@ -45,6 +45,7 @@ code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
 .prose { max-width: 760px; } .prose img.wide { max-width: 100%; height: auto; }
 .emblems { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .emblems img { width: 100%; height: auto; border-radius: 8px; }
+.emblems + .emblems { margin-top: 12px; }
 :root { --m-W: #f8f3d3; --m-U: #a9d8f2; --m-B: #b9aeab; --m-R: #f2a58c; --m-G: #9bd0a8; --m-N: #cfc8c5; }
 .small { font-size: 13px; }
 button.link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 400; }

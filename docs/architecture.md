@@ -88,13 +88,7 @@ A deck is one object that is used everywhere: building, sharing, queues, leagues
 
 **Public decks** replace the old Decklists pages: browse, search by deck contents with the same search package, and "decks that play this card" on each card page. Stars (1 to 4) mark decks that did well in an event. They are awarded to the deck version that was played, shown on deck pages and in deck lists, and searchable (stars>=3). Old decklists keep their stars.
 
-**Deckbuilder interface:** this gets its own spec, written with Brett before it is built. The architecture fixes only its inputs: the deck version model, the search package and the rules package. Nothing on the server depends on its layout, so it can change freely. Questions for that spec:
-
-- How cards are laid out (columns by mana value or by type, a list, or both)
-- How a search result is added (click, drag, keyboard) and how the count is changed
-- Choosing basic land versions
-- Sideboard and Duplex captains
-- Phone layout
+**Deckbuilder interface:** see [spec-deckbuilder.md](spec-deckbuilder.md). The architecture fixes only its inputs: the deck version model, the search package and the rules package.
 
 ## Play
 

@@ -33,7 +33,7 @@ Plan: [architecture.md](architecture.md), "Build order", step 1. Written 2026-11
 
 ## What step 2 needs (Decks)
 
-- A spec session with Brett for the deckbuilder interface first (questions are in the plan). Only after that build the UI.
+- Deckbuilder interface: [spec-deckbuilder.md](spec-deckbuilder.md) (agreed with Brett 2026-11-29). It adds categories, a maybeboard section and autosaves to the deck data.
 - Tables `deck` and `deck_version` (entries reference `card_version`; basics carry `basic_art`). A `@tbld/rules` package (Standard, Duplex) used in the browser and on the server. Cockatrice and plain-text import and export. Public deck pages and "decks that play this card" on `/card/<name>`.
 - Decks need card IDs from `card_version`, so run `pnpm cards:import` against a real `cards.json` first.
 

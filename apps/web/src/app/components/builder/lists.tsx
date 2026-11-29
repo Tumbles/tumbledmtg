@@ -296,7 +296,7 @@ function Rows({ ctx, section, category, rows }: { ctx: Ctx; section: string; cat
   return rows.map((row, i) => <RowView key={row.id} ctx={ctx} section={section} category={category} row={row} index={i} isLast={i === rows.length - 1} />);
 }
 
-function CategoryView({ ctx, section, cat, index, isLast }: { ctx: Ctx; section: string; cat: Category; index: number; isLast: boolean }) {
+function CategoryView({ ctx, section, cat, index }: { ctx: Ctx; section: string; cat: Category; index: number }) {
   const selected = ctx.selected?.section === section && ctx.selected.category === cat.id;
   const editing = ctx.editing === cat.id;
   const count = cat.rows.reduce((n, r) => n + r.count, 0);
@@ -305,22 +305,16 @@ function CategoryView({ ctx, section, cat, index, isLast }: { ctx: Ctx; section:
   const into = d !== null && d.section === section && d.category === cat.id && d.index === 0;
   const over = (e: DragEvent) => {
     const p = dnd.current;
-    if (!p) return;
-    if (p.kind === "cat") {
-      if (p.section !== section) return;
-      e.preventDefault();
-      e.stopPropagation();
-      ctx.setCatDrop({ section, index: half(e) ? index + 1 : index });
-      return;
-    }
+    // A dragged category is handled by the section, which accepts it anywhere over its list.
+    if (!p || p.kind === "cat") return;
     e.preventDefault();
     e.stopPropagation();
     ctx.setDropAt({ section, category: cat.id, index: 0 });
   };
   return (
-    <div className="db-cat">
+    <div className="db-cat" data-cat={index}>
       <div
-        className={cx("db-marker", selected && "selected", cd?.index === index && "drop-before", cd && isLast && cd.index === index + 1 && "drop-after", into && "drop-into")}
+        className={cx("db-marker", selected && "selected", cd?.index === index && "drop-before", into && "drop-into")}
         draggable={!editing}
         onDragStart={(e) => ctx.startDrag({ kind: "cat", section, catId: cat.id }, e)}
         onDragEnd={ctx.endDrag}
@@ -381,6 +375,29 @@ function useColumnCount() {
   return [setEl, n] as const;
 }
 
+/**
+ * Where a category dragged over the section's list lands, as an index in its categories: before the category
+ * under the pointer in its upper half, after it in its lower half. Between categories or below them, the
+ * position is that of the nearest column's next category (or the end, for a column with none).
+ */
+function categorySlot(body: HTMLElement, x: number, y: number, count: number): number {
+  const cols = [...body.querySelectorAll<HTMLElement>(":scope > .db-col")];
+  const gap = (c: HTMLElement) => {
+    const r = c.getBoundingClientRect();
+    return Math.max(r.left - x, x - r.right, 0);
+  };
+  const col = cols.reduce<HTMLElement | null>((best, c) => (best === null || gap(c) < gap(best) ? c : best), null);
+  const cats = col ? [...col.querySelectorAll<HTMLElement>("[data-cat]")] : [];
+  for (const c of cats) {
+    const r = c.getBoundingClientRect();
+    const i = Number(c.dataset.cat);
+    if (y < r.top) return i;
+    if (y <= r.bottom) return y > r.top + r.height / 2 ? i + 1 : i;
+  }
+  const last = cats.at(-1);
+  return last ? Number(last.dataset.cat) + 1 : count;
+}
+
 export function SectionView({ ctx, def, aside }: { ctx: Ctx; def: SectionDef; aside?: boolean }) {
   const [bodyRef, columnCount] = useColumnCount();
   const sec = ctx.deck.sections[def.id];
@@ -391,10 +408,18 @@ export function SectionView({ ctx, def, aside }: { ctx: Ctx; def: SectionDef; as
   const top: Place = { section: def.id, category: null, index: sec.loose.length };
   const last = sec.categories.at(-1);
   const bottom: Place = last ? { section: def.id, category: last.id, index: last.rows.length } : top;
-  const target = (place: Place) => ({
+  const target = (place: Place, head = false) => ({
     onDragOver: (e: DragEvent) => {
       const p = dnd.current;
-      if (!p || p.kind === "cat") return;
+      if (!p) return;
+      if (p.kind === "cat") {
+        if (p.section !== def.id) return;
+        e.preventDefault();
+        const from = sec.categories.findIndex((c) => c.id === p.catId);
+        const slot = head ? 0 : categorySlot(e.currentTarget as HTMLElement, e.clientX, e.clientY, sec.categories.length);
+        ctx.setCatDrop(slot === from || slot === from + 1 ? null : { section: def.id, index: slot });
+        return;
+      }
       e.preventDefault();
       ctx.setDropAt(place);
     },
@@ -408,15 +433,19 @@ export function SectionView({ ctx, def, aside }: { ctx: Ctx; def: SectionDef; as
   // A category stays in the column it has in the list, so adding or removing cards moves only the categories below it in that column.
   const columns: ReactNode[][] = Array.from({ length: columnCount }, () => []);
   sec.categories.forEach((c, i) => columns[i % columnCount]!.push(
-    <CategoryView key={c.id} ctx={ctx} section={def.id} cat={c} index={i} isLast={i === sec.categories.length - 1} />,
+    <CategoryView key={c.id} ctx={ctx} section={def.id} cat={c} index={i} />,
   ));
+  // A category dropped at the end lands under the last category of the column it will be in.
+  if (ctx.catDrop?.section === def.id && ctx.catDrop.index === sec.categories.length) {
+    columns[sec.categories.length % columnCount]!.push(<div key="end" className="db-end-drop" />);
+  }
   return (
     <section className={cx("db-section", `s-${def.id}`, collapsed && "collapsed")}>
       <header
         className={cx("db-section-head", toggles && "toggle")}
         title={toggles ? (collapsed ? `Show ${def.label}` : `Collapse ${def.label}`) : undefined}
         onClick={toggles ? () => ctx.toggleCollapsed(def.id) : undefined}
-        {...target(top)}
+        {...target(top, true)}
       >
         {toggles && (
           <button type="button" className="icon" aria-label={collapsed ? `Show ${def.label}` : `Collapse ${def.label}`}>

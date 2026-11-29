@@ -51,8 +51,8 @@ export interface QueueDef {
 
 /** The play menu's big buttons, equally prominent. There is no casual queue: custom games are the casual way to play. */
 export const QUEUES: readonly QueueDef[] = [
-  // Best of 3 with 22 minutes once ranked players can be expected to sideboard (spec-tournaments.md)
-  { id: "standard-ranked", label: "Ranked", format: "standard", bestOf: 1, clock: "10", rated: true, source: "queue", open: true },
+  // Every game is best of 3 with a 22-minute match clock; only custom games may pick best of 1 (Brett, 2026-11-29)
+  { id: "standard-ranked", label: "Ranked", format: "standard", bestOf: 3, clock: "22", rated: true, source: "queue", open: true },
   { id: "standard-league", label: "League", format: "standard", bestOf: 3, clock: "22", rated: true, source: "league", open: false },
 ];
 export const queueById = (id: string) => QUEUES.find((q) => q.id === id);

@@ -98,7 +98,7 @@ An organiser can **(default)**:
 
 - [game-server-api.md](game-server-api.md): the match clock, the ready countdown (`readySeconds`) and the sideboarding timer (`sideboardSeconds`). Done.
 - `play-config.ts`: clock presets become match clocks. Custom games offer best of 3 with 15, 22 or 30 minutes or no clock (22 is the default), and best of 1 with 5, 10 or 15 minutes or no clock (10 is the default) **(default presets)**.
-- The ranked queue becomes best of 3 with 22 minutes once the game server has sideboarding (item 7). Until then it stays best of 1, with 10 minutes.
+- All games are best of 3 with a 22-minute match clock: tournaments, the ranked queue and the league (Brett, 2026-11-29). Only a custom game that explicitly picks best of 1 plays one.
 
 ## Data
 

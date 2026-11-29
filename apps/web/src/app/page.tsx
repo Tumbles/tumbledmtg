@@ -10,7 +10,7 @@ export default function Home() {
       <p className="muted">{total.toLocaleString("en-US")} custom cards.</p>
       <SearchBar />
       <p>
-        <Link href="/search/syntax">Search syntax</Link> · <Link href="/rules/standard">Standard rules</Link> ·{" "}
+        <Link href="/search/syntax">Search syntax</Link> · <Link href="/rules/standard">TumbledMTG rules</Link> ·{" "}
         <Link href="/rules/duplex">Duplex rules</Link>
       </p>
     </>

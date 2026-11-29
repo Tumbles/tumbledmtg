@@ -330,6 +330,7 @@ function CategoryView({ ctx, section, cat, index }: { ctx: Ctx; section: string;
           <input
             className="rename"
             autoFocus
+            onFocus={(e) => e.currentTarget.select()}
             defaultValue={cat.name}
             maxLength={60}
             onClick={(e) => e.stopPropagation()}

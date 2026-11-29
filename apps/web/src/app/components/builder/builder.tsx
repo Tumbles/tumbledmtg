@@ -449,6 +449,7 @@ export default function Builder(props: BuilderProps) {
             <FileMenu items={[
               { label: "New Deck", run: newDeck },
               { label: "Save", hint: "Ctrl+S", run: () => void save() },
+              { label: "Load…", run: () => setDialog("load") },
               "-",
               { label: "Import…", run: () => setDialog("import") },
               { label: "Export…", run: () => setDialog("export") },

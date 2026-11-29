@@ -1,0 +1,98 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { countedEntries, countLabel, exportDeckText, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
+import { CopyButtons, DeleteDeckButton } from "../../components/decks/deck-actions";
+import { HoverArea } from "../../components/hover";
+import { Mana } from "../../components/mana";
+import { getDb } from "@/db";
+import { cardPictureUrl, findCard } from "@/lib/cards";
+import { getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
+import { currentUser } from "@/lib/session";
+
+type Params = Promise<{ id: string }>;
+
+async function load(id: string) {
+  const me = await currentUser();
+  return { me, d: await getDeck(getDb(), id, me?.id ?? null).catch(() => null) };
+}
+
+export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+  const { d } = await load((await params).id);
+  if (!d) return { title: "Deck not found" };
+  return { title: d.name, description: `${getFormat(d.format).name} deck by ${d.owner}`, robots: d.visibility === "public" ? undefined : { index: false } };
+}
+
+const month = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+
+export default async function DeckPage({ params }: { params: Params }) {
+  const { me, d } = await load((await params).id);
+  if (!d) notFound();
+  const format = getFormat(d.format);
+  const state = fromList(d.list, d.format);
+  const v = validate(format, countedEntries(state), findCard);
+  const versions = await versionInfo(getDb(), d.list.entries).catch(() => new Map<number, VersionInfo>());
+  const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
+
+  const line = (section: string, row: Row) => {
+    const c = findCard(row.name);
+    const vid = versionOf.get(`${section}:${row.name}`);
+    const old = typeof vid === "number" ? versions.get(vid) : undefined;
+    const stale = old && !old.current;
+    const pic = row.arts ? highestArt(row) : stale ? old.picture : c?.picture;
+    return (
+      <div key={row.id} className={v.marked.has(row.name) ? "line bad" : "line"} data-name={row.name} data-pic={cardPictureUrl(pic) ?? ""} data-note={stale ? `Old version · ${month(old.validFrom)}` : undefined}>
+        <span className="n">{row.count}</span>
+        <span className="name">{c ? <Link href={`/card/${encodeURIComponent(c.name)}`}>{row.name}</Link> : row.name}</span>
+        {c && <Mana cost={c.cost} />}
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <div className="deck-head">
+        <h1>{d.name}</h1>
+        {me?.id === d.ownerId ? (
+          <>
+            <Link className="button" href={`/decks/${d.id}/edit`}>Edit</Link>
+            <DeleteDeckButton id={d.id} />
+          </>
+        ) : (
+          <Link className="button" href={`/build?from=${d.id}`}>Copy to a new deck</Link>
+        )}
+        <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} cockatrice={exportDeckText(d.list, format, findCard, "cockatrice")} />
+      </div>
+      <p className="muted">
+        {format.name} · by {d.owner} · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
+        {d.visibility !== "public" && ` · ${d.visibility}`}
+      </p>
+      {d.description && <p className="description">{d.description}</p>}
+      <p className="small">
+        <span className={v.legal ? "ok" : ""}>{v.counts.map(countLabel).join(" · ")}</span>
+        {v.problems.map((p) => <span key={p.text} className={p.kind === "online" ? "muted" : "error"}><br />{p.text}</span>)}
+      </p>
+      <HoverArea>
+        {format.sections.map((s) => {
+          const sec = state.sections[s.id];
+          const rows = sec ? [...sec.loose, ...sec.categories.flatMap((c) => c.rows)] : [];
+          if (!sec || !rows.length) return null;
+          return (
+            <section key={s.id}>
+              <h2>{s.label} <span className="muted">({rows.reduce((n, r) => n + r.count, 0)})</span></h2>
+              <div className="decklist">
+                {sec.loose.length > 0 && <div>{sec.loose.map((r) => line(s.id, r))}</div>}
+                {sec.categories.filter((c) => c.rows.length).map((c) => (
+                  <div key={c.id}>
+                    <div className="cat">{c.name} ({c.rows.reduce((n, r) => n + r.count, 0)})</div>
+                    {c.rows.map((r) => line(s.id, r))}
+                  </div>
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </HoverArea>
+    </>
+  );
+}

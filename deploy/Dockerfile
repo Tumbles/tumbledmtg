@@ -6,6 +6,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY apps/web/package.json apps/web/
 COPY packages/cards/package.json packages/cards/
 COPY packages/search/package.json packages/search/
+COPY packages/rules/package.json packages/rules/
 RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm --filter @tbld/web build

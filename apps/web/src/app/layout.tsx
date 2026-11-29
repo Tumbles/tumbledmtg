@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { LocalDeckOffer } from "./components/decks/local-decks";
 import { UserMenu } from "./components/user-menu";
 import "./globals.css";
 
@@ -18,11 +19,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <nav className="container nav">
             <Link href="/" className="brand">TumbledMTG</Link>
             <Link href="/search">Cards</Link>
+            <Link href="/decks">Decks</Link>
+            <Link href="/build">Deckbuilder</Link>
             <Link href="/rules/standard">Rules</Link>
             <span className="spacer" />
             <UserMenu />
           </nav>
         </header>
+        <LocalDeckOffer />
         <main className="container">{children}</main>
       </body>
     </html>

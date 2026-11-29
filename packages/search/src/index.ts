@@ -7,6 +7,8 @@ import { parseQuery } from "./parse";
 
 export type { Node, Op, OrderKey, ParsedQuery } from "./ast";
 export { parseQuery } from "./parse";
+export { indexCard, type IndexedCard } from "./index-cards";
+export { defaultCompare } from "./order";
 
 export interface SearchIndex {
   readonly entries: readonly IndexedCard[];
@@ -23,12 +25,15 @@ export interface SearchResult {
   parsed: ParsedQuery;
 }
 
-export function search(index: SearchIndex, query: string): SearchResult {
+/** `also` is a second query that results must match too (the deckbuilder's filter buttons); its order and warnings are ignored. */
+export function search(index: SearchIndex, query: string, also?: string): SearchResult {
   const parsed = parseQuery(query);
   const warnings = [...parsed.warnings];
   const test = parsed.root ? compile(parsed.root, (m) => warnings.push(m)) : () => true;
+  const extra = also ? parseQuery(also).root : null;
+  const test2 = extra ? compile(extra, () => {}) : () => true;
   const cards = index.entries
-    .filter(test)
+    .filter((e) => test(e) && test2(e))
     .sort(comparator(parsed.order, parsed.dir))
     .map((e) => e.card);
   return { cards, warnings, parsed };

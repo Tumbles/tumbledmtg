@@ -1,0 +1,197 @@
+import { randomBytes } from "node:crypto";
+import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { getFormat, validate, type AutosaveInput, type DeckInput, type DeckList, type StoredEntry } from "@tbld/rules";
+import type { Db } from "@/db";
+import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, user } from "@/db/schema";
+import { findCard } from "./cards";
+
+export const AUTOSAVE_LIMIT = 50;
+
+export const newDeckId = () => randomBytes(8).toString("base64url");
+
+/** Ties each entry to the current version of its card (and a basic land's art) by ID. Unknown names get nulls. */
+export async function resolveEntries(db: Db, entries: readonly StoredEntry[]): Promise<StoredEntry[]> {
+  const names = [...new Set(entries.map((e) => e.name))];
+  if (!names.length) return [];
+  const direct = await db.select({ id: card.id, name: card.name }).from(card).where(inArray(card.name, names));
+  const aliased = await db.select({ id: cardAlias.cardId, name: cardAlias.name }).from(cardAlias).where(inArray(cardAlias.name, names));
+  const idOf = new Map([...aliased, ...direct].map((r) => [r.name, r.id]));
+  const ids = [...new Set(idOf.values())];
+  const versions = ids.length
+    ? await db.selectDistinctOn([cardVersion.cardId], { id: cardVersion.id, cardId: cardVersion.cardId }).from(cardVersion)
+        .where(inArray(cardVersion.cardId, ids)).orderBy(cardVersion.cardId, desc(cardVersion.versionNo))
+    : [];
+  const versionOf = new Map(versions.map((v) => [v.cardId, v.id]));
+  const arts = ids.length ? await db.select().from(basicArt).where(inArray(basicArt.cardId, ids)) : [];
+  const artOf = new Map(arts.map((a) => [`${a.cardId}:${a.picture}`, a.id]));
+  return entries.map((e) => {
+    const cardId = idOf.get(e.name) ?? null;
+    return {
+      ...e,
+      cardId,
+      cardVersionId: cardId === null ? null : (versionOf.get(cardId) ?? null),
+      basicArtId: cardId !== null && e.art ? (artOf.get(`${cardId}:${e.art}`) ?? null) : null,
+    };
+  });
+}
+
+export function isLegal(format: string, list: DeckList): boolean {
+  return validate(getFormat(format), list.entries, findCard).legal;
+}
+
+/** Same categories and entries, ignoring the IDs that the server fills in (jsonb doesn't keep key order). */
+const entryKey = (e: StoredEntry) => [e.name, e.count, e.section, e.category, e.position, e.art ?? null];
+const sameList = (a: DeckList, b: DeckList) =>
+  JSON.stringify(Object.entries(a.categories).sort()) === JSON.stringify(Object.entries(b.categories).sort()) &&
+  JSON.stringify(a.entries.map(entryKey)) === JSON.stringify(b.entries.map(entryKey));
+
+export async function createDeck(db: Db, ownerId: string, input: DeckInput): Promise<string> {
+  const id = newDeckId();
+  const entries = await resolveEntries(db, input.list.entries);
+  await db.transaction(async (tx) => {
+    await tx.insert(deck).values({ id, ownerId, name: input.name, format: input.format, visibility: input.visibility, description: input.description });
+    const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo: 1, categories: input.list.categories, entries, legal: isLegal(input.format, input.list) }).returning({ id: deckVersion.id });
+    await tx.update(deck).set({ currentVersionId: v!.id }).where(eq(deck.id, id));
+  });
+  return id;
+}
+
+/** Save: a new deck version when the list changed, and the deck's details. Null when the deck isn't the user's. */
+export async function saveDeck(db: Db, ownerId: string, id: string, input: DeckInput): Promise<{ versionNo: number } | null> {
+  const [d] = await db.select().from(deck).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), isNull(deck.deletedAt)));
+  if (!d) return null;
+  const [cur] = d.currentVersionId ? await db.select().from(deckVersion).where(eq(deckVersion.id, d.currentVersionId)) : [];
+  const meta = { name: input.name, format: input.format, visibility: input.visibility, description: input.description, updatedAt: new Date() };
+  if (cur && cur.legal === isLegal(input.format, input.list) && sameList(input.list, cur)) {
+    await db.update(deck).set(meta).where(eq(deck.id, id));
+    return { versionNo: cur.versionNo };
+  }
+  const entries = await resolveEntries(db, input.list.entries);
+  const versionNo = (cur?.versionNo ?? 0) + 1;
+  await db.transaction(async (tx) => {
+    const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo, categories: input.list.categories, entries, legal: isLegal(input.format, input.list) }).returning({ id: deckVersion.id });
+    await tx.update(deck).set({ ...meta, currentVersionId: v!.id }).where(eq(deck.id, id));
+  });
+  return { versionNo };
+}
+
+export async function deleteDeck(db: Db, ownerId: string, id: string): Promise<boolean> {
+  const rows = await db.update(deck).set({ deletedAt: new Date() }).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), isNull(deck.deletedAt))).returning({ id: deck.id });
+  return rows.length > 0;
+}
+
+export interface LoadedDeck {
+  id: string;
+  ownerId: string;
+  owner: string;
+  name: string;
+  format: string;
+  visibility: string;
+  description: string;
+  versionNo: number;
+  updatedAt: Date;
+  list: DeckList;
+}
+
+/** A deck with its current version, if `viewerId` may see it (owner, or not private). */
+export async function getDeck(db: Db, id: string, viewerId: string | null): Promise<LoadedDeck | null> {
+  const [row] = await db
+    .select({ d: deck, v: deckVersion, owner: sql<string>`coalesce(${user.displayUsername}, ${user.username}, ${user.name})` })
+    .from(deck)
+    .innerJoin(deckVersion, eq(deckVersion.id, deck.currentVersionId))
+    .innerJoin(user, eq(user.id, deck.ownerId))
+    .where(and(eq(deck.id, id), isNull(deck.deletedAt)));
+  if (!row || (row.d.visibility === "private" && row.d.ownerId !== viewerId)) return null;
+  const { d, v } = row;
+  return {
+    id: d.id, ownerId: d.ownerId, owner: row.owner, name: d.name, format: d.format, visibility: d.visibility, description: d.description,
+    versionNo: v.versionNo, updatedAt: d.updatedAt, list: { categories: v.categories, entries: v.entries },
+  };
+}
+
+export interface DeckSummary {
+  id: string;
+  name: string;
+  format: string;
+  visibility: string;
+  owner: string;
+  updatedAt: Date;
+  legal: boolean;
+  entries: StoredEntry[];
+}
+
+function summaries(db: Db) {
+  return db
+    .select({
+      id: deck.id, name: deck.name, format: deck.format, visibility: deck.visibility, updatedAt: deck.updatedAt,
+      owner: sql<string>`coalesce(${user.displayUsername}, ${user.username}, ${user.name})`, legal: deckVersion.legal, entries: deckVersion.entries,
+    })
+    .from(deck)
+    .innerJoin(deckVersion, eq(deckVersion.id, deck.currentVersionId))
+    .innerJoin(user, eq(user.id, deck.ownerId));
+}
+
+export async function listMyDecks(db: Db, ownerId: string): Promise<DeckSummary[]> {
+  return summaries(db).where(and(eq(deck.ownerId, ownerId), isNull(deck.deletedAt))).orderBy(desc(deck.updatedAt));
+}
+
+export async function listPublicDecks(db: Db, format?: string): Promise<DeckSummary[]> {
+  return summaries(db)
+    .where(and(eq(deck.visibility, "public"), isNull(deck.deletedAt), format ? eq(deck.format, format) : undefined))
+    .orderBy(desc(deck.updatedAt))
+    .limit(500);
+}
+
+/** Public decks whose current version plays the card (main deck or other deck sections, not the maybeboard). */
+export async function publicDecksWithCard(db: Db, name: string): Promise<DeckSummary[]> {
+  const rows = await summaries(db)
+    .where(and(eq(deck.visibility, "public"), isNull(deck.deletedAt), sql`${deckVersion.entries} @> ${JSON.stringify([{ name }])}::jsonb`))
+    .orderBy(desc(deck.updatedAt))
+    .limit(50);
+  return rows.filter((r) => r.entries.some((e) => e.name === name && e.section !== "maybe"));
+}
+
+export async function addAutosave(db: Db, ownerId: string, input: AutosaveInput): Promise<number> {
+  if (input.deckId) {
+    const [d] = await db.select({ id: deck.id }).from(deck).where(and(eq(deck.id, input.deckId), eq(deck.ownerId, ownerId)));
+    if (!d) input = { ...input, deckId: null };
+  }
+  const [row] = await db
+    .insert(deckAutosave)
+    .values({ ownerId, deckId: input.deckId, name: input.name, format: input.format, categories: input.list.categories, entries: input.list.entries })
+    .returning({ id: deckAutosave.id });
+  const keep = db.select({ id: deckAutosave.id }).from(deckAutosave).where(eq(deckAutosave.ownerId, ownerId)).orderBy(desc(deckAutosave.createdAt), desc(deckAutosave.id)).limit(AUTOSAVE_LIMIT);
+  await db.delete(deckAutosave).where(and(eq(deckAutosave.ownerId, ownerId), notInArray(deckAutosave.id, keep)));
+  return row!.id;
+}
+
+export async function listAutosaves(db: Db, ownerId: string) {
+  return db
+    .select({ id: deckAutosave.id, deckId: deckAutosave.deckId, name: deckAutosave.name, format: deckAutosave.format, createdAt: deckAutosave.createdAt })
+    .from(deckAutosave)
+    .where(eq(deckAutosave.ownerId, ownerId))
+    .orderBy(desc(deckAutosave.createdAt), desc(deckAutosave.id));
+}
+
+export async function getAutosave(db: Db, ownerId: string, id: number) {
+  const [row] = await db.select().from(deckAutosave).where(and(eq(deckAutosave.id, id), eq(deckAutosave.ownerId, ownerId)));
+  return row ? { id: row.id, deckId: row.deckId, name: row.name, format: row.format, createdAt: row.createdAt, list: { categories: row.categories, entries: row.entries } } : null;
+}
+
+export interface VersionInfo {
+  picture: string | null;
+  validFrom: string;
+  current: boolean;
+}
+
+/** For the card versions that a list uses: picture, date, and whether it is still the card's current version. */
+export async function versionInfo(db: Db, entries: readonly StoredEntry[]): Promise<Map<number, VersionInfo>> {
+  const ids = [...new Set(entries.map((e) => e.cardVersionId).filter((x): x is number => typeof x === "number"))];
+  if (!ids.length) return new Map();
+  const rows = await db.select({ id: cardVersion.id, cardId: cardVersion.cardId, versionNo: cardVersion.versionNo, validFrom: cardVersion.validFrom, data: cardVersion.data })
+    .from(cardVersion).where(inArray(cardVersion.id, ids));
+  const latest = await db.select({ cardId: cardVersion.cardId, max: sql<number>`max(${cardVersion.versionNo})` }).from(cardVersion)
+    .where(inArray(cardVersion.cardId, [...new Set(rows.map((r) => r.cardId))])).groupBy(cardVersion.cardId);
+  const maxOf = new Map(latest.map((l) => [l.cardId, Number(l.max)]));
+  return new Map(rows.map((r) => [r.id, { picture: r.data.picture, validFrom: r.validFrom, current: r.versionNo >= (maxOf.get(r.cardId) ?? 0) }]));
+}

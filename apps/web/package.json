@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@tbld/cards": "workspace:*",
+    "@tbld/rules": "workspace:*",
     "@tbld/search": "workspace:*",
     "better-auth": "^1.4.0",
     "drizzle-orm": "^0.45.0",

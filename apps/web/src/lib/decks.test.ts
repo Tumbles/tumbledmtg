@@ -1,0 +1,74 @@
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { cardsFileSchema } from "@tbld/cards";
+import fixture from "@tbld/cards/fixture";
+import { addCopy, emptyDeck, toList, type DeckInput } from "@tbld/rules";
+import { closeTestDb, resetTestDb } from "@/test/db";
+
+const cards = cardsFileSchema.parse(fixture).cards;
+const forest = cards.find((c) => c.name === "Test Forest")!;
+
+function input(n: number): DeckInput {
+  let s = emptyDeck("standard");
+  s = addCopy(s, "Test Bear", { section: "main", category: null }, undefined, n);
+  s = addCopy(s, "Test Forest", { section: "main", category: s.sections.main!.categories[0]!.id }, forest.basicVersions![1]!.picture, 56);
+  s = addCopy(s, "Not A Card", { section: "maybe", category: null });
+  return { name: "Bears", format: "standard", visibility: "public", description: "", list: toList(s) };
+}
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)("decks (needs TEST_DATABASE_URL)", () => {
+  let db: Awaited<ReturnType<typeof resetTestDb>>;
+  let s: typeof import("@/db/schema");
+  let d: typeof import("./decks");
+
+  beforeAll(async () => {
+    db = await resetTestDb();
+    s = await import("@/db/schema");
+    d = await import("./decks");
+    const { importCards } = await import("./card-import");
+    await importCards(db, cards, { date: "2026-01-01", source: "import" });
+    await db.insert(s.user).values([{ id: "u1", name: "One", email: "1@x.test", username: "one" }, { id: "u2", name: "Two", email: "2@x.test", username: "two" }]);
+  });
+  afterAll(closeTestDb);
+
+  let id = "";
+  it("creates a deck whose entries reference card versions and basic arts", async () => {
+    id = await d.createDeck(db, "u1", input(4));
+    const deck = await d.getDeck(db, id, null);
+    expect(deck).toMatchObject({ name: "Bears", owner: "one", versionNo: 1 });
+    const [bear, land, unknown] = deck!.list.entries;
+    expect(bear!.cardVersionId).toEqual(expect.any(Number));
+    expect(land!.basicArtId).toEqual(expect.any(Number));
+    expect(unknown).toMatchObject({ name: "Not A Card", cardId: null, cardVersionId: null });
+    const [v] = await db.select().from(s.deckVersion).where(eq(s.deckVersion.deckId, id));
+    expect(v!.legal).toBe(true);
+  });
+
+  it("Save makes a new version only when the list changed", async () => {
+    expect(await d.saveDeck(db, "u1", id, { ...input(4), name: "Renamed" })).toEqual({ versionNo: 1 });
+    expect(await d.saveDeck(db, "u1", id, input(3))).toEqual({ versionNo: 2 });
+    expect(await d.saveDeck(db, "u2", id, input(2))).toBeNull();
+    expect((await db.select().from(s.deckVersion).where(eq(s.deckVersion.deckId, id))).map((v) => v.legal).sort()).toEqual([false, true]);
+  });
+
+  it("private decks are visible to their owner only; public ones are found by card", async () => {
+    const priv = await d.createDeck(db, "u1", { ...input(4), visibility: "private" });
+    expect(await d.getDeck(db, priv, "u2")).toBeNull();
+    expect(await d.getDeck(db, priv, "u1")).not.toBeNull();
+    expect((await d.publicDecksWithCard(db, "Test Bear")).map((x) => x.id)).toEqual([id]);
+    expect(await d.publicDecksWithCard(db, "Not A Card")).toEqual([]);
+    expect(await d.deleteDeck(db, "u2", id)).toBe(false);
+    expect(await d.deleteDeck(db, "u1", id)).toBe(true);
+    expect(await d.getDeck(db, id, "u1")).toBeNull();
+  });
+
+  it("keeps the last 50 autosaves per user", async () => {
+    for (let i = 0; i < 53; i++) await d.addAutosave(db, "u2", { deckId: null, name: `A${i}`, format: "standard", list: input(1).list });
+    await d.addAutosave(db, "u1", { deckId: "nonexistent", name: "B", format: "standard", list: input(1).list });
+    const list = await d.listAutosaves(db, "u2");
+    expect(list).toHaveLength(50);
+    expect(list[0]!.name).toBe("A52");
+    expect((await d.listAutosaves(db, "u1"))[0]!.deckId).toBeNull();
+    expect(await d.getAutosave(db, "u1", list[0]!.id)).toBeNull();
+  });
+});

@@ -78,6 +78,7 @@ describe.skipIf(!url)("importCards (needs TEST_DATABASE_URL)", () => {
     await importCards(db, cards, { date: "2026-05-02", source: "import" });
     const [row] = await db.select().from(s.card).where(eq(s.card.name, "Test Forest"));
     const art = await db.select().from(s.basicArt).where(eq(s.basicArt.cardId, row!.id)).orderBy(s.basicArt.artNo);
-    expect(art.map((a) => a.artNo)).toEqual([1, 2, 3]);
+    // The fixture's own 3 arts came with the first import.
+    expect(art.map((a) => a.artNo)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });

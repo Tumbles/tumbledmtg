@@ -13,6 +13,9 @@ importers:
       '@tbld/cards':
         specifier: workspace:*
         version: link:../../packages/cards
+      '@tbld/rules':
+        specifier: workspace:*
+        version: link:../../packages/rules
       '@tbld/search':
         specifier: workspace:*
         version: link:../../packages/search
@@ -81,6 +84,22 @@ importers:
       '@types/node':
         specifier: ^22.0.0
         version: 22.20.7
+      typescript:
+        specifier: ^5.9.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)(tsx@4.23.15)
+
+  packages/rules:
+    dependencies:
+      '@tbld/cards':
+        specifier: workspace:*
+        version: link:../cards
+      zod:
+        specifier: ^4.0.0
+        version: 4.6.7
+    devDependencies:
       typescript:
         specifier: ^5.9.0
         version: 5.9.3

@@ -7,6 +7,7 @@ import { CardArt } from "../../components/card-art";
 import { getDb } from "@/db";
 import { card as cardTable, cardAlias, cardVersion } from "@/db/schema";
 import { cardPictureUrl, findCard } from "@/lib/cards";
+import { publicDecksWithCard } from "@/lib/decks";
 
 type Params = Promise<{ name: string }>;
 const decode = (s: string) => {
@@ -66,6 +67,7 @@ export default async function CardPage({ params }: { params: Params }) {
     notFound();
   }
   const versions = await versionsOf(c.name);
+  const decks = await publicDecksWithCard(getDb(), c.name).catch(() => []);
   const pt = (x: { power: string | null; toughness: string | null }) => (x.power !== null ? `${x.power}/${x.toughness}` : null);
 
   return (
@@ -96,6 +98,16 @@ export default async function CardPage({ params }: { params: Params }) {
           <p>Related: {c.related.map((r, i) => (
             <span key={r}>{i > 0 && ", "}<Link href={`/card/${encodeURIComponent(r)}`}>{r}</Link></span>
           ))}</p>
+        )}
+        {decks.length > 0 && (
+          <>
+            <h2>Decks that play this card</h2>
+            <ul>
+              {decks.map((d) => (
+                <li key={d.id}><Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">· {d.owner}</span></li>
+              ))}
+            </ul>
+          </>
         )}
         {versions.length > 1 && (
           <>

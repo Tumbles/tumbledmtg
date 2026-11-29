@@ -1,8 +1,8 @@
 # tumbledmtg
 
-The TumbledMTG website: card search and pages, rules, accounts, and (in later steps) decks, online play, tournaments and leagues. The game server lives in the TBLD_forge repository.
+The TumbledMTG website: card search and pages, rules, accounts, decks and the deckbuilder, and (in later steps) online play, tournaments and leagues. The game server lives in the TBLD_forge repository.
 
-Plan: [docs/architecture.md](docs/architecture.md). Where the build stands: [docs/handoff-step-1.md](docs/handoff-step-1.md).
+Plan: [docs/architecture.md](docs/architecture.md). Where the build stands: [docs/handoff-step-2.md](docs/handoff-step-2.md) (and [step 1](docs/handoff-step-1.md)).
 
 ## Layout
 
@@ -10,7 +10,8 @@ Plan: [docs/architecture.md](docs/architecture.md). Where the build stands: [doc
 |---|---|
 | `apps/web` | Next.js app (pages, API, Better Auth, Drizzle schema and migrations) |
 | `packages/cards` | `cards.json` schema (the contract with `TbldPool export-site`), card version hashing, dev fixture |
-| `packages/search` | Search parser and evaluator, shared by the site and (later) the deckbuilder |
+| `packages/search` | Search parser and evaluator, shared by card search and the deckbuilder |
+| `packages/rules` | Formats (sections, deck rules, validation), the deck list model the builder edits, plain-text and Cockatrice import/export |
 | `content/rules` | Rules pages as Markdown |
 | `deploy` | Dockerfile, Compose, Caddy, backup script |
 
@@ -26,7 +27,7 @@ pnpm db:migrate
 pnpm dev                                             # http://localhost:3000
 ```
 
-Without `CARDS_JSON` the site uses the 24-card fixture. With no `SMTP_URL`, verification and reset emails are printed in the server log. Discord sign-in appears when `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set (redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/discord`).
+Without `CARDS_JSON` the site uses the 24-card fixture. To give the fixture's decks card IDs and basic-land arts in dev: `pnpm cards:import --cards packages/cards/fixtures/sample-cards.json --pictures packages/cards/fixtures/pictures` (paths from `apps/web`: prefix `../../`). With no `SMTP_URL`, verification and reset emails are printed in the server log. Discord sign-in appears when `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set (redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/discord`).
 
 ```sh
 TEST_DATABASE_URL=postgres://…/tumbledmtg_test pnpm test   # database tests are skipped without it; they wipe that database

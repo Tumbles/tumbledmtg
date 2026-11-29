@@ -41,21 +41,21 @@ function DiscordButton({ callbackURL, label }: { callbackURL: string; label: str
   );
 }
 
-export function SignInForm({ discord }: { discord: boolean }) {
+export function SignInForm({ discord, next = "/" }: { discord: boolean; next?: string }) {
   const router = useRouter();
   const [id, setId] = useState("");
   const [password, setPassword] = useState("");
   const { error, busy, submit } = useSubmit(
     () => (id.includes("@") ? authClient.signIn.email({ email: id, password }) : authClient.signIn.username({ username: id, password })),
     () => {
-      router.push("/");
+      router.push(next);
       router.refresh();
     },
   );
   return (
     <>
       <h1>Sign in</h1>
-      {discord && <p><DiscordButton callbackURL="/" label="Continue with Discord" /></p>}
+      {discord && <p><DiscordButton callbackURL={next} label="Continue with Discord" /></p>}
       <form className="stack" onSubmit={submit}>
         <Field label="Email or username" value={id} onChange={(e) => setId(e.target.value)} autoComplete="username" required />
         <Field label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
@@ -67,20 +67,20 @@ export function SignInForm({ discord }: { discord: boolean }) {
   );
 }
 
-export function SignUpForm({ discord }: { discord: boolean }) {
+export function SignUpForm({ discord, next = "/" }: { discord: boolean; next?: string }) {
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [sent, setSent] = useState(false);
   const { error, busy, submit } = useSubmit(
-    () => authClient.signUp.email({ email, password, name: username, username, callbackURL: "/" }),
+    () => authClient.signUp.email({ email, password, name: username, username, callbackURL: next }),
     () => setSent(true),
   );
   if (sent) return <p className="ok">Check {email} for a link to verify your email address.</p>;
   return (
     <>
       <h1>Create an account</h1>
-      {discord && <p><DiscordButton callbackURL="/" label="Continue with Discord" /></p>}
+      {discord && <p><DiscordButton callbackURL={next} label="Continue with Discord" /></p>}
       <form className="stack" onSubmit={submit}>
         <Field label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
         <Field label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="nickname" required minLength={3} maxLength={30} />

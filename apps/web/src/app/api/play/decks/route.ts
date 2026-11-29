@@ -10,10 +10,13 @@ const view = (d: RankedDeck) => {
   return { id: d.id, name: d.name, format: d.format, owner: d.owner, stars: d.stars, problem };
 };
 
+/** Playable decks first; the sort is stable, so the order within each group is kept. */
+const playableFirst = (decks: ReturnType<typeof view>[]) => decks.sort((a, b) => Number(a.problem !== null) - Number(b.problem !== null));
+
 /** The signed-in user's decks, and other people's public decks, in formats played online, and whether each can be played. Each list is in display order. */
 export async function GET() {
   return playAction(async (db, me) => ({
-    decks: (await listMyDecksRecent(db, me)).filter((d) => (PLAY_FORMATS as readonly string[]).includes(d.format)).map(view),
-    publicDecks: (await listPublicDecksRanked(db, me, PLAY_FORMATS)).map(view),
+    decks: playableFirst((await listMyDecksRecent(db, me)).filter((d) => (PLAY_FORMATS as readonly string[]).includes(d.format)).map(view)),
+    publicDecks: playableFirst((await listPublicDecksRanked(db, me, PLAY_FORMATS)).map(view)),
   }));
 }

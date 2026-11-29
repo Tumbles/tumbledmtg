@@ -165,7 +165,7 @@ export async function listMyDecksRecent(db: Db, ownerId: string): Promise<Ranked
     : [];
   const at = new Map(played.map((p) => [p.deckId, p.at]));
   const recent = (d: RankedDeck) => Math.max(time(d.updatedAt), time(d.lastPlayedAt));
-  return decks.map((d) => ({ ...d, lastPlayedAt: at.get(d.id) ?? null })).sort((a, b) => Number(b.legal) - Number(a.legal) || recent(b) - recent(a));
+  return decks.map((d) => ({ ...d, lastPlayedAt: at.get(d.id) ?? null })).sort((a, b) => recent(b) - recent(a));
 }
 
 /** Other people's public decks in `formats`: most stars first, then the latest ranked or tournament game, then the latest use or change. */
@@ -185,7 +185,7 @@ export async function listPublicDecksRanked(db: Db, viewerId: string, formats: r
   const recent = (d: RankedDeck) => Math.max(time(d.updatedAt), time(d.lastPlayedAt));
   return decks
     .map((d) => ({ ...d, lastPlayedAt: usedAt.get(d.id) ?? null }))
-    .sort((a, b) => Number(b.legal) - Number(a.legal) || b.stars - a.stars || (rankedAt.get(b.id) ?? 0) - (rankedAt.get(a.id) ?? 0) || recent(b) - recent(a));
+    .sort((a, b) => b.stars - a.stars || (rankedAt.get(b.id) ?? 0) - (rankedAt.get(a.id) ?? 0) || recent(b) - recent(a));
 }
 
 export async function listPublicDecks(db: Db, format?: string): Promise<DeckSummary[]> {

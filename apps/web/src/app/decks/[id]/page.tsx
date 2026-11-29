@@ -46,7 +46,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
     const pic = row.arts ? highestArt(row) : gone || stale ? old.picture : c?.picture;
     const note = gone ? `Old card · ${month(old.validFrom)}` : stale ? `Old version · ${month(old.validFrom)}` : undefined;
     return (
-      <div key={row.id} className={v.marked.has(row.name) ? "line bad" : "line"} data-name={row.name} data-pic={cardPictureUrl(pic) ?? ""} data-note={note}>
+      <div key={row.id} className={["line", v.marked.has(row.name) && "bad", stale && "old"].filter(Boolean).join(" ")} data-name={row.name} data-pic={cardPictureUrl(pic) ?? ""} data-note={note}>
         <span className="n">{row.count}</span>
         <span className="name">{c ? <Link href={`/card/${encodeURIComponent(c.name)}`}>{row.name}</Link> : row.name}</span>
         {(c || gone) && <Mana cost={c ? c.cost : old!.cost} />}

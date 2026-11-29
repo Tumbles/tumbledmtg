@@ -1,6 +1,8 @@
 :root {
   --bg: #151515; --panel: #1e1e1e; --line: #2e2e2e; --text: #e7e7e7; --muted: #9d9d9d;
   --accent: #a4e3a0; --danger: #ff8a8a; --ok: #8fd19e;
+  /* A card in a decklist whose version is out of date: the accent turned a little towards orange */
+  --stale: #e4c682;
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -70,6 +72,7 @@ select { background: var(--bg); color: var(--text); border: 1px solid var(--line
 .decklist .line .n { width: 22px; text-align: right; color: var(--muted); flex: none; }
 .decklist .line .name { flex: 1; }
 .decklist .line.bad .name { color: var(--danger); }
+.decklist .line.old .name a { color: var(--stale); }
 .deck-table td { padding: 6px 14px 6px 0; vertical-align: middle; }
 .deck-table td.bar-cell { padding-right: 12px; width: 1%; }
 .deck-table td.stars-cell span { position: relative; top: -1px; }

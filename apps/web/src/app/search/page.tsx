@@ -18,9 +18,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const { q: qParam, page: pageParam } = await searchParams;
   const q = qParam ?? "";
   const result = search(getPool().index, qParam === undefined ? DEFAULT_QUERY : q);
-  const pages = Math.max(1, Math.ceil(result.cards.length / PAGE_SIZE));
+  // Basic lands list every art, one tile each.
+  const tiles = result.cards.flatMap((c) => (c.basicVersions?.length ? c.basicVersions.map((v) => ({ ...c, picture: v.picture })) : [c]));
+  const pages = Math.max(1, Math.ceil(tiles.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1));
-  const shown = result.cards.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const shown = tiles.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   const href = (p: number) => `/search?${new URLSearchParams({ ...(qParam !== undefined ? { q } : {}), ...(p > 1 ? { page: String(p) } : {}) })}`;
 
   const pager = pages > 1 && (
@@ -44,7 +46,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {pager}
       <div className="grid">
         {shown.map((c) => (
-          <Link key={c.name} href={`/card/${encodeURIComponent(c.name)}`} className="tile">
+          <Link key={`${c.name}:${c.picture}`} href={`/card/${encodeURIComponent(c.name)}`} className="tile">
             <CardArt name={c.name} picture={c.picture} />
             {c.status !== "implemented" && <div className="watermark">Not yet scripted</div>}
           </Link>

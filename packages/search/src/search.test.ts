@@ -53,7 +53,7 @@ describe("colours", () => {
   it("c= is exact, c<= is playable in", () => {
     expect(names("c=wu")).toEqual(["Test Azorius Sphinx"]);
     expect(names("c<=wu t:creature")).toEqual([
-      "Test Wall", "Test Hybrid Knight", "Test Azorius Sphinx", "Test Angel", "Test Colorless Titan",
+      "Test Hybrid Knight", "Test Wall", "Test Azorius Sphinx", "Test Angel", "Test Colorless Titan",
     ]);
   });
   it("hybrid cards are playable in either colour", () => {
@@ -83,7 +83,7 @@ describe("boolean logic", () => {
     expect(names("t:creature (c:r or c:u) mv<=2")).toEqual(["Test Rakdos Imp"]);
     expect(names("(c:r or c:u) mv=1")).toEqual(["Test Bolt"]);
     expect(names("c:g or c:u mv=1")).toContain("Test Elf");
-    expect(names("t:creature -c:g mv=2")).toEqual(["Test Wall", "Test Hybrid Knight", "Test Rakdos Imp"]);
+    expect(names("t:creature -c:g mv=2")).toEqual(["Test Hybrid Knight", "Test Rakdos Imp", "Test Wall"]);
     expect(names("-(t:creature or t:land) mv=1")).toEqual(["Test Ring", "Test Bolt"]);
   });
   it("OR is only an operator as a standalone word", () => {
@@ -111,10 +111,10 @@ describe("ordering", () => {
     const all = names("");
     expect(all.indexOf("Test Bolt")).toBeLessThan(all.indexOf("Test Forest"));
     expect(all.at(-1)).toBe("Test Tower");
-    // mv 2: colourless, then mono in WUBRG order, then multi
+    // mv 2: mono in WUBRG order, then multi, then colourless
     const mv2 = names("mv=2 -t:land");
     expect(mv2).toEqual([
-      "Test Wall", "Test Counterspell", "Test Bear", "Test Moth", "Test Hybrid Knight", "Test Rakdos Imp",
+      "Test Counterspell", "Test Bear", "Test Moth", "Test Hybrid Knight", "Test Rakdos Imp", "Test Wall",
     ]);
   });
   it("order: and dir:", () => {

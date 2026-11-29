@@ -4,8 +4,8 @@ import { bitCount, COLOR_ORDER, maskOf, type IndexedCard } from "./index-cards";
 function colourKey(c: IndexedCard): number[] {
   const n = bitCount(c.mask);
   const idx = COLOR_ORDER.map((col, i) => (maskOf([col]) & c.mask ? i : -1)).filter((i) => i >= 0);
-  // colourless, then mono, then multicolour (fewer colours first), each in WUBRG order
-  return [Math.min(n, 2), n, ...idx];
+  // mono, then multicolour (fewer colours first), then colourless last, each in WUBRG order
+  return [n === 0 ? 3 : Math.min(n, 2), n, ...idx];
 }
 
 function cmpArrays(a: number[], b: number[]): number {
@@ -18,7 +18,7 @@ function cmpArrays(a: number[], b: number[]): number {
 
 const byName = (a: IndexedCard, b: IndexedCard) => a.nameLc.localeCompare(b.nameLc);
 
-/** TBLD default: nonlands before lands, then mana value, then mono before multicolour, then WUBRG, then name. */
+/** TBLD default: nonlands before lands, then mana value, then mono before multicolour before colourless, then WUBRG, then name. */
 export function defaultCompare(a: IndexedCard, b: IndexedCard): number {
   return (
     Number(a.isLand) - Number(b.isLand) ||

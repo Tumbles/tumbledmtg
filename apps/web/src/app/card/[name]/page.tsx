@@ -1,4 +1,4 @@
-import { asc, eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -39,7 +39,7 @@ async function versionsOf(name: string) {
       .from(cardVersion)
       .innerJoin(cardTable, eq(cardVersion.cardId, cardTable.id))
       .where(eq(cardTable.name, name))
-      .orderBy(asc(cardVersion.versionNo));
+      .orderBy(desc(cardVersion.versionNo));
   } catch (e) {
     console.error("card versions unavailable", e);
     return [];
@@ -130,9 +130,5 @@ export default async function CardPage({ params }: { params: Params }) {
 }
 
 function Status({ c }: { c: SiteCard }) {
-  return c.status === "implemented" ? (
-    <p className="ok">Playable online</p>
-  ) : (
-    <p className="muted">Not playable online yet</p>
-  );
+  return c.status === "implemented" ? null : <p className="muted">Not playable online yet</p>;
 }

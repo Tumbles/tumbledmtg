@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray, isNull, max, ne, notInArray, or, sql } from "drizzle-orm";
 import { getFormat, validate, type AutosaveInput, type DeckInput, type DeckList, type StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
-import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, legacyUser, match, matchPlayer, tournament, tournamentPlayer, user } from "@/db/schema";
+import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, leagueRun, legacyUser, match, matchPlayer, tournament, tournamentPlayer, user } from "@/db/schema";
 import { findCard } from "./cards";
 
 export const AUTOSAVE_LIMIT = 50;
@@ -99,13 +99,16 @@ export interface LoadedDeck {
   list: DeckList;
 }
 
-async function registeredInStartedTournament(db: Db, versionId: number): Promise<boolean> {
+/** A version whose decklist is public whatever the deck's visibility: registered in a tournament that has started, or played in a league run that has ended. */
+async function decklistPublished(db: Db, versionId: number): Promise<boolean> {
   const [r] = await db.select({ id: tournamentPlayer.id }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
     .where(and(eq(tournamentPlayer.deckVersionId, versionId), inArray(tournament.status, ["running", "finished"]))).limit(1);
-  return Boolean(r);
+  if (r) return true;
+  const [run] = await db.select({ id: leagueRun.id }).from(leagueRun).where(and(eq(leagueRun.deckVersionId, versionId), eq(leagueRun.status, "ended"))).limit(1);
+  return Boolean(run);
 }
 
-/** A deck with its current version (or version `versionNo`), if `viewerId` may see it (owner, not private, or registered in a started tournament). */
+/** A deck with its current version (or version `versionNo`), if `viewerId` may see it (owner, not private, or published by a started tournament or an ended league run). */
 export async function getDeck(db: Db, id: string, viewerId: string | null, versionNo?: number): Promise<LoadedDeck | null> {
   const [row] = await db
     .select({ d: deck, v: deckVersion, owner: ownerName })
@@ -115,8 +118,8 @@ export async function getDeck(db: Db, id: string, viewerId: string | null, versi
     .leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId))
     .where(and(eq(deck.id, id), isNull(deck.deletedAt)));
   if (!row) return null;
-  // A private deck is its owner's, except for a version registered in a tournament that has started (its decklist is public)
-  if (row.d.visibility === "private" && (!viewerId || row.d.ownerId !== viewerId) && !(await registeredInStartedTournament(db, row.v.id))) return null;
+  // A private deck is its owner's, except for a version whose decklist is published (a started tournament, an ended league run)
+  if (row.d.visibility === "private" && (!viewerId || row.d.ownerId !== viewerId) && !(await decklistPublished(db, row.v.id))) return null;
   const { d, v } = row;
   return {
     id: d.id, ownerId: d.ownerId, owner: row.owner, name: d.name, format: d.format, visibility: d.visibility, description: d.description,

@@ -2,7 +2,7 @@
 
 The TumbledMTG website: card search and pages, rules, accounts, decks and the deckbuilder, online play (play menu, matches), and (in later steps) tournaments and leagues. The game server lives in the TBLD_forge repository; the contract between them is [docs/game-server-api.md](docs/game-server-api.md).
 
-Plan: [docs/architecture.md](docs/architecture.md). Where the build stands: [docs/handoff-step-3.md](docs/handoff-step-3.md) (and steps [1](docs/handoff-step-1.md), [2](docs/handoff-step-2.md)); the real card pool and the old site's data: [docs/handoff-data.md](docs/handoff-data.md).
+Plan: [docs/architecture.md](docs/architecture.md). Where the build stands: [docs/handoff-step-5.md](docs/handoff-step-5.md) (and steps [1](docs/handoff-step-1.md), [2](docs/handoff-step-2.md), [3](docs/handoff-step-3.md), [4](docs/handoff-step-4.md)); the real card pool and the old site's data: [docs/handoff-data.md](docs/handoff-data.md).
 
 ## Layout
 

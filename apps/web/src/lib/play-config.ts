@@ -42,10 +42,10 @@ export interface QueueDef {
   format: string;
   bestOf: number;
   clock: string;
-  /** Matches count for ratings (computed from all rated matches once ratings exist). */
+  /** Matches count for ratings (lib/ratings.ts). */
   rated: boolean;
   source: "queue" | "league";
-  /** False until it can be joined (the league comes with step 5). */
+  /** False until it can be joined. */
   open: boolean;
 }
 
@@ -53,9 +53,20 @@ export interface QueueDef {
 export const QUEUES: readonly QueueDef[] = [
   // Every game is best of 3 with a 22-minute match clock; only custom games may pick best of 1 (Brett, 2026-11-29)
   { id: "standard-ranked", label: "Ranked", format: "standard", bestOf: 3, clock: "22", rated: true, source: "queue", open: true },
-  { id: "standard-league", label: "League", format: "standard", bestOf: 3, clock: "22", rated: true, source: "league", open: false },
+  { id: "standard-league", label: "League", format: "standard", bestOf: 3, clock: "22", rated: false, source: "league", open: true },
 ];
 export const queueById = (id: string) => QUEUES.find((q) => q.id === id);
+
+/** Leagues (docs/spec-leagues.md): one per calendar month in this time zone. */
+export const LEAGUE_TZ = "America/Los_Angeles";
+/** A run ends after this many matches with a result. */
+export const LEAGUE_RUN_MATCHES = 5;
+/** Two runs that have met can meet again once both players have waited this long and neither has a new opponent waiting. */
+export const LEAGUE_REPEAT_WAIT_MS = 5 * 60_000;
+/** Each run can play at most this many repeat matches. */
+export const LEAGUE_REPEATS_PER_RUN = 1;
+/** Two players can play each other at most this many times in one league. */
+export const LEAGUE_PAIR_CAP = 3;
 
 /** A match that hasn't finished after this long no longer counts as the player's current match. */
 export const MATCH_STALE_MS = 6 * 3600_000;

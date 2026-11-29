@@ -4,3 +4,4 @@ export * from "./legacy";
 export * from "./decks";
 export * from "./play";
 export * from "./tournaments";
+export * from "./ratings";

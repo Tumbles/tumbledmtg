@@ -38,6 +38,7 @@ function useAction() {
 
 export type DialogSpec =
   | { kind: "queue"; queue: QueueDef }
+  | { kind: "league"; queue: QueueDef }
   | { kind: "join"; game: OpenGameView }
   | { kind: "accept"; game: OpenGameView }
   | { kind: "create" }
@@ -52,12 +53,13 @@ export function PlayDialog({ spec, onClose }: { spec: DialogSpec; onClose: () =>
   const settings = spec.kind === "create" || spec.kind === "challenge";
   const game = spec.kind === "join" || spec.kind === "accept" ? spec.game : null;
 
-  const title = { queue: `Play a ${spec.kind === "queue" ? spec.queue.label.toLowerCase() : ""} game`, join: `Join ${game?.host}'s game`, accept: `${game?.host} challenges you`, create: "Create a custom game", challenge: `Challenge ${spec.kind === "challenge" ? spec.name : ""}` }[spec.kind];
-  const action = { queue: "Find an opponent", join: "Join game", accept: "Accept", create: "Create game", challenge: "Send challenge" }[spec.kind];
+  const title = { queue: `Play a ${spec.kind === "queue" ? spec.queue.label.toLowerCase() : ""} game`, league: "Start a league run", join: `Join ${game?.host}'s game`, accept: `${game?.host} challenges you`, create: "Create a custom game", challenge: `Challenge ${spec.kind === "challenge" ? spec.name : ""}` }[spec.kind];
+  const action = { queue: "Find an opponent", league: "Start run", join: "Join game", accept: "Accept", create: "Create game", challenge: "Send challenge" }[spec.kind];
 
   const submit = async () => {
     const res =
       spec.kind === "queue" ? await run("POST", "/api/play/queue", { queue: spec.queue.id, deckId })
+      : spec.kind === "league" ? await run("POST", "/api/play/league", { deckId })
       : game ? await run("POST", `/api/play/games/${game.id}/join`, { deckId, password })
       : await run("POST", "/api/play/games", { format: PLAY_FORMATS[0], bestOf, clock, deckId, password: spec.kind === "create" ? password : undefined, invite: spec.kind === "challenge" ? spec.username : undefined });
     if (res.ok) onClose();
@@ -66,7 +68,8 @@ export function PlayDialog({ spec, onClose }: { spec: DialogSpec; onClose: () =>
   return (
     <Modal title={title} onClose={onClose}>
       <form className="play-dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        {spec.kind === "queue" && <p className="muted">{gameLabel(spec.queue)}</p>}
+        {(spec.kind === "queue" || spec.kind === "league") && <p className="muted">{gameLabel(spec.queue)}</p>}
+        {spec.kind === "league" && <p className="small">5 best-of-3 matches. 1 point per win, 1 more for 5–0. This list becomes public when the run ends.</p>}
         {game && <p className="muted">{gameLabel(game)}</p>}
         {settings && (
           <div className="settings">
@@ -124,6 +127,24 @@ function CopyLink({ id }: { id: string }) {
   );
 }
 
+/** The league run in progress: deck, record and Retire (which asks first). */
+function RunNotice({ run }: { run: NonNullable<NonNullable<PlayState["me"]>["leagueRun"]> }) {
+  const { run: act, busy, error } = useAction();
+  const [sure, setSure] = useState(false);
+  return (
+    <div className="notice quiet">
+      <span>League run in progress: <b>{run.deckName}</b> · {run.wins}–{run.losses}{error && <span className="error"> · {error}</span>}</span>
+      {sure ? (
+        <>
+          <span className="small">Retire this run? It ends now and its deck becomes public.</span>
+          <button disabled={busy} onClick={() => void act("DELETE", "/api/play/league").then(() => setSure(false))}>Retire</button>
+          <button className="secondary" onClick={() => setSure(false)}>Keep playing</button>
+        </>
+      ) : <button className="secondary" onClick={() => setSure(true)}>Retire</button>}
+    </div>
+  );
+}
+
 /** Things that need the player now: their match, challenges to and from them. */
 function Notices({ s }: { s: PlayState }) {
   const me = s.me;
@@ -138,6 +159,7 @@ function Notices({ s }: { s: PlayState }) {
           <Link className="small" href={`/matches/${m.id}`}>Match page</Link>
         </div>
       )}
+      {me.leagueRun && <RunNotice run={me.leagueRun} />}
       {s.games.filter((g) => g.invitedId === me.id).map((g) => (
         <div key={g.id} className="notice">
           <span><b>{g.host}</b> challenges you · {gameLabel(g)}</span>
@@ -162,7 +184,10 @@ function elapsed(since: string, now: number) {
 
 /** A queue as a big button: "Play Ranked Game (n)", n = players waiting plus playing in it. */
 function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
-  const { run, busy } = useAction();
+  const { run, busy, error } = useAction();
+  const gated = useGated();
+  const league = q.source === "league";
+  const hasRun = league && Boolean(s.me?.leagueRun);
   const [now, setNow] = useState(Date.now());
   const queued = s.me?.queue?.id === q.id ? s.me.queue : null;
   const c = s.queues[q.id] ?? { waiting: 0, playing: 0 };
@@ -175,15 +200,20 @@ function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
   return (
     <section className="panel hero" data-queue={q.id}>
       <h2>{q.label}</h2>
-      <p className="muted">{gameLabel(q)}</p>
+      <p className="muted">{gameLabel(q)} · <Link href={league ? "/league" : "/ladder"}>{league ? "Standings" : "Ladder"}</Link></p>
       {queued ? (
         <div className="searching">
           <span className="pulse" aria-hidden />
           <span>Finding an opponent… <span className="muted">{elapsed(queued.since, now)}</span></span>
           <button className="secondary" disabled={busy} onClick={() => void run("DELETE", "/api/play/queue")}>Cancel</button>
         </div>
+      ) : hasRun ? (
+        <>
+          <button className="big" disabled={busy} onClick={gated(() => void run("POST", "/api/play/queue", { queue: q.id }))}>{label}</button>
+          {error && <p className="error small">{error}</p>}
+        </>
       ) : q.open ? (
-        <PlayButton spec={{ kind: "queue", queue: q }} className="big">{label}</PlayButton>
+        <PlayButton spec={{ kind: league ? "league" : "queue", queue: q }} className="big">{label}</PlayButton>
       ) : (
         <>
           <button className="big" disabled>{label}</button>

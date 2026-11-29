@@ -70,7 +70,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("online play (needs TEST_DATABAS
 
   it("refuses decks that can't be played online, and other players' decks", async () => {
     await expect(p.createOpenGame(db, "a", { format: "standard", bestOf: 1, clock: "10", deckId: decks.offline! })).rejects.toThrow(/Can't be played online yet: Test Giant/);
-    await expect(p.createOpenGame(db, "a", { format: "standard", bestOf: 1, clock: "10", deckId: decks.b! })).rejects.toThrow(/saved decks/);
+    await expect(p.createOpenGame(db, "a", { format: "standard", bestOf: 1, clock: "10", deckId: decks.b! })).rejects.toThrow(/one of your decks/);
     await expect(p.createOpenGame(db, "a", { format: "duplex", bestOf: 1, clock: "10", deckId: decks.a! })).rejects.toThrow(/format/);
   });
 
@@ -112,7 +112,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("online play (needs TEST_DATABAS
   it("pairs the first two players in a queue", async () => {
     expect(await p.joinQueue(db, "a", "standard-ranked", decks.a!)).toBeNull();
     expect((await p.playState(db, "c")).queues["standard-ranked"]).toEqual({ waiting: 1, playing: 0 });
-    await expect(p.joinQueue(db, "c", "standard-league", decks.c!)).rejects.toThrow(/hasn't started/);
+    await expect(p.joinQueue(db, "c", "standard-league", decks.c!)).rejects.toThrow(/Start a run/);
     const mid = await p.joinQueue(db, "b", "standard-ranked", decks.b!);
     expect(mid).toEqual(expect.any(String));
     expect(sent[0]!.players.map((x) => x.userId)).toEqual(["a", "b"]);

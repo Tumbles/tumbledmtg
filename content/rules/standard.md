@@ -12,5 +12,4 @@
 <img src="/rules/player-three-emblem.jpg" alt="Player Three Emblem">
 <img src="/rules/player-four-emblem.jpg" alt="Player Four Emblem">
 <img src="/rules/player-five-emblem.jpg" alt="Player Five Emblem">
-<img src="/rules/player-six-emblem.jpg" alt="Player Six Emblem">
 </div>

@@ -84,7 +84,7 @@ describe("boolean logic", () => {
     expect(names("(c:r or c:u) mv=1")).toEqual(["Test Bolt"]);
     expect(names("c:g or c:u mv=1")).toContain("Test Elf");
     expect(names("t:creature -c:g mv=2")).toEqual(["Test Hybrid Knight", "Test Rakdos Imp", "Test Wall"]);
-    expect(names("-(t:creature or t:land) mv=1")).toEqual(["Test Ring", "Test Bolt"]);
+    expect(names("-(t:creature or t:land) mv=1")).toEqual(["Test Bolt", "Test Ring"]);
   });
   it("OR is only an operator as a standalone word", () => {
     expect(parseQuery("orc").root).toEqual({ type: "name", value: "orc" });

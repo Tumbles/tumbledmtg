@@ -37,6 +37,38 @@ export async function isOrganiser(db: Conn, userId: string | null | undefined): 
   return (u?.role ?? "").split(",").map((r) => r.trim()).some((r) => r === "admin" || r === "organiser");
 }
 
+/** The site owner's account (username "tumbles") is always an admin; the timer makes sure of it. */
+export const OWNER_USERNAME = "tumbles";
+
+export async function ensureOwnerAdmin(db: Conn): Promise<void> {
+  const [u] = await db.select({ id: user.id, role: user.role }).from(user).where(sql`lower(${user.username}) = ${OWNER_USERNAME}`);
+  if (!u) return;
+  const roles = (u.role ?? "").split(",").map((r) => r.trim()).filter(Boolean);
+  if (roles.includes("admin")) return;
+  await db.update(user).set({ role: [...roles.filter((r) => r !== "organiser"), "admin"].join(",") }).where(eq(user.id, u.id));
+}
+
+export async function isAdmin(db: Conn, userId: string | null | undefined): Promise<boolean> {
+  if (!userId) return false;
+  const [u] = await db.select({ role: user.role }).from(user).where(eq(user.id, userId));
+  return (u?.role ?? "").split(",").map((r) => r.trim()).includes("admin");
+}
+
+/** An admin sets another user's role: none, organiser or admin. */
+export async function setUserRole(db: Conn, adminId: string, username: string, role: string): Promise<void> {
+  if (!(await isAdmin(db, adminId))) throw new PlayError("Only admins can do that.", 403);
+  if (!["", "organiser", "admin"].includes(role)) throw new PlayError("Unknown role.", 400);
+  const [u] = await db.select({ id: user.id }).from(user).where(sql`lower(${user.username}) = ${username.toLowerCase()}`);
+  if (!u) throw new PlayError("No player with that username.", 404);
+  if (username.toLowerCase() === OWNER_USERNAME && role !== "admin") throw new PlayError("The owner account stays an admin.", 400);
+  await db.update(user).set({ role: role || null }).where(eq(user.id, u.id));
+}
+
+export async function listStaff(db: Conn) {
+  const rows = await db.select({ username: user.username, name: user.displayUsername, role: user.role }).from(user).where(isNotNull(user.role));
+  return rows.filter((r) => r.username && r.role);
+}
+
 async function assertOrganiser(db: Conn, userId: string) {
   if (!(await isOrganiser(db, userId))) throw new PlayError("Only organisers can do that.", 403);
 }
@@ -392,6 +424,7 @@ export async function tournamentTick(db: Db, now = Date.now()): Promise<void> {
   if (g.tournamentTicking) return;
   g.tournamentTicking = true;
   try {
+    await ensureOwnerAdmin(db).catch((e) => console.error("owner admin", e));
     if (await createWeekly(db, now)) playChanged();
     const live = await db.select({ id: tournament.id }).from(tournament).where(inArray(tournament.status, LIVE));
     for (const t of live) await advance(db, t.id, now).catch((e) => console.error("tournament", t.id, e));

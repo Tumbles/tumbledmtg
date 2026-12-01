@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormat } from "@tbld/rules";
+import { Bracket } from "../../components/tournaments/bracket";
 import { AutoRefresh } from "../../components/tournaments/auto-refresh";
 import { LocalTime } from "../../components/tournaments/local-time";
 import { CancelTournament, RemovePlayer, SetResult, SetStars } from "../../components/tournaments/organiser-tools";
@@ -143,6 +144,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
         </>
       )}
 
+      {t.structure === "single_elim" && !legacy && v.rounds.length > 0 && <><h2>Bracket</h2><Bracket v={v} /></>}
       {v.rounds.map((r) => (
         <section key={r.roundNo}>
           <h2>{roundTitle(r.stage, r.roundNo, stageFirst(r.stage), bracketTotal())}{r.stage === "cut" && <span className="muted small"> · top cut</span>}</h2>

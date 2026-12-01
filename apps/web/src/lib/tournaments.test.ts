@@ -177,4 +177,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tournaments (needs TEST_DATABAS
     await T.advance(db, id, now + 200_000);
     expect(await roundMatches(id, 3)).toHaveLength(0);
   });
+
+  it("makes the owner account an admin, and only admins set roles", async () => {
+    await db.insert(s.user).values({ id: "owner", name: "Tumbles", email: "owner@x.test", username: "Tumbles", role: null });
+    await T.ensureOwnerAdmin(db);
+    expect(await T.isAdmin(db, "owner")).toBe(true);
+    expect(await T.isOrganiser(db, "owner")).toBe(true);
+    await T.setUserRole(db, "owner", "a", "organiser");
+    expect(await T.isOrganiser(db, "a")).toBe(true);
+    await expect(T.setUserRole(db, "a", "b", "organiser")).rejects.toThrow(/admins/);
+    await expect(T.setUserRole(db, "owner", "tumbles", "")).rejects.toThrow(/owner/);
+  });
 });

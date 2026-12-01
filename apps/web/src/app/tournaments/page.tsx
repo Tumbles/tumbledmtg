@@ -4,7 +4,7 @@ import { LocalTime } from "../components/tournaments/local-time";
 import { getDb } from "@/db";
 import { currentUser } from "@/lib/session";
 import { STATUS_LABELS, STRUCTURE_LABELS } from "@/lib/tournament-config";
-import { isOrganiser, schedule, type ScheduleRow } from "@/lib/tournaments";
+import { isAdmin, isOrganiser, schedule, type ScheduleRow } from "@/lib/tournaments";
 
 export const metadata: Metadata = { title: "Tournaments" };
 export const dynamic = "force-dynamic";
@@ -33,12 +33,14 @@ export default async function TournamentsPage() {
   const db = getDb();
   const { live, past } = await schedule(db).catch(() => ({ live: [], past: [] }));
   const organiser = await isOrganiser(db, me?.id).catch(() => false);
+  const admin = await isAdmin(db, me?.id).catch(() => false);
   return (
     <>
       <div className="play-head">
         <h1>Tournaments</h1>
         <span className="spacer" />
         {organiser && <Link className="button" href="/tournaments/organise">Organise</Link>}
+        {admin && <Link className="button secondary" href="/admin">Admin</Link>}
       </div>
       <h2>Upcoming and running</h2>
       {live.length ? <Rows rows={live} /> : <p className="muted">Nothing scheduled right now.</p>}

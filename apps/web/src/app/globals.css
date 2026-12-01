@@ -156,3 +156,13 @@ input[type=datetime-local], input[type=time], input[type=number], select { backg
 .set-result { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .set-result button { padding: 4px 10px; font-size: 14px; }
 .deck-table th { text-align: left; font-weight: 400; color: var(--muted); font-size: 13px; padding: 4px 14px 4px 0; }
+
+/* Tournament bracket */
+.bracket { display: flex; gap: 28px; overflow-x: auto; padding: 8px 0 16px; }
+.bracket-col { min-width: 190px; display: flex; flex-direction: column; }
+.bracket-col h3 { margin: 0 0 8px; font-size: 0.9rem; }
+.bracket-matches { display: flex; flex-direction: column; justify-content: space-around; flex: 1; gap: 12px; }
+.bracket-match { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
+.bracket-slot { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.bracket-slot.win { font-weight: 700; }
+.bracket-match.third { margin-top: 16px; }

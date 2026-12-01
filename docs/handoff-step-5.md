@@ -43,3 +43,9 @@ Then `pnpm legacy:link` lists legacy players with no account; `pnpm legacy:link 
 - The Discord channel alert for the league queue (Discord planning pass).
 - Whether league decks earn stars (decided after leagues have run).
 - League matches against the real game server wait on game server items 1 to 7; until then the stand-in server is the opponent.
+
+## Update 2026-12-01
+
+- Old Challonge match results are dropped (Brett): `challonge:fetch` and `challonge:import` are removed. Old tournaments keep their places via `tournaments:import`.
+- The account with username `tumbles` is made an admin by the timer (`ensureOwnerAdmin`) and can't lose it. `/admin` (admins only) gives or removes the organiser and admin roles.
+- Single-elimination tournament pages draw a bracket (`components/tournaments/bracket.tsx`) above the round lists.

@@ -199,7 +199,7 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
               onDoubleClick={() => ctx.addFromPool(c)}
               onMouseMove={(e) => {
                 ctx.setHovered({ kind: "pool", name: c.name });
-                showHover({ src: ctx.pic(c.picture), name: c.name, x: e.clientX, y: e.clientY });
+                showHover({ src: ctx.pic(c.picture), src2: ctx.pic(c.backFace?.picture), name: c.name, x: e.clientX, y: e.clientY });
               }}
               onMouseLeave={() => {
                 ctx.setHovered(null);
@@ -247,7 +247,7 @@ function RowView({ ctx, section, category, row, index, isLast }: { ctx: Ctx; sec
       onClick={() => ctx.sortMode && ctx.sortGroup(section, category)}
       onMouseMove={(e) => {
         ctx.setHovered({ kind: "row", section, rowId: row.id, art });
-        showHover({ src: ctx.pic(art ?? (basic ? highestArt(row) : card?.picture)), name: row.name, x: e.clientX, y: e.clientY });
+        showHover({ src: ctx.pic(art ?? (basic ? highestArt(row) : card?.picture)), src2: art || basic ? null : ctx.pic(card?.backFace?.picture), name: row.name, x: e.clientX, y: e.clientY });
       }}
       onMouseLeave={() => {
         ctx.setHovered(null);
@@ -326,6 +326,7 @@ function CategoryView({ ctx, section, cat, index }: { ctx: Ctx; section: string;
         }}
         onClick={() => (ctx.sortMode ? ctx.sortGroup(section, cat.id) : ctx.select(section, cat.id))}
       >
+        <span className="count">{count}</span>
         {editing ? (
           <input
             className="rename"
@@ -343,7 +344,6 @@ function CategoryView({ ctx, section, cat, index }: { ctx: Ctx; section: string;
         ) : (
           <span className="name">{cat.name}</span>
         )}
-        <span className="count">{count}</span>
         <span className="tools">
           <button type="button" className="icon" title="Rename category" onClick={(e) => { e.stopPropagation(); ctx.setEditing(cat.id); }}>✎</button>
           <button type="button" className="icon" title="Delete category (its cards stay, uncategorised)" onClick={(e) => { e.stopPropagation(); ctx.deleteCategory(section, cat.id); }}>×</button>

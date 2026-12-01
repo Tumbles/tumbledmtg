@@ -41,6 +41,7 @@ function place(hash: string | null, name: string | null, owner: string) {
 for (const c of file.cards as SiteCard[]) {
   place(c.picture, c.pictureFile, c.name);
   place(c.backFace?.picture ?? null, c.backFace?.pictureFile ?? null, `${c.name} (back)`);
+  for (const t of c.tokens ?? []) place(t.picture, t.pictureFile, `${c.name} (token ${t.name})`);
   for (const v of c.basicVersions ?? []) place(v.picture, v.pictureFile, c.name);
 }
 

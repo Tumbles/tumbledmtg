@@ -134,9 +134,15 @@ export function buildCards(input: PoolInput): PoolOutput {
   const warnings: string[] = [];
   const tokens = new Map(input.tokens.map((t) => [t.name, t]));
   const tokenNames = new Map<string, Set<string>>();
+  const tokenFaces = new Map<string, Map<string, CardFace>>();
   for (const t of input.tokens) {
+    const shown = t.name.replace(/\d+$/, "");
     for (const owner of (t.f.related ?? "").split("|").filter(Boolean)) {
-      tokenNames.set(owner, (tokenNames.get(owner) ?? new Set()).add(t.name.replace(/\d+$/, "")));
+      tokenNames.set(owner, (tokenNames.get(owner) ?? new Set()).add(shown));
+      const faces = tokenFaces.get(owner) ?? new Map<string, CardFace>();
+      // Variants of one token (Goblin1, Goblin2) show once
+      if (!faces.has(shown)) faces.set(shown, face(shown, "", t.f.type ?? "", t.f.pt ?? "", t.f.text ?? "", input.picture(pics(t.name))));
+      tokenFaces.set(owner, faces);
     }
   }
 
@@ -186,6 +192,7 @@ export function buildCards(input: PoolInput): PoolOutput {
       rarity,
       tags: (f.tags ?? "").split(/\s+/).filter(Boolean).map((t) => t.toLowerCase()),
       related: [...new Set([...(f.related ?? "").split("|").filter(Boolean), ...(tokenNames.get(e.name) ?? [])])],
+      ...(tokenFaces.has(e.name) ? { tokens: [...tokenFaces.get(e.name)!.values()] } : {}),
       status: (input.status.get(e.name) ?? "placeholder") as OnlineStatus,
       picture: pic?.picture ?? null,
       pictureFile: pic?.pictureFile ?? null,

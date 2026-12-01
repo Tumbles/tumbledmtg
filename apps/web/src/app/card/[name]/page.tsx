@@ -68,6 +68,8 @@ export default async function CardPage({ params }: { params: Params }) {
   }
   const versions = await versionsOf(c.name);
   const decks = await publicDecksWithCard(getDb(), c.name).catch(() => []);
+  const tokenNames = new Set((c.tokens ?? []).map((t) => t.name));
+  const related = c.related.filter((r) => !tokenNames.has(r));
   const pt = (x: { power: string | null; toughness: string | null }) => (x.power !== null ? `${x.power}/${x.toughness}` : null);
 
   return (
@@ -75,6 +77,17 @@ export default async function CardPage({ params }: { params: Params }) {
       <div>
         <CardArt name={c.name} picture={c.picture} />
         {c.backFace && <p><CardArt name={c.backFace.name} picture={c.backFace.picture} /></p>}
+        {c.tokens && c.tokens.length > 0 && (
+          <>
+            <h2>{c.tokens.length > 1 ? "Tokens" : "Token"}</h2>
+            {c.tokens.map((t) => (
+              <p key={t.name}>
+                <CardArt name={t.name} picture={t.picture} />
+                {!t.picture && <span className="muted">{[t.typeLine, pt(t)].filter(Boolean).join(" · ")}</span>}
+              </p>
+            ))}
+          </>
+        )}
       </div>
       <div>
         <h1>{c.name} <span className="muted">{c.cost}</span></h1>
@@ -94,8 +107,8 @@ export default async function CardPage({ params }: { params: Params }) {
           ))}
         </p>
         <Status c={c} />
-        {c.related.length > 0 && (
-          <p>Related: {c.related.map((r, i) => (
+        {related.length > 0 && (
+          <p>Related: {related.map((r, i) => (
             <span key={r}>{i > 0 && ", "}<Link href={`/card/${encodeURIComponent(r)}`}>{r}</Link></span>
           ))}</p>
         )}

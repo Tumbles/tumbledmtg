@@ -48,6 +48,8 @@ export const siteCardSchema = z.object({
   backFace: cardFaceSchema.nullable(),
   /** Names of related tokens. */
   related: z.array(z.string()),
+  /** Tokens this card creates, with their pictures. */
+  tokens: z.array(cardFaceSchema).optional(),
   status: z.enum(ONLINE_STATUSES),
   picture: sha256.nullable(),
   pictureFile: z.string().nullable(),

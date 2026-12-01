@@ -3,6 +3,8 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 
 export interface Hover {
   src: string | null;
+  /** Back face of a double-faced card, shown beside the front. */
+  src2?: string | null;
   name: string;
   x: number;
   y: number;
@@ -40,10 +42,14 @@ export function HoverPreview() {
   const H = wide ? SHORT : LONG;
   const left = h.x + 24 + W > window.innerWidth ? Math.max(8, h.x - 24 - W) : h.x + 24;
   const top = Math.max(8, Math.min(h.y - H / 2, window.innerHeight - H - 8));
+  const two = Boolean(h.src2);
+  const left2 = two ? (h.x + 24 + W * 2 + 8 > window.innerWidth ? Math.max(8, h.x - 24 - W * 2 - 8) : h.x + 24) : left;
   return (
-    <div className="hover-pic" style={{ left, top }}>
+    <div className="hover-pic" style={{ left: left2, top, display: two ? "flex" : undefined, gap: two ? 8 : undefined }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {h.src ? <img src={h.src} alt={h.name} onLoad={(e) => setLandscape({ src: h.src!, yes: e.currentTarget.naturalWidth > e.currentTarget.naturalHeight })} /> : <div className="nopic">{h.name}</div>}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {h.src2 && <img src={h.src2} alt={`${h.name} (back)`} />}
       {h.note && <div className="watermark">{h.note}</div>}
     </div>
   );

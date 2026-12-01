@@ -54,6 +54,7 @@ label.radio { display: flex; gap: 6px; align-items: center; color: var(--text); 
 .db-col { flex: 1 1 0; min-width: 0; }
 .db-marker { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px; margin-top: 6px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 13px; cursor: pointer; }
 .db-marker .name { flex: 1; font-weight: 600; color: var(--text); }
+.db-marker .count { font-weight: 700; color: var(--text); }
 .db-marker .tools { visibility: hidden; }
 .db-marker:hover .tools { visibility: visible; }
 .db-marker.selected { background: #2e362e; border-bottom-color: var(--accent); }

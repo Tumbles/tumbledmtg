@@ -13,7 +13,7 @@ a:hover { text-decoration: underline; }
 main.container { padding-top: 24px; padding-bottom: 64px; }
 .site-header { background: var(--panel); border-bottom: 1px solid var(--line); }
 .nav { display: flex; gap: 20px; align-items: center; height: 76px; font-size: 1.05rem; }
-.brand { font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 10px; font-size: 1.3rem; }
+.brand { font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 4px; font-size: 1.3rem; }
 .brand-logo { height: 54px; width: auto; }
 .spacer { flex: 1; }
 .nav-sep { width: 1px; align-self: stretch; margin: 14px 4px; background: var(--line); }

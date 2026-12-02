@@ -28,7 +28,7 @@ async function starSource(db: Db, deckId: string): Promise<string> {
   return place ? `${place} place in ${r.name}` : `Played in ${r.name}`;
 }
 
-/** One public deck per UTC day (3+ stars, or 1+ stars and legal), the same for every visitor. */
+/** One public deck per UTC day (3+ stars; 1+ stars and legal; or 2 stars when fewer than five decks qualify otherwise), the same for every visitor. */
 async function FeaturedDeck({ another }: { another?: string }) {
   const db = getDb();
   // Legality is checked now, not from the stored flag, so a deck with a card that has left the pool never counts.
@@ -37,8 +37,10 @@ async function FeaturedDeck({ another }: { another?: string }) {
   const strong = all.filter((d) => d.stars >= 3);
   const weak = all.filter((d) => d.stars >= 1 && d.stars < 3 && validate(getFormat(d.format), d.entries, findCard).legal);
   const info = await versionInfo(db, weak.flatMap((d) => d.entries)).catch(() => null);
-  const decks = [...strong, ...(info ? weak.filter((d) => d.entries.every((e) => typeof e.cardVersionId !== "number" || info.get(e.cardVersionId)?.current !== false)) : [])]
-    .sort((a, b) => a.id.localeCompare(b.id));
+  const base = [...strong, ...(info ? weak.filter((d) => d.entries.every((e) => typeof e.cardVersionId !== "number" || info.get(e.cardVersionId)?.current !== false)) : [])];
+  // With fewer than five such decks, any 2-star deck also counts, legal or not.
+  const extra = base.length < 5 ? all.filter((d) => d.stars === 2 && !base.includes(d)) : [];
+  const decks = [...base, ...extra].sort((a, b) => a.id.localeCompare(b.id));
   if (!decks.length) return null;
   const day = Math.floor(Date.now() / 86_400_000);
   // "Show me another" picks a random eligible deck other than the one on screen

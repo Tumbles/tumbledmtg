@@ -15,50 +15,67 @@ export interface StackLayoutOptions {
   heading: number;
 }
 
-/** A category is first split over at most this many columns; more only when that would leave columns empty. */
-const MAX_PARTS = 3;
-
 const height = (n: number, o: StackLayoutOptions) => o.heading + o.strip * (n - 1) + o.card;
 
-/**
- * Arranges categories as stacks in columns, aiming for a roughly rectangular block. A category much taller than the average column
- * is split over up to 3 columns; the pieces are then placed tallest first, each in the shortest column, so short stacks end up above or below one another.
- * Within a column the stacks keep their original order, and the columns are ordered by their first stack. Empty columns are dropped.
- */
-export function layoutStacks<T>(stacks: { name: string; cards: T[] }[], o: StackLayoutOptions): StackPart<T>[][] {
-  let cols: StackPart<T>[][] = [];
-  for (let max = MAX_PARTS; max <= Math.max(MAX_PARTS, o.columns); max++) {
-    cols = arrange(stacks, o, max);
-    if (cols.length >= o.columns) break;
+/** A category of at most this many cards is kept whole, moved to the next column if it does not fit. */
+const SMALL = 5;
+
+/** Fills columns left to right, up to height `limit`; null when more than `o.columns` columns are needed. */
+function fill<T>(stacks: { name: string; cards: T[] }[], o: StackLayoutOptions, limit: number): StackPart<T>[][] | null {
+  const cols: StackPart<T>[][] = [[]];
+  let h = 0;
+  const next = () => {
+    cols.push([]);
+    h = 0;
+  };
+  for (const s of stacks) {
+    const n = s.cards.length;
+    let idx = 0;
+    while (idx < n) {
+      const rem = n - idx;
+      const space = limit - h;
+      const fit = space >= o.heading + o.card ? Math.floor((space - o.heading - o.card) / o.strip) + 1 : 0;
+      let m: number;
+      if (n <= SMALL) {
+        if (fit >= n) m = n;
+        else if (h > 0) { next(); continue; }
+        else return null;
+      } else if (fit >= rem) {
+        m = rem;
+      } else {
+        m = fit;
+        if (m < 2 && h > 0) { next(); continue; }
+        if (m < 1) return null;
+        if (rem - m === 1 && m > 2) m--; // no piece of a single card
+      }
+      cols[cols.length - 1]!.push({ name: s.name, total: n, first: idx === 0, cards: s.cards.slice(idx, idx + m) });
+      h += height(m, o);
+      idx += m;
+      if (idx < n) next();
+    }
   }
-  return cols;
+  return cols.length > o.columns ? null : cols.filter((c) => c.length);
 }
 
-function arrange<T>(stacks: { name: string; cards: T[] }[], o: StackLayoutOptions, maxParts: number): StackPart<T>[][] {
+/**
+ * Arranges categories as stacks in columns, aiming for a rectangular block: the cards are laid out in category order, column after column,
+ * with the smallest column height that fits them all. A long category continues in the next column (so its pieces are never in one column),
+ * and a category of up to 5 cards is not split. Columns read left to right in category order.
+ */
+export function layoutStacks<T>(stacks: { name: string; cards: T[] }[], o: StackLayoutOptions): StackPart<T>[][] {
   const live = stacks.filter((s) => s.cards.length > 0);
   if (!live.length) return [];
-  const total = live.reduce((n, s) => n + height(s.cards.length, o), 0);
-  // No column is aimed shorter than a stack of 4 cards, so that a few cards are not spread over several columns
-  const target = Math.max(total / o.columns, height(4, o));
-  const parts: { part: StackPart<T>; order: number }[] = [];
-  live.forEach((s, i) => {
-    const n = s.cards.length;
-    const k = Math.min(maxParts, o.columns, n, Math.max(1, Math.round(height(n, o) / target)));
-    const size = Math.ceil(n / k);
-    for (let p = 0; p * size < n; p++) parts.push({ part: { name: s.name, total: n, first: p === 0, cards: s.cards.slice(p * size, (p + 1) * size) }, order: parts.length });
-  });
-  const cols: { h: number; items: typeof parts }[] = Array.from({ length: o.columns }, () => ({ h: 0, items: [] }));
-  for (const item of [...parts].sort((a, b) => height(b.part.cards.length, o) - height(a.part.cards.length, o) || a.order - b.order)) {
-    // Pieces of one category go in different columns, so a category is never split vertically within a column
-    const free = cols.filter((c) => !c.items.some((i) => i.part.name === item.part.name));
-    const col = (free.length ? free : cols).reduce((best, c) => (c.h < best.h ? c : best));
-    col.items.push(item);
-    col.h += height(item.part.cards.length, o);
+  let lo = height(4, o);
+  let hi = live.reduce((n, s) => n + height(s.cards.length, o), 0);
+  hi = Math.max(hi, lo);
+  let best = fill(live, o, hi)!;
+  while (hi - lo > 1) {
+    const mid = Math.floor((lo + hi) / 2);
+    const r = fill(live, o, mid);
+    if (r) {
+      hi = mid;
+      best = r;
+    } else lo = mid;
   }
-  // Columns read left to right in category order, so the column holding the first category comes first and the one holding only the last comes last.
-  return cols
-    .filter((c) => c.items.length)
-    .map((c) => c.items.sort((a, b) => a.order - b.order))
-    .sort((a, b) => a[0]!.order - b[0]!.order)
-    .map((items) => items.map((i) => i.part));
+  return fill(live, o, lo) ?? best;
 }

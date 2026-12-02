@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countedEntries, countLabel, exportDeckText, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
 import { CopyButtons, DeleteDeckButton } from "../../components/decks/deck-actions";
+import { DeckStacks, sectionGroups } from "../../components/decks/stacks";
+import { DeckViewToggle } from "../../components/decks/view-toggle";
 import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
@@ -38,15 +40,20 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
 
-  const line = (section: string, row: Row) => {
+  const resolve = (section: string, row: Row, art?: string | null) => {
     const c = findCard(row.name);
     const vid = versionOf.get(`${section}:${row.name}`);
     const old = typeof vid === "number" ? versions.get(vid) : undefined;
     // A card that has left the pool still shows as it was; an older version of a card in the pool is marked as such
     const gone = !c && old;
     const stale = old && !old.current;
-    const pic = row.arts ? highestArt(row) : gone || stale ? old.picture : c?.picture;
+    const pic = row.arts ? (art === undefined ? highestArt(row) : art) : gone || stale ? old.picture : c?.picture;
     const note = gone ? `Old card · ${month(old.validFrom)}` : stale ? `Old version · ${month(old.validFrom)}` : undefined;
+    return { c, old, gone, stale, pic, note };
+  };
+
+  const line = (section: string, row: Row) => {
+    const { c, old, gone, stale, pic, note } = resolve(section, row);
     return (
       <div key={row.id} className={["line", v.marked.has(row.name) && "bad", stale && "old"].filter(Boolean).join(" ")} data-name={row.name} data-pic={cardPictureUrl(pic) ?? ""} data-note={note}>
         <span className="n">{row.count}</span>
@@ -81,7 +88,8 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         <span className={v.legal ? "ok" : ""}>{v.counts.map(countLabel).join(" · ")}</span>
         {v.problems.map((p) => <span key={p.text} className={p.kind === "online" ? "muted" : "error"}><br />{p.text}</span>)}
       </p>
-      <HoverArea>
+      <DeckViewToggle
+        list={<HoverArea>
         {format.sections.map((s) => {
           const sec = state.sections[s.id];
           const rows = sec ? [...sec.loose, ...sec.categories.flatMap((c) => c.rows)] : [];
@@ -101,7 +109,25 @@ export default async function DeckPage({ params, searchParams }: { params: Param
             </section>
           );
         })}
-      </HoverArea>
+        </HoverArea>}
+        stacks={<>
+          {format.sections.map((s) => {
+            const sec = state.sections[s.id];
+            if (!sec) return null;
+            const groups = sectionGroups(sec, s.label, (row, art) => {
+              const r = resolve(s.id, row, art);
+              return { pic: cardPictureUrl(r.pic) ?? null, note: r.note, bad: v.marked.has(row.name) };
+            });
+            if (!groups.length) return null;
+            return (
+              <section key={s.id}>
+                <h2>{s.label} <span className="muted">({groups.reduce((n, g) => n + g.cards.length, 0)})</span></h2>
+                <DeckStacks groups={groups} />
+              </section>
+            );
+          })}
+        </>}
+      />
     </>
   );
 }

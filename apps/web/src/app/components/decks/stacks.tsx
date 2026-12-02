@@ -17,7 +17,7 @@ export interface StackGroup {
   cards: StackCard[];
 }
 
-// Pixel sizes; CSS in globals.css (.stack-card) uses the same values
+// Nominal pixel sizes for the column arrangement only; the picture sizes are fluid in CSS (.stack-card in globals.css), in the same proportions
 const WIDTH = 196;
 const CARD = Math.round((WIDTH * 7) / 5);
 const STRIP = 28;
@@ -27,15 +27,16 @@ const HEAD = 34;
 export function DeckStacks({ groups }: { groups: StackGroup[] }) {
   const cols = layoutStacks(groups, { columns: 5, card: CARD, strip: STRIP, heading: HEAD });
   return (
-    <div className="stacks">
+    <div className="stacks" style={{ "--cols": cols.length } as React.CSSProperties}>
       {cols.map((col, i) => (
         <div key={i} className="stack-col">
           {col.map((p) => (
             <div key={`${p.name}:${p.cards[0]!.key}`} className="stack">
               <div className="stack-head">{p.first ? `${p.name} (${p.total})` : `${p.name} (continued)`}</div>
-              <div className="stack-cards" style={{ height: STRIP * (p.cards.length - 1) + CARD }}>
+              <div className="stack-cards" style={{ "--n": p.cards.length } as React.CSSProperties}>
                 {p.cards.map((c, j) => (
-                  <Link key={c.key} href={`/card/${encodeURIComponent(c.name)}`} className={c.bad ? "stack-card bad" : "stack-card"} style={{ top: j * STRIP }} title={c.name}>
+                  <Link key={c.key} href={`/card/${encodeURIComponent(c.name)}`} className={["stack-card", c.bad && "bad", j === p.cards.length - 1 && "top"].filter(Boolean).join(" ")} style={{ "--i": j } as React.CSSProperties} title={c.name}>
+                    <span className="hit" />
                     {c.pic ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={c.pic} alt={c.name} loading="lazy" />

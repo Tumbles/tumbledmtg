@@ -2,7 +2,6 @@ import Link from "next/link";
 import { DeckStacks, sectionGroups } from "./components/decks/stacks";
 import { SearchBar } from "./components/search-bar";
 import { getDb } from "@/db";
-import { getPool } from "@/lib/cards";
 import { getFormat, fromList } from "@tbld/rules";
 import { cardPictureUrl, findCard } from "@/lib/cards";
 import { getDeck, listPublicDecks } from "@/lib/decks";
@@ -29,7 +28,7 @@ async function FeaturedDeck() {
   return (
     <section className="panel featured">
       <div className="panel-head">
-        <h2>Featured deck of the day</h2>
+        <h2>Deck of the Day</h2>
         <Link href={`/decks/${d.id}`} className="small">View deck</Link>
       </div>
       <p><Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">by {d.owner}</span></p>
@@ -39,7 +38,6 @@ async function FeaturedDeck() {
 }
 
 export default async function Home() {
-  const total = getPool().cards.length;
   return (
     <>
       <section className="panel hero home-hero">
@@ -57,10 +55,7 @@ export default async function Home() {
 
       <div className="home-grid">
         <section className="panel">
-          <h2>The cards</h2>
-          <p className="muted">{total.toLocaleString("en-US")} cards.</p>
           <SearchBar />
-          <p className="small"><Link href="/search">Browse all cards</Link> · <Link href="/search/syntax">Search syntax</Link></p>
         </section>
 
         <section className="panel rules-panel">

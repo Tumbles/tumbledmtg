@@ -117,7 +117,7 @@ select { background: var(--bg); color: var(--text); border: 1px solid var(--line
 .queues { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; }
 .hero { padding: 12px 20px 24px; text-align: center; background: linear-gradient(160deg, #313a30, var(--panel) 65%); border-color: #465945; }
 .hero h2 { font-size: 26px; margin-bottom: 4px; }
-button.big { font-size: 19px; padding: 16px 28px; border-radius: 10px; margin-top: 8px; }
+button.big, .button.big { display: inline-flex; align-items: center; justify-content: center; line-height: 1.2; font-size: 19px; padding: 16px 28px; border-radius: 10px; margin-top: 8px; }
 .searching { display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; margin-top: 8px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 10px; font-size: 17px; }
 .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }
@@ -181,16 +181,20 @@ input[type=datetime-local], input[type=time], input[type=number], select { backg
 .featured { margin-top: 20px; }
 @media (max-width: 700px) { .home-grid { grid-template-columns: minmax(0, 1fr); } }
 
-/* Stacks view of a deck. Sizes match WIDTH/STRIP/HEAD in components/decks/stacks.tsx */
+/* Stacks view of a deck. Fluid: a card is 100cqw wide in its stack and covered cards show their top 14.286cqw (28/196 of the width); keep in step with STRIP/WIDTH in components/decks/stacks.tsx */
 .view-toggle { display: flex; gap: 6px; margin: 12px 0 4px; }
 .view-toggle button { padding: 4px 12px; }
-.stacks { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
-.stack-col { display: flex; flex-direction: column; gap: 14px; width: 196px; }
-.stack-head { height: 30px; line-height: 24px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); margin-bottom: 4px; }
-.stack-cards { position: relative; width: 196px; }
-.stack-card { position: absolute; left: 0; width: 196px; aspect-ratio: 5 / 7; display: block; }
-.stack-card:hover { z-index: 10; }
-.stack-card img, .stack-card .nopic { display: block; width: 100%; height: 100%; border-radius: 9px; box-shadow: 0 0 0 1px #000, 0 -2px 6px #0008; }
+.stacks { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 16px; align-items: start; width: calc(var(--cols) * 20%); max-width: 100%; }
+.stack-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.stack { container-type: inline-size; }
+.stack-head { height: 34px; line-height: 24px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.stack-cards { position: relative; height: calc((var(--n) - 1) * 14.286cqw + 140cqw); }
+.stack-card { position: absolute; left: 0; width: 100%; aspect-ratio: 5 / 7; top: calc(var(--i) * 14.286cqw); display: block; pointer-events: none; }
+/* Only the visible strip of a card (all of the top card) reacts to the pointer, so a raised card does not block the ones beneath it */
+.stack-card .hit { position: absolute; left: 0; right: 0; top: 0; height: 14.286cqw; pointer-events: auto; z-index: 1; }
+.stack-card.top .hit { height: 100%; }
+.stack-card:has(.hit:hover) { z-index: 10; }
+.stack-card img, .stack-card .nopic { display: block; width: 100%; height: 100%; border-radius: 4.6cqw; box-shadow: 0 0 0 1px #000, 0 -2px 6px #0008; }
 .stack-card .nopic { padding: 6px 8px; font-size: 13px; }
-.stack-card.bad { outline: 2px solid var(--danger); outline-offset: -2px; border-radius: 9px; }
+.stack-card.bad { outline: 2px solid var(--danger); outline-offset: -2px; border-radius: 4.6cqw; }
 .stack-card .watermark { position: absolute; left: 0; right: 0; top: 42%; text-align: center; font-weight: 700; color: #fff; background: #000a; padding: 6px; transform: rotate(-12deg); pointer-events: none; }

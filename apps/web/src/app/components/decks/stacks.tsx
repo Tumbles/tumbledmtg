@@ -39,7 +39,7 @@ export function DeckStacks({ groups }: { groups: StackGroup[] }) {
                     <span className="hit" />
                     {c.pic ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={c.pic} alt={c.name} loading="lazy" />
+                      <img src={c.pic} alt={c.name} />
                     ) : (
                       <span className="nopic">{c.name}</span>
                     )}

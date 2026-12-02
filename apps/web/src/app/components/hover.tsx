@@ -57,15 +57,22 @@ export function HoverPreview() {
 
 /** Shows the preview for any descendant with data-name (and data-pic, data-note). For server-rendered lists. */
 export function HoverArea({ children, className }: { children: ReactNode; className?: string }) {
+  // Only the area under the pointer renders the preview, so a page with several areas shows one
+  const [inside, setInside] = useState(false);
   const move = (e: React.MouseEvent) => {
+    setInside(true);
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-name]");
     if (!el) return hideHover();
-    showHover({ src: el.dataset.pic || null, name: el.dataset.name!, note: el.dataset.note, x: e.clientX, y: e.clientY });
+    showHover({ src: el.dataset.pic || null, src2: el.dataset.pic2 || null, name: el.dataset.name!, note: el.dataset.note, x: e.clientX, y: e.clientY });
+  };
+  const leave = () => {
+    setInside(false);
+    hideHover();
   };
   return (
-    <div className={className} onMouseMove={move} onMouseLeave={hideHover}>
+    <div className={className} onMouseMove={move} onMouseLeave={leave}>
       {children}
-      <HoverPreview />
+      {inside && <HoverPreview />}
     </div>
   );
 }

@@ -16,6 +16,7 @@
     "cards:backfill": "tsx --env-file-if-exists=.env scripts/backfill-cards.ts",
     "legacy:import": "tsx --env-file-if-exists=.env scripts/import-legacy.ts",
     "tournaments:import": "tsx --env-file-if-exists=.env scripts/import-tournaments.ts",
+    "decks:split-lands": "tsx --env-file-if-exists=.env scripts/split-main-lands.ts",
     "decks:recompute-legal": "tsx --env-file-if-exists=.env scripts/recompute-legal.ts",
     "ratings:recompute": "tsx --env-file-if-exists=.env scripts/recompute-ratings.ts",
     "legacy:link": "tsx --env-file-if-exists=.env scripts/link-legacy-player.ts",

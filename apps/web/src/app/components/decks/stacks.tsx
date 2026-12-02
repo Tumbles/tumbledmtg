@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { Row, SectionState } from "@tbld/rules";
 import { layoutStacks } from "@/lib/stack-layout";
+import { HoverArea } from "../hover";
+import { StackPic } from "./stack-pic";
 
 export interface StackCard {
   key: string;
@@ -10,6 +12,10 @@ export interface StackCard {
   /** Shown over the picture, e.g. "Old version · Mar 2022". */
   note?: string;
   bad?: boolean;
+  /** A split card: its landscape picture is turned sideways in the stack. */
+  split?: boolean;
+  /** Back face picture of a double-faced card. */
+  back?: string | null;
 }
 
 export interface StackGroup {
@@ -27,7 +33,7 @@ const HEAD = 34;
 export function DeckStacks({ groups }: { groups: StackGroup[] }) {
   const cols = layoutStacks(groups, { columns: 4, card: CARD, strip: STRIP, heading: HEAD });
   return (
-    <div className="stacks" style={{ "--cols": cols.length } as React.CSSProperties}>
+    <HoverArea className="stacks">
       {cols.map((col, i) => (
         <div key={i} className="stack-col">
           {col.map((p) => (
@@ -35,11 +41,10 @@ export function DeckStacks({ groups }: { groups: StackGroup[] }) {
               <div className="stack-head">{p.first ? `${p.name} (${p.total})` : `${p.name} (continued)`}</div>
               <div className="stack-cards" style={{ "--n": p.cards.length } as React.CSSProperties}>
                 {p.cards.map((c, j) => (
-                  <Link key={c.key} href={`/card/${encodeURIComponent(c.name)}`} className={["stack-card", c.bad && "bad", j === p.cards.length - 1 && "top"].filter(Boolean).join(" ")} style={{ "--i": j } as React.CSSProperties} title={c.name}>
+                  <Link key={c.key} href={`/card/${encodeURIComponent(c.name)}`} className={["stack-card", c.bad && "bad", j === p.cards.length - 1 && "top"].filter(Boolean).join(" ")} style={{ "--i": j } as React.CSSProperties} title={c.name} {...((c.split || c.back) && c.pic ? { "data-name": c.name, "data-pic": c.pic, "data-pic2": c.back ?? undefined, "data-note": c.note } : {})}>
                     <span className="hit" />
                     {c.pic ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={c.pic} alt={c.name} />
+                      <StackPic src={c.pic} alt={c.name} split={c.split} />
                     ) : (
                       <span className="nopic">{c.name}</span>
                     )}
@@ -51,7 +56,7 @@ export function DeckStacks({ groups }: { groups: StackGroup[] }) {
           ))}
         </div>
       ))}
-    </div>
+    </HoverArea>
   );
 }
 
@@ -65,5 +70,8 @@ export function sectionGroups(sec: SectionState, looseName: string, info: (row: 
       const copies = r.arts ? r.arts.flatMap((a) => Array.from({ length: a.count }, () => a.art)) : Array.from({ length: r.count }, () => undefined);
       return copies.map((art, i) => ({ key: `${r.id}:${i}`, name: r.name, ...info(r, art) }));
     });
-  return [{ name: looseName, cards: cards(sec.loose) }, ...sec.categories.map((c) => ({ name: c.name, cards: cards(c.rows) }))].filter((g) => g.cards.length);
+  return landsLast([{ name: looseName, cards: cards(sec.loose) }, ...sec.categories.map((c) => ({ name: c.name, cards: cards(c.rows) }))].filter((g) => g.cards.length));
 }
+
+/** A category named "Lands" is shown after all the others. */
+export const landsLast = <T extends { name: string }>(groups: T[]): T[] => [...groups.filter((g) => g.name !== "Lands"), ...groups.filter((g) => g.name === "Lands")];

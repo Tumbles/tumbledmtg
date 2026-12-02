@@ -24,10 +24,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/decks">Browse Decks</Link>
             <span className="nav-sep" aria-hidden />
             <Link href="/play">Play</Link>
-            <Link href="/tournaments">Tournaments</Link>
             <Link href="/build">Deckbuilder</Link>
             <span className="nav-sep" aria-hidden />
             <Link href="/rules/standard">Info/Rules</Link>
+            <Link href="/tournaments">Tournaments</Link>
             <span className="spacer" />
             <UserMenu />
           </nav>

@@ -50,7 +50,7 @@ export default async function MatchPage({ params }: { params: Params }) {
         </p>
       )}
       <p className="outcome">{outcome(m)}</p>
-      <MatchActions id={m.id} player={player} status={m.status} />
+      <MatchActions id={m.id} player={player} status={m.status} source={m.source} />
       <table className="deck-table">
         <thead><tr><th>Player</th><th>Deck</th><th>Games</th><th />{m.rated && <th>Rating</th>}</tr></thead>
         <tbody>

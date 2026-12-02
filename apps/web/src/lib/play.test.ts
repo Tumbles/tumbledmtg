@@ -119,8 +119,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("online play (needs TEST_DATABAS
     expect(await db.select().from(s.queueEntry)).toEqual([]);
     expect((await p.getMatch(db, mid!))).toMatchObject({ source: "queue", queue: "standard-ranked", rated: true });
     expect((await p.playState(db, "c")).queues["standard-ranked"]).toEqual({ waiting: 0, playing: 2 });
-    await p.cancelMatch(db, "a", mid!);
-    expect((await p.getMatch(db, mid!))).toMatchObject({ status: "aborted", endReason: "cancelled" });
+    await expect(p.cancelMatch(db, "a", mid!)).rejects.toThrow(/can't be cancelled/);
+    await p.concedeMatch(db, "a", mid!);
+    const m = (await p.getMatch(db, mid!))!;
+    expect(m).toMatchObject({ status: "finished", endReason: "concede" });
+    expect(m.players.find((x) => x.userId === "a")!.result).toBe("loss");
   });
 
   it("aborts a match the game server refuses", async () => {

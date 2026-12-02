@@ -49,7 +49,9 @@ function arrange<T>(stacks: { name: string; cards: T[] }[], o: StackLayoutOption
   });
   const cols: { h: number; items: typeof parts }[] = Array.from({ length: o.columns }, () => ({ h: 0, items: [] }));
   for (const item of [...parts].sort((a, b) => height(b.part.cards.length, o) - height(a.part.cards.length, o) || a.order - b.order)) {
-    const col = cols.reduce((best, c) => (c.h < best.h ? c : best));
+    // Pieces of one category go in different columns, so a category is never split vertically within a column
+    const free = cols.filter((c) => !c.items.some((i) => i.part.name === item.part.name));
+    const col = (free.length ? free : cols).reduce((best, c) => (c.h < best.h ? c : best));
     col.items.push(item);
     col.h += height(item.part.cards.length, o);
   }

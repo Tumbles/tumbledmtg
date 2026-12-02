@@ -17,6 +17,13 @@ describe("layoutStacks", () => {
     expect(cols.length).toBeGreaterThanOrEqual(4);
     expect(cols.flat().filter((p) => p.name === "Stuff").length).toBeLessThanOrEqual(3);
   });
+  it("puts the pieces of a split category in different columns", () => {
+    const cols = layoutStacks([stack("Stuff", 40), stack("Lands", 20)], { ...o, columns: 4 });
+    for (const col of cols) {
+      const names = col.map((p) => p.name);
+      expect(new Set(names).size).toBe(names.length);
+    }
+  });
   it("keeps a small category in one piece, and stacks small ones in one column", () => {
     const cols = layoutStacks([stack("A", 3)], o);
     expect(cols).toHaveLength(1);

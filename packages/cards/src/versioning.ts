@@ -64,6 +64,7 @@ const normText = (t: string) =>
     .replace(/\[[^\]]*\]/g, " ")
     .toLowerCase()
     .replace(/\benters (?:play|the battlefield)\b/g, "enters")
+    .replace(/\bconverted mana cost\b/g, "mana value")
     .replace(/[^\p{L}\p{N}+\-/*{}]+/gu, " ")
     .trim();
 

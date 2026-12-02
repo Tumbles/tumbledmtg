@@ -45,6 +45,11 @@ describe("functionalKey", () => {
     const b = { ...bear, text: "Whenever another Zombie enters under your control, tap target creature." };
     expect(functionalKey(a)).toBe(functionalKey(b));
   });
+  it("treats 'converted mana cost' and 'mana value' as the same", () => {
+    const a = { ...bear, text: "Counter target spell with converted mana cost 3 or less." };
+    const b = { ...bear, text: "Counter target spell with mana value 3 or less." };
+    expect(functionalKey(a)).toBe(functionalKey(b));
+  });
   it.each([
     ["cost", { cost: "{2}{G}" }],
     ["type", { typeLine: "Creature — Bear Druid" }],

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countedEntries, countLabel, exportDeckText, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
 import { CopyButtons, DeleteDeckButton } from "../../components/decks/deck-actions";
-import { DeckStacks, sectionGroups } from "../../components/decks/stacks";
+import { DeckStacks, landsLast, sectionGroups } from "../../components/decks/stacks";
 import { DeckViewToggle } from "../../components/decks/view-toggle";
 import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
@@ -99,7 +99,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
               <h2>{s.label} <span className="muted">({rows.reduce((n, r) => n + r.count, 0)})</span></h2>
               <div className="decklist">
                 {sec.loose.length > 0 && <div>{sec.loose.map((r) => line(s.id, r))}</div>}
-                {sec.categories.filter((c) => c.rows.length).map((c) => (
+                {landsLast(sec.categories.filter((c) => c.rows.length)).map((c) => (
                   <div key={c.id}>
                     <div className="cat">{c.name} ({c.rows.reduce((n, r) => n + r.count, 0)})</div>
                     {c.rows.map((r) => line(s.id, r))}

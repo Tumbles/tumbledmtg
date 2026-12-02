@@ -70,5 +70,8 @@ export function sectionGroups(sec: SectionState, looseName: string, info: (row: 
       const copies = r.arts ? r.arts.flatMap((a) => Array.from({ length: a.count }, () => a.art)) : Array.from({ length: r.count }, () => undefined);
       return copies.map((art, i) => ({ key: `${r.id}:${i}`, name: r.name, ...info(r, art) }));
     });
-  return [{ name: looseName, cards: cards(sec.loose) }, ...sec.categories.map((c) => ({ name: c.name, cards: cards(c.rows) }))].filter((g) => g.cards.length);
+  return landsLast([{ name: looseName, cards: cards(sec.loose) }, ...sec.categories.map((c) => ({ name: c.name, cards: cards(c.rows) }))].filter((g) => g.cards.length));
 }
+
+/** A category named "Lands" is shown after all the others. */
+export const landsLast = <T extends { name: string }>(groups: T[]): T[] => [...groups.filter((g) => g.name !== "Lands"), ...groups.filter((g) => g.name === "Lands")];

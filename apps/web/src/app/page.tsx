@@ -64,7 +64,9 @@ async function FeaturedDeck() {
           const old = typeof vid === "number" ? versions.get(vid) : undefined;
           // A card that has left the pool still shows the picture it had
           const pic = row.arts ? art : findCard(row.name)?.picture ?? old?.picture;
-          return { pic: cardPictureUrl(pic) ?? null };
+          const c = findCard(row.name);
+          const cur = !row.arts && c && pic === c.picture;
+          return { pic: cardPictureUrl(pic) ?? null, split: cur && c.layout === "split", back: cur ? cardPictureUrl(c.backFace?.picture) ?? null : null };
         });
         if (!groups.length) return null;
         return (

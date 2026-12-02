@@ -116,7 +116,8 @@ export default async function DeckPage({ params, searchParams }: { params: Param
             if (!sec) return null;
             const groups = sectionGroups(sec, s.label, (row, art) => {
               const r = resolve(s.id, row, art);
-              return { pic: cardPictureUrl(r.pic) ?? null, note: r.note, bad: v.marked.has(row.name) };
+              const cur = !row.arts && r.c && !r.gone && !r.stale;
+              return { pic: cardPictureUrl(r.pic) ?? null, note: r.note, bad: v.marked.has(row.name), split: cur && r.c!.layout === "split", back: cur ? cardPictureUrl(r.c!.backFace?.picture) ?? null : null };
             });
             if (!groups.length) return null;
             return (

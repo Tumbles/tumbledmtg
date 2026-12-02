@@ -319,8 +319,9 @@ function Online({ s }: { s: PlayState }) {
   );
 }
 
-function Menu({ initial }: { initial: PlayState }) {
-  const s = usePlayState(initial) ?? initial;
+function Menu({ initial, signedIn }: { initial: PlayState; signedIn: boolean }) {
+  const live = usePlayState(initial, true, signedIn) ?? initial;
+  const s = signedIn ? live : { ...live, me: null };
   return (
     <div className="play-page">
       <div className="play-head">
@@ -345,7 +346,7 @@ function Menu({ initial }: { initial: PlayState }) {
 export function PlayMenu({ initial, signedIn, discord }: { initial: PlayState; signedIn: boolean; discord: boolean }) {
   return (
     <PlayShell signedIn={signedIn} discord={discord} next="/play">
-      <Menu initial={initial} />
+      <Menu initial={initial} signedIn={signedIn} />
     </PlayShell>
   );
 }

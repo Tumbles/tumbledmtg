@@ -74,7 +74,7 @@ export function LocalDeckOffer() {
     } catch {}
     setDecks(dismissed ? [] : localDecks());
   }, [data?.user?.id]);
-  if (!data?.user || !decks.length || path.startsWith("/build") || path.endsWith("/edit")) return null;
+  if (!data?.user || !decks.length || path !== "/decks") return null;
   const dismiss = () => {
     try {
       sessionStorage.setItem("tbld.offerDismissed", "1");

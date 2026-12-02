@@ -117,6 +117,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
           <Link href="/rules/standard" className="big-link">What are the rules?</Link>
         </section>
       </div>
+      <hr className="home-divider" />
       <FeaturedDeck another={another} />
     </>
   );

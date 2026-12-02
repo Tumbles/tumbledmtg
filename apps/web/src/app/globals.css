@@ -205,3 +205,4 @@ input[type=datetime-local], input[type=time], input[type=number], select { backg
 .featured-stars { color: var(--accent, #a4e3a0); letter-spacing: 1px; }
 .featured-source { margin-top: -8px; }
 .featured-another { font-size: 13px; padding: 4px 10px; margin-left: 8px; }
+.home-divider { border: 0; height: 1px; margin: 28px 0; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .45; }

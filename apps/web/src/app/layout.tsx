@@ -18,7 +18,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <header className="site-header">
           <nav className="container nav">
-            <Link href="/" className="brand">TumbledMTG</Link>
+            <Link href="/" className="brand"><img src="/logo.svg" alt="" className="brand-logo" />TumbledMTG</Link>
             <span className="nav-sep" aria-hidden />
             <Link href="/search">Browse Cards</Link>
             <Link href="/decks">Browse Decks</Link>

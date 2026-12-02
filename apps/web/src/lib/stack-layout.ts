@@ -43,7 +43,8 @@ function arrange<T>(stacks: { name: string; cards: T[] }[], o: StackLayoutOption
   const parts: { part: StackPart<T>; order: number }[] = [];
   live.forEach((s, i) => {
     const n = s.cards.length;
-    const k = Math.min(maxParts, o.columns, n, Math.max(1, Math.round(height(n, o) / target)));
+    // The lands are kept in one stack, however long
+    const k = s.name === "Lands" ? 1 : Math.min(maxParts, o.columns, n, Math.max(1, Math.round(height(n, o) / target)));
     const size = Math.ceil(n / k);
     for (let p = 0; p * size < n; p++) parts.push({ part: { name: s.name, total: n, first: p === 0, cards: s.cards.slice(p * size, (p + 1) * size) }, order: parts.length });
   });

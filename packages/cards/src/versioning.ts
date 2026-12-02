@@ -63,7 +63,17 @@ const normText = (t: string) =>
     .replace(/\([^)]*\)/g, " ")
     .replace(/\[[^\]]*\]/g, " ")
     .toLowerCase()
-    .replace(/\benters (?:play|the battlefield)\b/g, "enters")
+    // Wording-only rules updates: old and new templating compare equal.
+    .replace(/\b(?:enters|comes into) (?:play|the battlefield)\b|\bcomes into play\b/g, "enters")
+    .replace(/\b(?:leaves|leave) (?:play|the battlefield)\b/g, "leaves")
+    .replace(/\bis put into a graveyard from (?:play|the battlefield)\b/g, "dies")
+    .replace(/\bare put into a graveyard from (?:play|the battlefield)\b/g, "die")
+    .replace(/\b(?:into|onto) (?:play|the battlefield)\b/g, "onto the battlefield")
+    .replace(/\bin play\b/g, "on the battlefield")
+    .replace(/\bconverted mana cost\b/g, "mana value")
+    .replace(/\bhis or her\b/g, "their")
+    .replace(/\bhim or her\b/g, "them")
+    .replace(/\bhe or she\b/g, "they")
     .replace(/[^\p{L}\p{N}+\-/*{}]+/gu, " ")
     .trim();
 

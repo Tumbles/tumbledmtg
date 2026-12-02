@@ -46,7 +46,6 @@ export default async function Home() {
           TumbledMTG is a fan-made Magic: The Gathering format. It contains both &lsquo;canon&rsquo; cards and custom cards, all individually selected to form a
           cohesive constructed experience. TBLD is in some ways a reboot of Magic, deconstructing it and rebuilding it with a consistent approach to design and balance.
         </p>
-        <p className="home-lead">Play online here, build a deck, and join the free-to-enter tournaments.</p>
         <p className="home-cta">
           <Link href="/play" className="button big">Play online</Link>
           <a href={DISCORD_URL} className="button big discord-btn">Join our Discord</a>

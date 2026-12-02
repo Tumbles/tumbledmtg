@@ -131,7 +131,7 @@ label.check { display: inline-flex; gap: 8px; align-items: center; color: var(--
 .notice > span:first-child { flex: 1; min-width: 200px; }
 .game { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .game.mine { flex-wrap: wrap; }
-.game-actions { display: inline-flex; gap: 10px; font-size: 1.3rem; }
+.game-actions { display: inline-flex; gap: 8px; }
 .online .who { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
 .play-dialog { display: grid; gap: 14px; }
 .play-dialog .settings { display: flex; gap: 12px; flex-wrap: wrap; }

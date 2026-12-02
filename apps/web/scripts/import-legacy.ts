@@ -89,12 +89,8 @@ function versionOn(cardId: number, date: string): number | null {
   return ([...list].reverse().find((v) => v.validFrom <= date) ?? list[0]!).id;
 }
 
-/**
- * No rule problem apart from cards that have left the pool since: most lists from 2021 to 2024 name a card
- * that was cut or renamed later, and they were legal when written. The deck page still lists those cards.
- */
-const legalWhenWritten = (format: string, entries: StoredEntry[]) =>
-  !validate(getFormat(format), entries, findCard).problems.some((p) => p.kind === "rule" && !p.text.startsWith("Not in the card pool"));
+/** Legal now: a card that has left the pool makes the list illegal (the deck page still shows it, from the version the list used). */
+const legalWhenWritten = (format: string, entries: StoredEntry[]) => validate(getFormat(format), entries, findCard).legal;
 
 // ── Decks ──────────────────────────────────────────────────────────────────────────────
 const existing = new Set((await db.select({ id: deck.id }).from(deck)).map((d) => d.id));

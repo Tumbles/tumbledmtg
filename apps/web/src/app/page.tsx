@@ -2,9 +2,9 @@ import Link from "next/link";
 import { DeckStacks, sectionGroups } from "./components/decks/stacks";
 import { SearchBar } from "./components/search-bar";
 import { getDb } from "@/db";
-import { getFormat, fromList } from "@tbld/rules";
+import { fromList, getFormat, validate } from "@tbld/rules";
 import { cardPictureUrl, findCard } from "@/lib/cards";
-import { getDeck, listPublicDecks } from "@/lib/decks";
+import { getDeck, listPublicDecks, versionInfo, type VersionInfo } from "@/lib/decks";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +13,10 @@ const DISCORD_URL = "https://discord.gg/2G4n5bgPgY";
 /** One public deck per UTC day (3+ stars, or 1+ stars and legal), the same for every visitor. */
 async function FeaturedDeck() {
   const db = getDb();
-  const decks = (await listPublicDecks(db).catch(() => [])).filter((d) => d.stars >= 3 || (d.stars >= 1 && d.legal)).sort((a, b) => a.id.localeCompare(b.id));
+  // Legality is checked now, not from the stored flag, so a deck with a card that has left the pool never counts
+  const decks = (await listPublicDecks(db).catch(() => []))
+    .filter((d) => d.stars >= 3 || (d.stars >= 1 && validate(getFormat(d.format), d.entries, findCard).legal))
+    .sort((a, b) => a.id.localeCompare(b.id));
   if (!decks.length) return null;
   const day = Math.floor(Date.now() / 86_400_000);
   const pick = decks[(day * 2654435761) % decks.length]!;
@@ -21,15 +24,29 @@ async function FeaturedDeck() {
   if (!d) return null;
   const format = getFormat(d.format);
   const state = fromList(d.list, d.format);
-  const main = format.sections[0];
-  const sec = main && state.sections[main.id];
-  if (!main || !sec) return null;
-  const groups = sectionGroups(sec, main.label, (row, art) => ({ pic: cardPictureUrl(row.arts ? art : findCard(row.name)?.picture) ?? null }));
+  const versions = await versionInfo(db, d.list.entries).catch(() => new Map<number, VersionInfo>());
+  const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
+  const sections = format.sections.filter((s) => !s.outside && state.sections[s.id]);
   return (
     <section className="panel featured">
       <h2>Deck of the Day</h2>
       <p><Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">by {d.owner}</span></p>
-      <DeckStacks groups={groups} />
+      {sections.map((s, i) => {
+        const groups = sectionGroups(state.sections[s.id]!, s.label, (row, art) => {
+          const vid = versionOf.get(`${s.id}:${row.name}`);
+          const old = typeof vid === "number" ? versions.get(vid) : undefined;
+          // A card that has left the pool still shows the picture it had
+          const pic = row.arts ? art : findCard(row.name)?.picture ?? old?.picture;
+          return { pic: cardPictureUrl(pic) ?? null };
+        });
+        if (!groups.length) return null;
+        return (
+          <div key={s.id}>
+            {i > 0 && <h3 className="stacks-sub">{s.label}</h3>}
+            <DeckStacks groups={groups} />
+          </div>
+        );
+      })}
     </section>
   );
 }

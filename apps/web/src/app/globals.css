@@ -184,7 +184,7 @@ input[type=datetime-local], input[type=time], input[type=number], select { backg
 /* Stacks view of a deck. Fluid: a card is 100cqw wide in its stack and covered cards show their top 14.286cqw (28/196 of the width); keep in step with STRIP/WIDTH in components/decks/stacks.tsx */
 .view-toggle { display: flex; gap: 6px; margin: 12px 0 4px; }
 .view-toggle button { padding: 4px 12px; }
-.stacks { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 16px; align-items: start; }
+.stacks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); /* always 4 tracks, so a short section keeps the same card size */ gap: 16px; align-items: start; }
 .stack-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .stack { container-type: inline-size; }
 .stack-head { height: 34px; line-height: 24px; font-size: 14px; color: var(--muted); border-bottom: 1px solid var(--line); }

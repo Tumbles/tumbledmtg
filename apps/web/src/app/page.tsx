@@ -27,10 +27,7 @@ async function FeaturedDeck() {
   const groups = sectionGroups(sec, main.label, (row, art) => ({ pic: cardPictureUrl(row.arts ? art : findCard(row.name)?.picture) ?? null }));
   return (
     <section className="panel featured">
-      <div className="panel-head">
-        <h2>Deck of the Day</h2>
-        <Link href={`/decks/${d.id}`} className="small">View deck</Link>
-      </div>
+      <h2>Deck of the Day</h2>
       <p><Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">by {d.owner}</span></p>
       <DeckStacks groups={groups} />
     </section>

@@ -29,7 +29,7 @@ async function starSource(db: Db, deckId: string): Promise<string> {
 }
 
 /** One public deck per UTC day (3+ stars, or 1+ stars and legal), the same for every visitor. */
-async function FeaturedDeck() {
+async function FeaturedDeck({ another }: { another?: string }) {
   const db = getDb();
   // Legality is checked now, not from the stored flag, so a deck with a card that has left the pool never counts.
   // A deck with only 1-2 stars must also have no old version of a card.
@@ -41,7 +41,11 @@ async function FeaturedDeck() {
     .sort((a, b) => a.id.localeCompare(b.id));
   if (!decks.length) return null;
   const day = Math.floor(Date.now() / 86_400_000);
-  const pick = decks[(day * 2654435761) % decks.length]!;
+  // "Show me another" picks a random eligible deck other than the one on screen
+  const others = another ? decks.filter((x) => x.id !== another) : decks;
+  const pick = another
+    ? (others.length ? others : decks)[Math.floor(Math.random() * (others.length || decks.length))]!
+    : decks[(day * 2654435761) % decks.length]!;
   const d = await getDeck(db, pick.id, null).catch(() => null);
   if (!d) return null;
   const source = await starSource(db, d.id);
@@ -52,10 +56,11 @@ async function FeaturedDeck() {
   const sections = format.sections.filter((s) => !s.outside && state.sections[s.id]);
   return (
     <section className="panel featured">
-      <h2>Deck of the Day</h2>
+      {!another && <h2>Deck of the Day</h2>}
       <p>
         <span className="featured-stars" title={`${pick.stars} ${pick.stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(pick.stars, 5))}</span>{" "}
-        <Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">by {d.owner}</span>
+        <Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">by {d.owner}</span>{" "}
+        <Link href={`/?another=${d.id}`} className="button small featured-another" scroll={false}>Show me another</Link>
       </p>
       <p className="muted featured-source">{source}</p>
       {sections.map((s, i) => {
@@ -78,7 +83,8 @@ async function FeaturedDeck() {
   );
 }
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ another?: string }> }) {
+  const { another } = await searchParams;
   return (
     <>
       <section className="panel hero home-hero">
@@ -102,7 +108,7 @@ export default async function Home() {
           <Link href="/rules/standard" className="big-link">What are the rules?</Link>
         </section>
       </div>
-      <FeaturedDeck />
+      <FeaturedDeck another={another} />
     </>
   );
 }

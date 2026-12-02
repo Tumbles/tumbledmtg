@@ -63,6 +63,7 @@ const normText = (t: string) =>
     .replace(/\([^)]*\)/g, " ")
     .replace(/\[[^\]]*\]/g, " ")
     .toLowerCase()
+    .replace(/\benters (?:play|the battlefield)\b/g, "enters")
     .replace(/[^\p{L}\p{N}+\-/*{}]+/gu, " ")
     .trim();
 

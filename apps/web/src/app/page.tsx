@@ -13,9 +13,13 @@ const DISCORD_URL = "https://discord.gg/2G4n5bgPgY";
 /** One public deck per UTC day (3+ stars, or 1+ stars and legal), the same for every visitor. */
 async function FeaturedDeck() {
   const db = getDb();
-  // Legality is checked now, not from the stored flag, so a deck with a card that has left the pool never counts
-  const decks = (await listPublicDecks(db).catch(() => []))
-    .filter((d) => d.stars >= 3 || (d.stars >= 1 && validate(getFormat(d.format), d.entries, findCard).legal))
+  // Legality is checked now, not from the stored flag, so a deck with a card that has left the pool never counts.
+  // A deck with only 1-2 stars must also have no old version of a card.
+  const all = await listPublicDecks(db).catch(() => []);
+  const strong = all.filter((d) => d.stars >= 3);
+  const weak = all.filter((d) => d.stars >= 1 && d.stars < 3 && validate(getFormat(d.format), d.entries, findCard).legal);
+  const info = await versionInfo(db, weak.flatMap((d) => d.entries)).catch(() => null);
+  const decks = [...strong, ...(info ? weak.filter((d) => d.entries.every((e) => typeof e.cardVersionId !== "number" || info.get(e.cardVersionId)?.current !== false)) : [])]
     .sort((a, b) => a.id.localeCompare(b.id));
   if (!decks.length) return null;
   const day = Math.floor(Date.now() / 86_400_000);

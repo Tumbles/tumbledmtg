@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../fixtures/sample-cards.json";
 import { cardsFileSchema } from "./schema";
-import { decideVersion, gameHash, pictureSignature } from "./versioning";
+import { decideVersion, functionalKey, gameHash, pictureSignature } from "./versioning";
 
 const cards = cardsFileSchema.parse(fixture).cards;
 const bear = cards.find((c) => c.name === "Test Bear")!;
@@ -31,5 +31,21 @@ describe("decideVersion", () => {
   it("hash ignores key order", () => {
     const reordered = JSON.parse(JSON.stringify(bear, Object.keys(bear).reverse()));
     expect(gameHash(reordered)).toBe(gameHash(bear));
+  });
+});
+
+describe("functionalKey", () => {
+  const withText = { ...bear, text: "Flying (This creature can't be blocked except by creatures with flying.)" };
+  it("ignores art, reminder text, case and spacing", () => {
+    const next = { ...withText, text: "flying  [Evasion.]", picture: "b".repeat(64), pictureFile: "b.png" };
+    expect(functionalKey(next)).toBe(functionalKey(withText));
+  });
+  it.each([
+    ["cost", { cost: "{2}{G}" }],
+    ["type", { typeLine: "Creature — Bear Druid" }],
+    ["toughness", { toughness: "9" }],
+    ["text", { text: "Trample" }],
+  ])("differs when %s changes", (_n, change) => {
+    expect(functionalKey({ ...withText, ...change })).not.toBe(functionalKey(withText));
   });
 });

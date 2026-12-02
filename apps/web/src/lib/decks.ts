@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { and, desc, eq, inArray, isNull, max, ne, notInArray, or, sql } from "drizzle-orm";
 import { getFormat, validate, type AutosaveInput, type DeckInput, type DeckList, type StoredEntry } from "@tbld/rules";
+import type { SiteCard } from "@tbld/cards";
+import { functionalKey } from "@tbld/cards/versioning";
 import type { Db } from "@/db";
 import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, leagueRun, legacyUser, match, matchPlayer, tournament, tournamentPlayer, user } from "@/db/schema";
 import { findCard } from "./cards";
@@ -248,8 +250,14 @@ export async function versionInfo(db: Db, entries: readonly StoredEntry[]): Prom
   if (!ids.length) return new Map();
   const rows = await db.select({ id: cardVersion.id, cardId: cardVersion.cardId, versionNo: cardVersion.versionNo, validFrom: cardVersion.validFrom, data: cardVersion.data })
     .from(cardVersion).where(inArray(cardVersion.id, ids));
-  const latest = await db.select({ cardId: cardVersion.cardId, max: sql<number>`max(${cardVersion.versionNo})` }).from(cardVersion)
-    .where(inArray(cardVersion.cardId, [...new Set(rows.map((r) => r.cardId))])).groupBy(cardVersion.cardId);
-  const maxOf = new Map(latest.map((l) => [l.cardId, Number(l.max)]));
-  return new Map(rows.map((r) => [r.id, { picture: r.data.picture, cost: r.data.cost, validFrom: r.validFrom, current: r.versionNo >= (maxOf.get(r.cardId) ?? 0) }]));
+  const cardIds = [...new Set(rows.map((r) => r.cardId))];
+  const all = await db.select({ cardId: cardVersion.cardId, versionNo: cardVersion.versionNo, data: cardVersion.data }).from(cardVersion)
+    .where(inArray(cardVersion.cardId, cardIds)).orderBy(desc(cardVersion.versionNo));
+  const newest = new Map<number, SiteCard>();
+  for (const l of all) if (!newest.has(l.cardId)) newest.set(l.cardId, l.data);
+  // Only functional differences (cost, types, P/T, rules text) make a version old; art changes don't.
+  return new Map(rows.map((r) => {
+    const n = newest.get(r.cardId);
+    return [r.id, { picture: r.data.picture, cost: r.data.cost, validFrom: r.validFrom, current: !n || functionalKey(n) === functionalKey(r.data) }];
+  }));
 }

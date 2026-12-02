@@ -127,7 +127,7 @@ function CopyLink({ id }: { id: string }) {
   );
 }
 
-/** The league run in progress: deck, record and Retire (which asks first). */
+/** The league run in progress: deck, record and Drop from league (which asks first). */
 function RunNotice({ run }: { run: NonNullable<NonNullable<PlayState["me"]>["leagueRun"]> }) {
   const { run: act, busy, error } = useAction();
   const [sure, setSure] = useState(false);
@@ -136,11 +136,11 @@ function RunNotice({ run }: { run: NonNullable<NonNullable<PlayState["me"]>["lea
       <span>League run in progress: <b>{run.deckName}</b> · {run.wins}–{run.losses}{error && <span className="error"> · {error}</span>}</span>
       {sure ? (
         <>
-          <span className="small">Retire this run? It ends now and its deck becomes public.</span>
-          <button disabled={busy} onClick={() => void act("DELETE", "/api/play/league").then(() => setSure(false))}>Retire</button>
-          <button className="secondary" onClick={() => setSure(false)}>Keep playing</button>
+          <span className="small">Drop from the league? Your run ends now at {run.wins}–{run.losses}, its deck becomes public, and this can't be undone.</span>
+          <button disabled={busy} onClick={() => void act("DELETE", "/api/play/league").then(() => setSure(false))}>Yes, drop</button>
+          <button className="secondary" onClick={() => setSure(false)}>Stay in</button>
         </>
-      ) : <button className="secondary" onClick={() => setSure(true)}>Retire</button>}
+      ) : <button className="secondary" onClick={() => setSure(true)}>Drop from league</button>}
     </div>
   );
 }

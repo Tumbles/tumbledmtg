@@ -57,3 +57,31 @@ export function decideVersion(
     ? "unchanged"
     : "new-version";
 }
+
+const normText = (t: string) =>
+  t
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/\[[^\]]*\]/g, " ")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}+\-/*{}]+/gu, " ")
+    .trim();
+
+/** Like gameHash, but ignores reminder text in brackets or parentheses, case, spacing and punctuation. */
+export function functionalKey(c: SiteCard): string {
+  const f = gameFields(c);
+  return stable({
+    cost: f.cost,
+    typeLine: f.typeLine.toLowerCase().replace(/\s+/g, " ").trim(),
+    power: f.power,
+    toughness: f.toughness,
+    text: normText(f.text),
+    layout: f.layout,
+    backFace: f.backFace && {
+      cost: f.backFace.cost,
+      typeLine: f.backFace.typeLine.toLowerCase().replace(/\s+/g, " ").trim(),
+      power: f.backFace.power,
+      toughness: f.backFace.toughness,
+      text: normText(f.backFace.text),
+    },
+  });
+}

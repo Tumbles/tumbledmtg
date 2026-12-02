@@ -1,7 +1,10 @@
 import Link from "next/link";
 import { DeckStacks, sectionGroups } from "./components/decks/stacks";
 import { SearchBar } from "./components/search-bar";
-import { getDb } from "@/db";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
+import { getDb, type Db } from "@/db";
+import { tournament, tournamentPlayer } from "@/db/schema";
+import { placeLabel } from "@/lib/tournament-config";
 import { fromList, getFormat, validate } from "@tbld/rules";
 import { cardPictureUrl, findCard } from "@/lib/cards";
 import { getDeck, listPublicDecks, versionInfo, type VersionInfo } from "@/lib/decks";
@@ -9,6 +12,21 @@ import { getDeck, listPublicDecks, versionInfo, type VersionInfo } from "@/lib/d
 export const dynamic = "force-dynamic";
 
 const DISCORD_URL = "https://discord.gg/2G4n5bgPgY";
+
+/** Where a deck's stars came from, e.g. "2nd place in Weekly Swiss"; the best finished tournament result. */
+async function starSource(db: Db, deckId: string): Promise<string> {
+  const [r] = await db
+    .select({ name: tournament.name, lo: tournamentPlayer.placeLow, hi: tournamentPlayer.placeHigh })
+    .from(tournamentPlayer)
+    .innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
+    .where(and(eq(tournamentPlayer.deckId, deckId), eq(tournament.status, "finished"), ne(tournament.kind, "legacy")))
+    .orderBy(desc(sql`coalesce(${tournamentPlayer.starsOverride}, ${tournamentPlayer.stars})`), tournamentPlayer.placeLow)
+    .limit(1)
+    .catch(() => []);
+  if (!r) return "Starred on the old site";
+  const place = placeLabel(r.lo, r.hi);
+  return place ? `${place} place in ${r.name}` : `Played in ${r.name}`;
+}
 
 /** One public deck per UTC day (3+ stars, or 1+ stars and legal), the same for every visitor. */
 async function FeaturedDeck() {
@@ -26,6 +44,7 @@ async function FeaturedDeck() {
   const pick = decks[(day * 2654435761) % decks.length]!;
   const d = await getDeck(db, pick.id, null).catch(() => null);
   if (!d) return null;
+  const source = await starSource(db, d.id);
   const format = getFormat(d.format);
   const state = fromList(d.list, d.format);
   const versions = await versionInfo(db, d.list.entries).catch(() => new Map<number, VersionInfo>());
@@ -34,7 +53,11 @@ async function FeaturedDeck() {
   return (
     <section className="panel featured">
       <h2>Deck of the Day</h2>
-      <p><Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">by {d.owner}</span></p>
+      <p>
+        <span className="featured-stars" title={`${pick.stars} ${pick.stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(pick.stars, 5))}</span>{" "}
+        <Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">by {d.owner}</span>
+      </p>
+      <p className="muted featured-source">{source}</p>
       {sections.map((s, i) => {
         const groups = sectionGroups(state.sections[s.id]!, s.label, (row, art) => {
           const vid = versionOf.get(`${s.id}:${row.name}`);

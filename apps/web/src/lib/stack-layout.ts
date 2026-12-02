@@ -15,6 +15,7 @@ export interface StackLayoutOptions {
   heading: number;
 }
 
+/** A category is first split over at most this many columns; more only when that would leave columns empty. */
 const MAX_PARTS = 3;
 
 const height = (n: number, o: StackLayoutOptions) => o.heading + o.strip * (n - 1) + o.card;
@@ -25,15 +26,24 @@ const height = (n: number, o: StackLayoutOptions) => o.heading + o.strip * (n - 
  * Within a column the stacks keep their original order. Empty columns are dropped.
  */
 export function layoutStacks<T>(stacks: { name: string; cards: T[] }[], o: StackLayoutOptions): StackPart<T>[][] {
+  let cols: StackPart<T>[][] = [];
+  for (let max = MAX_PARTS; max <= Math.max(MAX_PARTS, o.columns); max++) {
+    cols = arrange(stacks, o, max);
+    if (cols.length >= o.columns) break;
+  }
+  return cols;
+}
+
+function arrange<T>(stacks: { name: string; cards: T[] }[], o: StackLayoutOptions, maxParts: number): StackPart<T>[][] {
   const live = stacks.filter((s) => s.cards.length > 0);
   if (!live.length) return [];
   const total = live.reduce((n, s) => n + height(s.cards.length, o), 0);
-  // No column is aimed shorter than a stack of 8 cards, so that a few cards are not spread over several columns
-  const target = Math.max(total / o.columns, height(8, o));
+  // No column is aimed shorter than a stack of 4 cards, so that a few cards are not spread over several columns
+  const target = Math.max(total / o.columns, height(4, o));
   const parts: { part: StackPart<T>; order: number }[] = [];
   live.forEach((s, i) => {
     const n = s.cards.length;
-    const k = Math.min(MAX_PARTS, o.columns, n, Math.max(1, Math.round(height(n, o) / target)));
+    const k = Math.min(maxParts, o.columns, n, Math.max(1, Math.round(height(n, o) / target)));
     const size = Math.ceil(n / k);
     for (let p = 0; p * size < n; p++) parts.push({ part: { name: s.name, total: n, first: p === 0, cards: s.cards.slice(p * size, (p + 1) * size) }, order: parts.length });
   });

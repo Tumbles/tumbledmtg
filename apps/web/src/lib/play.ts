@@ -9,7 +9,7 @@ import { afterLeagueMatch, joinLeagueQueue, myRun, type MyRun } from "./leagues"
 import { isAway, onlineIds, playChanged } from "./play-bus";
 import { AWAY_MS, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS } from "./play-config";
 import { READY_SECONDS } from "./tournament-config";
-import { rateMatch } from "./ratings";
+import { playerRatings, rateMatch, type PlayerRating } from "./ratings";
 import { tournamentStrip, type TournamentStrip } from "./tournaments";
 
 export class PlayError extends Error {
@@ -394,6 +394,8 @@ export interface PlayState {
     match: { id: string; status: string; opponent: string } | null;
     /** The league run in progress. */
     leagueRun: MyRun | null;
+    /** The viewer's shown rating and ladder place in each format with a ranked queue. */
+    ratings: PlayerRating[];
   };
 }
 
@@ -428,7 +430,7 @@ export async function playState(db: Db, viewerId: string | null): Promise<PlaySt
       .where(and(eq(match.id, mid), or(isNull(matchPlayer.userId), ne(matchPlayer.userId, viewerId))));
     current = { id: mid, status: row?.status ?? "starting", opponent: row?.opponent ?? "?" };
   }
-  return { online, queues, playing, games, tournaments, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current, leagueRun: await myRun(db, viewerId) } };
+  return { online, queues, playing, games, tournaments, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current, leagueRun: await myRun(db, viewerId), ratings: await playerRatings(db, viewerId, [...new Set(QUEUES.filter((x) => x.rated).map((x) => x.format))]) } };
 }
 
 export interface MatchView {

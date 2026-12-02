@@ -132,8 +132,8 @@ function RunNotice({ run }: { run: NonNullable<NonNullable<PlayState["me"]>["lea
   const { run: act, busy, error } = useAction();
   const [sure, setSure] = useState(false);
   return (
-    <div className="notice quiet">
-      <span>League run in progress: <b>{run.deckName}</b> · {run.wins}–{run.losses}{error && <span className="error"> · {error}</span>}</span>
+    <div className="run-box">
+      <span>Run in progress: <b>{run.deckName}</b> · {run.wins}–{run.losses}{error && <span className="error"> · {error}</span>}</span>
       {sure ? (
         <>
           <span className="small">Drop from the league? Your run ends now at {run.wins}–{run.losses}, its deck becomes public, and this can't be undone.</span>
@@ -159,7 +159,6 @@ function Notices({ s }: { s: PlayState }) {
           <Link className="small" href={`/matches/${m.id}`}>Match page</Link>
         </div>
       )}
-      {me.leagueRun && <RunNotice run={me.leagueRun} />}
       {s.games.filter((g) => g.invitedId === me.id).map((g) => (
         <div key={g.id} className="notice">
           <span><b>{g.host}</b> challenges you · {gameLabel(g)}</span>
@@ -187,7 +186,9 @@ function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
   const { run, busy, error } = useAction();
   const gated = useGated();
   const league = q.source === "league";
-  const hasRun = league && Boolean(s.me?.leagueRun);
+  const myRunInfo = league ? s.me?.leagueRun ?? null : null;
+  const hasRun = Boolean(myRunInfo);
+  const rank = s.me?.ratings.find((r) => r.format === q.format);
   const [now, setNow] = useState(Date.now());
   const queued = s.me?.queue?.id === q.id ? s.me.queue : null;
   const c = s.queues[q.id] ?? { waiting: 0, playing: 0 };
@@ -201,6 +202,10 @@ function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
     <section className="panel hero" data-queue={q.id}>
       <h2>{q.label}</h2>
       <p className="muted">{gameLabel(q)} · <Link href={league ? "/league" : "/ladder"}>{league ? "Standings" : "Ladder"}</Link></p>
+      {myRunInfo && <RunNotice run={myRunInfo} />}
+      {q.rated && s.me && (
+        <p className="small">{rank?.rating != null ? <>Your rating: <b>{rank.rating}</b>{rank.place != null && <> · Rank <b>#{rank.place}</b></>}</> : <span className="muted">Unrated — play a ranked game to get a rating.</span>}</p>
+      )}
       {queued ? (
         <div className="searching">
           <span className="pulse" aria-hidden />

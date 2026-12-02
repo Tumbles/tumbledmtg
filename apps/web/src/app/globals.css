@@ -125,6 +125,8 @@ label.check { display: inline-flex; gap: 8px; align-items: center; color: var(--
 .notice { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--accent); border-radius: 10px; padding: 10px 16px; margin: 0 0 12px; }
 .notice.go { background: #1f3326; border-color: var(--ok); }
 .notice.quiet { border-color: var(--line); }
+.run-box { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line); padding: 10px 0; margin: 8px 0; }
+.run-box > span:first-child { flex: 1; min-width: 200px; }
 .notice > span:first-child { flex: 1; min-width: 200px; }
 .game { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .game.mine { flex-wrap: wrap; }

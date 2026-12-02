@@ -23,9 +23,9 @@ const CARD = Math.round((WIDTH * 7) / 5);
 const STRIP = 28;
 const HEAD = 34;
 
-/** A deck section as stacks of overlapping cards, one per category, arranged in up to 5 columns. A hovered card is raised above the rest of its stack. */
+/** A deck section as stacks of overlapping cards, one per category, arranged in up to 4 columns. A hovered card is raised above the rest of its stack. */
 export function DeckStacks({ groups }: { groups: StackGroup[] }) {
-  const cols = layoutStacks(groups, { columns: 5, card: CARD, strip: STRIP, heading: HEAD });
+  const cols = layoutStacks(groups, { columns: 4, card: CARD, strip: STRIP, heading: HEAD });
   return (
     <div className="stacks" style={{ "--cols": cols.length } as React.CSSProperties}>
       {cols.map((col, i) => (

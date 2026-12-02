@@ -49,7 +49,7 @@ export function DeckStacks({ groups }: { groups: StackGroup[] }) {
               <div className="stack-head">{p.first ? `${p.name} (${p.total})` : `${p.name} (continued)`}</div>
               <div className="stack-cards" style={{ "--n": p.cards.length } as React.CSSProperties}>
                 {p.cards.map((c, j) => (
-                  <Link key={c.key} href={`/card/${encodeURIComponent(c.name)}`} className={["stack-card", c.bad && "bad", j === p.cards.length - 1 && "top"].filter(Boolean).join(" ")} style={{ "--i": j } as React.CSSProperties} title={c.name} {...((c.split || c.back) && c.pic ? { "data-name": c.name, "data-pic": c.pic, "data-pic2": c.back ?? undefined, "data-note": c.note } : {})}>
+                  <Link key={c.key} href={`/card/${encodeURIComponent(c.name)}`} className={["stack-card", c.bad && "bad", j === p.cards.length - 1 && "top"].filter(Boolean).join(" ")} style={{ "--i": j } as React.CSSProperties} title={c.name} {...(c.back && c.pic ? { "data-name": c.name, "data-pic": c.pic, "data-pic2": c.back ?? undefined, "data-note": c.note } : {})}>
                     <span className="hit" />
                     {c.pic ? (
                       <StackPic src={c.pic} alt={c.name} split={c.split} />

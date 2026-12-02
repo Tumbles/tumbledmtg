@@ -55,6 +55,10 @@ describe("functionalKey", () => {
     ["When this creature is put into a graveyard from play, his or her owner draws a card.", "When this creature dies, their owner draws a card."],
     ["Put a creature card from your hand into play.", "Put a creature card from your hand onto the battlefield."],
     ["Whenever this leaves play, draw.", "Whenever this leaves the battlefield, draw."],
+    ["Create a 1/1 white Spirit creature token.", "Create a 1/1 white Spirit token."],
+    ["Choose one \u2014\n- Draw a card.\n- Gain 2 life.", "Choose one \u2014\nDraw a card.\nGain 2 life."],
+    ["Spells cost {1} more to cast.", "Spells cost {1} more."],
+    ["The elected player draws.", "The chosen player draws."],
   ])("old and new templating match: %s", (a, b) => {
     expect(functionalKey({ ...bear, text: a })).toBe(functionalKey({ ...bear, text: b }));
   });

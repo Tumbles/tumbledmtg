@@ -74,6 +74,10 @@ const normText = (t: string) =>
     .replace(/\bhis or her\b/g, "their")
     .replace(/\bhim or her\b/g, "them")
     .replace(/\bhe or she\b/g, "they")
+    .replace(/\bcreature (tokens?)\b/g, "$1")
+    .replace(/\bto cast\b/g, " ")
+    .replace(/\belected\b/g, "chosen")
+    .replace(/(^|\s)[-\u2013\u2014\u2022]+(?=\s|$)/g, " ")
     .replace(/[^\p{L}\p{N}+\-/*{}]+/gu, " ")
     .trim();
 

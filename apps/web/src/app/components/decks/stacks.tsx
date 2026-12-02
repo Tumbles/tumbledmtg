@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Row, SectionState } from "@tbld/rules";
 import { layoutStacks } from "@/lib/stack-layout";
+import { cardPictureUrl } from "@/lib/cards";
 import { HoverArea } from "../hover";
 import { StackPic } from "./stack-pic";
 
@@ -16,6 +17,13 @@ export interface StackCard {
   split?: boolean;
   /** Back face picture of a double-faced card. */
   back?: string | null;
+}
+
+/** Back face picture of a card that really has one (a double-faced card), else null: adventures and other single-faced cards give null. */
+export function realBack(c: { layout: string; picture: string | null; backFace?: { name: string; picture: string | null } | null }): string | null {
+  const b = c.backFace;
+  if (c.layout !== "double-faced" || !b?.picture || b.picture === c.picture) return null;
+  return cardPictureUrl(b.picture) ?? null;
 }
 
 export interface StackGroup {

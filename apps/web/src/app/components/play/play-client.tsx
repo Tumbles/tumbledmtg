@@ -18,16 +18,24 @@ function connect() {
   };
 }
 
-/** The play state, kept up to date by server-sent events. */
-export function usePlayState(initial: PlayState | null = null, enabled = true): PlayState | null {
+/** Drops the shared stream and cached state, e.g. after signing in or out. */
+export function resetPlayState() {
+  source?.close();
+  source = null;
+  latest = null;
+}
+
+/** The play state, kept up to date by server-sent events. Pass the page's signed-in flag so a stream opened under another identity is discarded. */
+export function usePlayState(initial: PlayState | null = null, enabled = true, signedIn?: boolean): PlayState | null {
   const [state, setState] = useState<PlayState | null>(latest ?? initial);
   useEffect(() => {
     if (!enabled) return;
+    if (signedIn !== undefined && Boolean(latest?.me) !== signedIn && latest) resetPlayState();
     connect();
     listeners.add(setState);
     if (latest) setState(latest);
     return () => void listeners.delete(setState);
-  }, [enabled]);
+  }, [enabled, signedIn]);
   return state;
 }
 

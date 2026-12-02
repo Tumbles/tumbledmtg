@@ -204,3 +204,4 @@ input[type=datetime-local], input[type=time], input[type=number], select { backg
 .stack-card .watermark { position: absolute; left: 0; right: 0; top: 42%; text-align: center; font-weight: 700; color: #fff; background: #000a; padding: 6px; transform: rotate(-12deg); pointer-events: none; }
 .featured-stars { color: var(--accent, #a4e3a0); letter-spacing: 1px; }
 .featured-source { margin-top: -8px; }
+.featured-another { font-size: 13px; padding: 4px 10px; margin-left: 8px; }

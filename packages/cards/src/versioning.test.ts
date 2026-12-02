@@ -40,6 +40,11 @@ describe("functionalKey", () => {
     const next = { ...withText, text: "flying  [Evasion.]", picture: "b".repeat(64), pictureFile: "b.png" };
     expect(functionalKey(next)).toBe(functionalKey(withText));
   });
+  it("treats 'enters play' and 'enters' as the same", () => {
+    const a = { ...bear, text: "Whenever another Zombie enters play under your control, tap target creature." };
+    const b = { ...bear, text: "Whenever another Zombie enters under your control, tap target creature." };
+    expect(functionalKey(a)).toBe(functionalKey(b));
+  });
   it.each([
     ["cost", { cost: "{2}{G}" }],
     ["type", { typeLine: "Creature — Bear Druid" }],

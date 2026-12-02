@@ -5,7 +5,16 @@ import { useEffect, useRef, useState } from "react";
 export function StackPic({ src, alt, split }: { src: string; alt: string; split?: boolean }) {
   const ref = useRef<HTMLImageElement>(null);
   const [turned, setTurned] = useState(false);
-  const check = (img: HTMLImageElement) => setTurned(Boolean(split) && img.naturalWidth > img.naturalHeight);
+  // Any landscape picture is turned, whatever the card's layout (split, aftermath, fuse...); it also gets the hover preview
+  const check = (img: HTMLImageElement) => {
+    const land = img.naturalWidth > img.naturalHeight;
+    setTurned(land);
+    const card = img.parentElement;
+    if (land && card && !card.dataset.name) {
+      card.dataset.name = alt;
+      card.dataset.pic = src;
+    }
+  };
   useEffect(() => {
     if (ref.current?.complete) check(ref.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps

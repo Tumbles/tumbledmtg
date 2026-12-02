@@ -23,7 +23,7 @@ const height = (n: number, o: StackLayoutOptions) => o.heading + o.strip * (n - 
 /**
  * Arranges categories as stacks in columns, aiming for a roughly rectangular block. A category much taller than the average column
  * is split over up to 3 columns; the pieces are then placed tallest first, each in the shortest column, so short stacks end up above or below one another.
- * Within a column the stacks keep their original order, and the columns are ordered by their first stack. Empty columns are dropped.
+ * Within a column the stacks keep their original order. Empty columns are dropped.
  */
 export function layoutStacks<T>(stacks: { name: string; cards: T[] }[], o: StackLayoutOptions): StackPart<T>[][] {
   let cols: StackPart<T>[][] = [];
@@ -53,10 +53,5 @@ function arrange<T>(stacks: { name: string; cards: T[] }[], o: StackLayoutOption
     col.items.push(item);
     col.h += height(item.part.cards.length, o);
   }
-  // Columns read left to right in category order, so the column holding the first category comes first and the one holding only the last comes last.
-  return cols
-    .filter((c) => c.items.length)
-    .map((c) => c.items.sort((a, b) => a.order - b.order))
-    .sort((a, b) => a[0]!.order - b[0]!.order)
-    .map((items) => items.map((i) => i.part));
+  return cols.filter((c) => c.items.length).map((c) => c.items.sort((a, b) => a.order - b.order).map((i) => i.part));
 }

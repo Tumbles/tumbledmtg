@@ -16,9 +16,9 @@ let changed = 0;
 for (const d of await db.select().from(deck)) {
   if (d.deletedAt || d.currentVersionId == null) continue;
   const [v] = await db.select().from(deckVersion).where(eq(deckVersion.id, d.currentVersionId));
-  if (!v) continue;
+  if (!v || (v.categories.main ?? []).length > 1) continue;
   const main = v.entries.filter((e) => e.section === "main");
-  if (!main.length || new Set(main.map((e) => e.category)).size > 1) continue;
+  if (!main.length) continue;
   const ordered = [...main].sort((a, b) => a.position - b.position);
   const next: StoredEntry[] = v.entries.filter((e) => e.section !== "main");
   for (const [category, land] of [[0, false], [1, true]] as const) {

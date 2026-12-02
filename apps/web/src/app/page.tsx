@@ -11,6 +11,8 @@ import { getDeck, listPublicDecks, versionInfo, type VersionInfo } from "@/lib/d
 
 export const dynamic = "force-dynamic";
 
+const month = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+
 const DISCORD_URL = "https://discord.gg/2G4n5bgPgY";
 
 /** Where a deck's stars came from, e.g. "2nd place in Weekly Swiss"; the best finished tournament result. */
@@ -69,11 +71,14 @@ async function FeaturedDeck({ another }: { another?: string }) {
         const groups = sectionGroups(state.sections[s.id]!, s.label, (row, art) => {
           const vid = versionOf.get(`${s.id}:${row.name}`);
           const old = typeof vid === "number" ? versions.get(vid) : undefined;
-          // A card that has left the pool still shows the picture it had
-          const pic = row.arts ? art : findCard(row.name)?.picture ?? old?.picture;
           const c = findCard(row.name);
-          const cur = !row.arts && c && pic === c.picture;
-          return { pic: cardPictureUrl(pic) ?? null, split: cur && c.layout === "split", back: cur ? realBack(c) : null };
+          // A card that has left the pool, or an older version of one, shows the picture it had, with a watermark
+          const gone = !c && old;
+          const stale = old && !old.current;
+          const pic = row.arts ? art : gone || stale ? old.picture : c?.picture;
+          const note = gone ? `Old card · ${month(old.validFrom)}` : stale ? `Old version · ${month(old.validFrom)}` : undefined;
+          const cur = !row.arts && c && !gone && !stale;
+          return { pic: cardPictureUrl(pic) ?? null, note, split: cur && c.layout === "split", back: cur ? realBack(c) : null };
         });
         if (!groups.length) return null;
         return (

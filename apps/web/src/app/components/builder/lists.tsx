@@ -6,6 +6,12 @@ import { search, type IndexedCard, type SearchIndex } from "@tbld/search";
 import { hideHover, showHover } from "../hover";
 import { Mana } from "../mana";
 
+/** Back face picture of a card that really has one (a double-faced card); adventures and other single-faced cards give null. */
+function realBackSha(c: SiteCard): string | null {
+  const b = c.backFace;
+  return c.layout === "double-faced" && b?.picture && b.picture !== c.picture ? b.picture : null;
+}
+
 export type Payload =
   | { kind: "pool"; name: string }
   | { kind: "art"; name: string; art: string | null }
@@ -199,7 +205,7 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
               onDoubleClick={() => ctx.addFromPool(c)}
               onMouseMove={(e) => {
                 ctx.setHovered({ kind: "pool", name: c.name });
-                showHover({ src: ctx.pic(c.picture), src2: ctx.pic(c.backFace?.picture), name: c.name, x: e.clientX, y: e.clientY });
+                showHover({ src: ctx.pic(c.picture), src2: ctx.pic(realBackSha(c)), name: c.name, x: e.clientX, y: e.clientY });
               }}
               onMouseLeave={() => {
                 ctx.setHovered(null);
@@ -247,7 +253,7 @@ function RowView({ ctx, section, category, row, index, isLast }: { ctx: Ctx; sec
       onClick={() => ctx.sortMode && ctx.sortGroup(section, category)}
       onMouseMove={(e) => {
         ctx.setHovered({ kind: "row", section, rowId: row.id, art });
-        showHover({ src: ctx.pic(art ?? (basic ? highestArt(row) : card?.picture)), src2: art || basic ? null : ctx.pic(card?.backFace?.picture), name: row.name, x: e.clientX, y: e.clientY });
+        showHover({ src: ctx.pic(art ?? (basic ? highestArt(row) : card?.picture)), src2: art || basic ? null : ctx.pic(card ? realBackSha(card) : null), name: row.name, x: e.clientX, y: e.clientY });
       }}
       onMouseLeave={() => {
         ctx.setHovered(null);

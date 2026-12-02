@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countedEntries, countLabel, exportDeckText, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
 import { CopyButtons, DeleteDeckButton } from "../../components/decks/deck-actions";
-import { DeckStacks, landsLast, sectionGroups } from "../../components/decks/stacks";
+import { DeckStacks, landsLast, realBack, sectionGroups } from "../../components/decks/stacks";
 import { DeckViewToggle } from "../../components/decks/view-toggle";
 import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
@@ -117,7 +117,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
             const groups = sectionGroups(sec, s.label, (row, art) => {
               const r = resolve(s.id, row, art);
               const cur = !row.arts && r.c && !r.gone && !r.stale;
-              return { pic: cardPictureUrl(r.pic) ?? null, note: r.note, bad: v.marked.has(row.name), split: cur && r.c!.layout === "split", back: cur ? cardPictureUrl(r.c!.backFace?.picture) ?? null : null };
+              return { pic: cardPictureUrl(r.pic) ?? null, note: r.note, bad: v.marked.has(row.name), split: cur && r.c!.layout === "split", back: cur ? realBack(r.c!) : null };
             });
             if (!groups.length) return null;
             return (

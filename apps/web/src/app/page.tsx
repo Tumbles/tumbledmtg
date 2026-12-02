@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DeckStacks, sectionGroups } from "./components/decks/stacks";
+import { DeckStacks, realBack, sectionGroups } from "./components/decks/stacks";
 import { SearchBar } from "./components/search-bar";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { getDb, type Db } from "@/db";
@@ -73,7 +73,7 @@ async function FeaturedDeck({ another }: { another?: string }) {
           const pic = row.arts ? art : findCard(row.name)?.picture ?? old?.picture;
           const c = findCard(row.name);
           const cur = !row.arts && c && pic === c.picture;
-          return { pic: cardPictureUrl(pic) ?? null, split: cur && c.layout === "split", back: cur ? cardPictureUrl(c.backFace?.picture) ?? null : null };
+          return { pic: cardPictureUrl(pic) ?? null, split: cur && c.layout === "split", back: cur ? realBack(c) : null };
         });
         if (!groups.length) return null;
         return (

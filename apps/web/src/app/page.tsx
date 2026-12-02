@@ -10,10 +10,10 @@ export const dynamic = "force-dynamic";
 
 const DISCORD_URL = "https://discord.gg/2G4n5bgPgY";
 
-/** One public, legal deck per UTC day, the same for every visitor. */
+/** One public deck per UTC day (3+ stars, or 1+ stars and legal), the same for every visitor. */
 async function FeaturedDeck() {
   const db = getDb();
-  const decks = (await listPublicDecks(db).catch(() => [])).filter((d) => d.legal).sort((a, b) => a.id.localeCompare(b.id));
+  const decks = (await listPublicDecks(db).catch(() => [])).filter((d) => d.stars >= 3 || (d.stars >= 1 && d.legal)).sort((a, b) => a.id.localeCompare(b.id));
   if (!decks.length) return null;
   const day = Math.floor(Date.now() / 86_400_000);
   const pick = decks[(day * 2654435761) % decks.length]!;

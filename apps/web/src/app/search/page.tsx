@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { search } from "@tbld/search";
 import { CardArt } from "../components/card-art";
+import { HoverArea } from "../components/hover";
+import { SearchPic } from "../components/search-pic";
 import { SearchBar } from "../components/search-bar";
-import { getPool } from "@/lib/cards";
+import { cardPictureUrl, getPool } from "@/lib/cards";
 
 const PAGE_SIZE = 40;
 /** First visit (no q at all) shows the basic lands; an empty q still lists the whole pool. */
@@ -44,14 +46,14 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <p key={w} className="error">{w}</p>
       ))}
       {pager}
-      <div className="grid">
+      <HoverArea className="grid">
         {shown.map((c) => (
           <Link key={`${c.name}:${c.picture}`} href={`/card/${encodeURIComponent(c.name)}`} className="tile">
-            <CardArt name={c.name} picture={c.picture} />
+            {cardPictureUrl(c.picture) ? <SearchPic src={cardPictureUrl(c.picture)!} alt={c.name} /> : <CardArt name={c.name} picture={c.picture} />}
             {c.status !== "implemented" && <div className="watermark">Not yet scripted</div>}
           </Link>
         ))}
-      </div>
+      </HoverArea>
       {pager}
     </>
   );

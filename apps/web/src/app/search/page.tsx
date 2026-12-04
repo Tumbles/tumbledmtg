@@ -3,6 +3,7 @@ import Link from "next/link";
 import { search } from "@tbld/search";
 import { CardArt } from "../components/card-art";
 import { HoverArea } from "../components/hover";
+import { realBack } from "../components/decks/stacks";
 import { SearchPic } from "../components/search-pic";
 import { SearchBar } from "../components/search-bar";
 import { cardPictureUrl, getPool } from "@/lib/cards";
@@ -48,7 +49,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {pager}
       <HoverArea className="grid">
         {shown.map((c) => (
-          <Link key={`${c.name}:${c.picture}`} href={`/card/${encodeURIComponent(c.name)}`} className="tile">
+          <Link key={`${c.name}:${c.picture}`} href={`/card/${encodeURIComponent(c.name)}`} className="tile" {...(realBack(c) && cardPictureUrl(c.picture) ? { "data-name": c.name, "data-pic": cardPictureUrl(c.picture)!, "data-pic2": realBack(c)! } : {})}>
             {cardPictureUrl(c.picture) ? <SearchPic src={cardPictureUrl(c.picture)!} alt={c.name} /> : <CardArt name={c.name} picture={c.picture} />}
             {c.status !== "implemented" && <div className="watermark">Not yet scripted</div>}
           </Link>

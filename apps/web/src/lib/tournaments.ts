@@ -767,8 +767,9 @@ export async function placings(db: Db, userId: string): Promise<PlacingRow[]> {
   const claimed = db.select({ id: legacyUser.id }).from(legacyUser).where(eq(legacyUser.claimedBy, userId));
   return db.select({
     tournamentId: tournament.id, name: tournament.name, startsAt: tournament.startsAt, placeLow: tournamentPlayer.placeLow, placeHigh: tournamentPlayer.placeHigh,
-    stars: sql<number | null>`coalesce(${tournamentPlayer.starsOverride}, ${tournamentPlayer.stars})`, players: count, deckId: tournamentPlayer.deckId,
-  }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
+    // Old tournaments carry no computed stars: show the stars the old site gave the deck that was played.
+    stars: sql<number | null>`coalesce(${tournamentPlayer.starsOverride}, ${tournamentPlayer.stars}, case when ${tournament.kind} = 'legacy' and ${deck.stars} > 0 then ${deck.stars} end)`, players: count, deckId: tournamentPlayer.deckId,
+  }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId)).leftJoin(deck, eq(deck.id, tournamentPlayer.deckId))
     .where(and(eq(tournament.status, "finished"), or(eq(tournamentPlayer.userId, userId), inArray(tournamentPlayer.legacyUserId, claimed))))
     .orderBy(desc(tournament.startsAt));
 }

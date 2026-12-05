@@ -89,6 +89,8 @@ export interface LoadedDeck {
   id: string;
   /** Null for an old-site deck whose author hasn't claimed their account. */
   ownerId: string | null;
+  /** The owner's account username (for the profile link); null while an old-site author has no account. */
+  ownerUsername: string | null;
   owner: string;
   name: string;
   format: string;
@@ -113,7 +115,7 @@ async function decklistPublished(db: Db, versionId: number): Promise<boolean> {
 /** A deck with its current version (or version `versionNo`), if `viewerId` may see it (owner, not private, or published by a started tournament or an ended league run). */
 export async function getDeck(db: Db, id: string, viewerId: string | null, versionNo?: number): Promise<LoadedDeck | null> {
   const [row] = await db
-    .select({ d: deck, v: deckVersion, owner: ownerName })
+    .select({ d: deck, v: deckVersion, owner: ownerName, ownerUsername: user.username })
     .from(deck)
     .innerJoin(deckVersion, versionNo ? and(eq(deckVersion.deckId, deck.id), eq(deckVersion.versionNo, versionNo)) : eq(deckVersion.id, deck.currentVersionId))
     .leftJoin(user, eq(user.id, deck.ownerId))
@@ -124,7 +126,7 @@ export async function getDeck(db: Db, id: string, viewerId: string | null, versi
   if (row.d.visibility === "private" && (!viewerId || row.d.ownerId !== viewerId) && !(await decklistPublished(db, row.v.id))) return null;
   const { d, v } = row;
   return {
-    id: d.id, ownerId: d.ownerId, owner: row.owner, name: d.name, format: d.format, visibility: d.visibility, description: d.description,
+    id: d.id, ownerId: d.ownerId, owner: row.owner, ownerUsername: row.ownerUsername, name: d.name, format: d.format, visibility: d.visibility, description: d.description,
     versionNo: v.versionNo, current: v.id === d.currentVersionId, updatedAt: d.updatedAt, list: { categories: v.categories, entries: v.entries },
   };
 }

@@ -63,7 +63,7 @@ async function FeaturedDeck({ another }: { another?: string }) {
       {!another && <h2>Deck of the Day</h2>}
       <p>
         <span className="featured-stars" title={`${pick.stars} ${pick.stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(pick.stars, 5))}</span>{" "}
-        <Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">by {d.owner}</span>{" "}
+        <Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">by {d.ownerUsername ? <Link href={`/players/${d.ownerUsername}`}>{d.owner}</Link> : d.owner}</span>{" "}
         <Link href={`/?another=${d.id}`} className="button small featured-another" scroll={false}>Show me another</Link>
       </p>
       <p className="muted featured-source">{source}</p>

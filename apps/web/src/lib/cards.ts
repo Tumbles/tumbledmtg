@@ -1,5 +1,6 @@
 import { readFileSync, statSync } from "node:fs";
 import { cardsFileSchema, pictureUrl, type SiteCard } from "@tbld/cards";
+import removedLandsFile from "./removed-lands.json";
 import fixture from "@tbld/cards/fixture";
 import { buildIndex, type SearchIndex } from "@tbld/search";
 
@@ -34,3 +35,12 @@ export function findCard(name: string): SiteCard | undefined {
 
 export const PICTURE_BASE = process.env.PICTURE_BASE_URL ?? "/pictures";
 export const cardPictureUrl = (sha: string | null | undefined) => pictureUrl(PICTURE_BASE, sha);
+
+/** Lands that old decklists contain but the current pool no longer has. Read off the type line of each card's last picture (the old XML agrees). */
+export const removedLands: Set<string> = new Set((removedLandsFile as string[]).map((n) => n.toLowerCase()));
+
+/** True for a land by the pool's type line (the front face's), or a land that has left the pool. */
+export function isLandName(name: string): boolean {
+  const c = findCard(name);
+  return c ? /\bland\b/i.test(c.typeLine.split("//")[0]!) : removedLands.has(name.toLowerCase());
+}

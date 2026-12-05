@@ -7,9 +7,9 @@ import { eq } from "drizzle-orm";
 import type { StoredEntry } from "@tbld/rules";
 import { getDb } from "../src/db";
 import { deck, deckVersion } from "../src/db/schema";
-import { findCard } from "../src/lib/cards";
+import { isLandName } from "../src/lib/cards";
 
-const isLand = (name: string) => /\bland\b/i.test((findCard(name)?.typeLine ?? "").split("//")[0]!);
+const isLand = isLandName;
 
 const db = getDb();
 let changed = 0;

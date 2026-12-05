@@ -49,6 +49,18 @@ services:
       - ${TBLD_FORGE_DIR:-/opt/tbld-forge}/forge-gui:/app/forge-gui
     depends_on: [web]
 
+  # The playtest table (one player against the engine, no site account), as on Brett's PC at port 8091. No secret.
+  playtest:
+    image: eclipse-temurin:25-jre
+    restart: unless-stopped
+    working_dir: /app/forge-gui
+    environment:
+      HOME: /tmp
+    command: ["java", "-Xmx2g", "-Dio.netty.tryReflectionSetAccessible=true", "-Dfile.encoding=UTF-8", "-Dtbld.playtest=true", "-jar", "/app/tbld-server.jar", "tbld", "8091"]
+    volumes:
+      - ./game/tbld-server.jar:/app/tbld-server.jar:ro
+      - ${TBLD_FORGE_DIR:-/opt/tbld-forge}/forge-gui:/app/forge-gui
+
   db:
     image: postgres:16
     restart: unless-stopped

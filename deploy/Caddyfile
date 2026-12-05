@@ -17,3 +17,8 @@
 play.{$SITE_DOMAIN} {
 	reverse_proxy game:8091
 }
+
+# Playtest table (no account needed)
+playtest.{$SITE_DOMAIN} {
+	reverse_proxy playtest:8091
+}

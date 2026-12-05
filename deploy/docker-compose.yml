@@ -33,6 +33,22 @@ services:
     depends_on:
       db: { condition: service_healthy }
 
+  # Online play: the TBLD_forge game server (jar built from TBLD_forge) with the card scripts and pictures from forge-gui/res.
+  # On the VPS: jar at deploy/game/tbld-server.jar, TBLD_forge sparse-cloned (forge-gui/res only) at /opt/tbld-forge.
+  # Same secret as the web service; seat tokens and API calls are signed with it.
+  game:
+    image: eclipse-temurin:25-jre
+    restart: unless-stopped
+    working_dir: /app/forge-gui
+    environment:
+      GAME_SERVER_SECRET: ${GAME_SERVER_SECRET:?set GAME_SERVER_SECRET in deploy/.env}
+      HOME: /tmp
+    command: ["java", "-Xmx3g", "-Dio.netty.tryReflectionSetAccessible=true", "-Dfile.encoding=UTF-8", "-Dtbld.playtest=false", "-jar", "/app/tbld-server.jar", "tbld", "8091"]
+    volumes:
+      - ./game/tbld-server.jar:/app/tbld-server.jar:ro
+      - ${TBLD_FORGE_DIR:-/opt/tbld-forge}/forge-gui:/app/forge-gui
+    depends_on: [web]
+
   db:
     image: postgres:16
     restart: unless-stopped

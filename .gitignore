@@ -10,3 +10,6 @@ dist
 /apps/web/AGENTS.md
 /data/cards.json
 .DS_Store
+
+# Game server jar is built from TBLD_forge and copied to the VPS by hand
+deploy/game/

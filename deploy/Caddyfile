@@ -13,7 +13,7 @@
 	reverse_proxy web:3000
 }
 
-# Game server (TBLD_forge), added with the online-play step:
-# play.{$SITE_DOMAIN} {
-#	reverse_proxy game:8091
-# }
+# Game server (TBLD_forge): browser client and WebSocket for online play
+play.{$SITE_DOMAIN} {
+	reverse_proxy game:8091
+}

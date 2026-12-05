@@ -30,7 +30,7 @@ async function starSource(db: Db, deckId: string): Promise<string> {
   return place ? `${place} place in ${r.name}` : `Played in ${r.name}`;
 }
 
-/** One public deck per UTC day (3+ stars; 1+ stars and legal; or 2 stars when fewer than five decks qualify otherwise), the same for every visitor. */
+/** One public deck per Vancouver day (3+ stars; 1+ stars and legal; or 2 stars when fewer than five decks qualify otherwise), the same for every visitor. */
 async function FeaturedDeck({ another }: { another?: string }) {
   const db = getDb();
   // Legality is checked now, not from the stored flag, so a deck with a card that has left the pool never counts.
@@ -44,7 +44,8 @@ async function FeaturedDeck({ another }: { another?: string }) {
   const extra = base.length < 5 ? all.filter((d) => d.stars === 2 && !base.includes(d)) : [];
   const decks = [...base, ...extra].sort((a, b) => a.id.localeCompare(b.id));
   if (!decks.length) return null;
-  const day = Math.floor(Date.now() / 86_400_000);
+  // The day changes at midnight in Vancouver, which no longer uses daylight saving (UTC-7 all year).
+  const day = Math.floor((Date.now() - 7 * 3_600_000) / 86_400_000);
   // "Show me another" picks a random eligible deck other than the one on screen
   const others = another ? decks.filter((x) => x.id !== another) : decks;
   const pick = another

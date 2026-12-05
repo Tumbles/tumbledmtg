@@ -19,6 +19,7 @@
     "decks:split-lands": "tsx --env-file-if-exists=.env scripts/split-main-lands.ts",
     "decks:recompute-legal": "tsx --env-file-if-exists=.env scripts/recompute-legal.ts",
     "ratings:recompute": "tsx --env-file-if-exists=.env scripts/recompute-ratings.ts",
+    "legacy:precreate": "tsx --env-file-if-exists=.env scripts/precreate-legacy.ts",
     "legacy:link": "tsx --env-file-if-exists=.env scripts/link-legacy-player.ts",
     "game:mock": "tsx --env-file-if-exists=.env scripts/mock-game-server.ts"
   },

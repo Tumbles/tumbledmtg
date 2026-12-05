@@ -226,6 +226,7 @@ export function AccountPanel({ discord }: { discord: boolean }) {
   return (
     <>
       <h1>{data.user.displayUsername || data.user.username}</h1>
+      {data.user.username && <p><Link href={`/players/${data.user.username}`}>View my public profile</Link></p>}
       <table>
         <tbody>
           <tr><td className="muted">Email</td><td>{realEmail ? <>{data.user.email}{!data.user.emailVerified && " (not verified)"}</> : <span className="muted">None (optional)</span>}</td></tr>

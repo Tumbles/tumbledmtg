@@ -3,7 +3,10 @@
 # Cron: 0 3 * * * /opt/tumbledmtg/deploy/backup.sh >> /var/log/tumbledmtg-backup.log 2>&1
 set -euo pipefail
 cd "$(dirname "$0")"
-set -a; [ -f .env ] && . ./.env; set +a
+# Read only the BACKUP_ settings: the rest of .env (e.g. MAIL_FROM=Name <a@b>) is not shell syntax.
+if [ -f .env ]; then
+  while IFS= read -r line; do export "$line"; done < <(grep -E '^BACKUP_[A-Z_0-9]+=' .env)
+fi
 dir=${BACKUP_DIR:-/var/backups/tumbledmtg}
 mkdir -p "$dir"
 file="$dir/db-$(date -u +%Y%m%dT%H%M%SZ).dump"

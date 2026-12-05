@@ -201,6 +201,7 @@ export function AccountPanel({ discord }: { discord: boolean }) {
   const providers = accounts?.map((a) => a.providerId);
   const discordAccount = accounts?.find((a) => a.providerId === "discord");
   const hasPassword = providers?.includes("credential");
+  const realEmail = !data.user.email.endsWith("@discord.tumbledmtg.invalid");
   let discordControl: ReactNode = null;
   if (discord && accounts) {
     discordControl = discordAccount ? (
@@ -227,7 +228,7 @@ export function AccountPanel({ discord }: { discord: boolean }) {
       <h1>{data.user.displayUsername || data.user.username}</h1>
       <table>
         <tbody>
-          <tr><td className="muted">Email</td><td>{data.user.email}{!data.user.emailVerified && " (not verified)"}</td></tr>
+          <tr><td className="muted">Email</td><td>{realEmail ? <>{data.user.email}{!data.user.emailVerified && " (not verified)"}</> : <span className="muted">None (optional)</span>}</td></tr>
           <tr><td className="muted">Sign-in</td><td>{providers?.map((p) => (p === "credential" ? "email and password" : p)).join(", ")}</td></tr>
         </tbody>
       </table>
@@ -245,5 +246,23 @@ export function AccountPanel({ discord }: { discord: boolean }) {
         </button>
       </p>
     </>
+  );
+}
+
+/** Add or change the account's email. Optional for Discord players; it enables password reset and site emails. */
+function EmailForm({ hasEmail }: { hasEmail: boolean }) {
+  const [email, setEmail] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const { error, busy, submit } = useSubmit(
+    () => authClient.changeEmail({ newEmail: email, callbackURL: "/account" }),
+    () => setMsg(`Check ${email} for a link to verify it.`),
+  );
+  return (
+    <form onSubmit={submit} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", margin: "12px 0" }}>
+      <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={hasEmail ? "New email" : "Add an email (optional)"} aria-label="Email" required />
+      <button disabled={busy}>{hasEmail ? "Change email" : "Add email"}</button>
+      {msg && <span className="ok small">{msg}</span>}
+      {error && <span className="error small">{error}</span>}
+    </form>
   );
 }

@@ -6,6 +6,9 @@ import { getDb, schema } from "@/db";
 import { claimLegacyUser } from "./legacy-claim";
 import { sendMail } from "./mailer";
 
+/** Accounts need an email; a Discord sign-in without the email permission gets this stand-in. */
+export const placeholderEmail = (discordId: string) => `${discordId}@discord.tumbledmtg.invalid`;
+
 const discordEnabled = Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET);
 
 export const auth = betterAuth({
@@ -35,6 +38,7 @@ export const auth = betterAuth({
         },
       }
     : {},
+  user: { changeEmail: { enabled: true } },
   account: {
     // Unlinking is refused for an account's last sign-in method, so Discord can be
     // unlinked once an email/password login exists.

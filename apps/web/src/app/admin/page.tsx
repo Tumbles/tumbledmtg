@@ -2,36 +2,66 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { RoleForm } from "../components/admin-roles";
+import { StarsForm } from "../components/admin-stars";
 import { getDb } from "@/db";
+import { searchUsers } from "@/lib/admin";
 import { currentUser } from "@/lib/session";
 import { isAdmin, listStaff } from "@/lib/tournaments";
 
 export const metadata: Metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage() {
+const roleOf = (r: string | null) => ((r ?? "").includes("admin") ? "admin" : (r ?? "").includes("organiser") ? "organiser" : "");
+
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const me = await currentUser();
   const db = getDb();
   if (!(await isAdmin(db, me?.id).catch(() => false))) notFound();
-  const staff = await listStaff(db);
+  const q = ((await searchParams).q ?? "").slice(0, 100);
+  const [staff, found] = await Promise.all([listStaff(db), searchUsers(db, q)]);
   return (
     <>
       <h1>Admin</h1>
       <p><Link href="/tournaments/organise">Organise tournaments</Link></p>
+
       <h2>Organisers and admins</h2>
       <table className="deck-table">
         <tbody>
           {staff.map((s) => (
             <tr key={s.username}>
               <td><Link href={`/players/${s.username}`}>{s.name || s.username}</Link></td>
-              <td><RoleForm username={s.username!} role={(s.role ?? "").includes("admin") ? "admin" : "organiser"} /></td>
+              <td><RoleForm username={s.username!} role={roleOf(s.role) || "organiser"} /></td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="panel" style={{ maxWidth: 520, marginTop: 16 }}>
-        <h2>Give someone a role</h2>
-        <RoleForm />
+
+      <h2>Find a player</h2>
+      <form method="get" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+        <input name="q" defaultValue={q} placeholder="Username, name or email" aria-label="Search players" style={{ minWidth: 260 }} />
+        <button type="submit">Search</button>
+        {q && <Link href="/admin" className="button">Clear</Link>}
+      </form>
+      <table className="deck-table">
+        <thead><tr><th>Player</th><th>Email</th><th>Joined</th><th>Role</th></tr></thead>
+        <tbody>
+          {found.map((u) => (
+            <tr key={u.username}>
+              <td><Link href={`/players/${u.username}`}>{u.name}</Link></td>
+              <td className="muted">{u.email}</td>
+              <td className="muted">{u.joined.toISOString().slice(0, 10)}</td>
+              <td><RoleForm username={u.username} role={roleOf(u.role)} /></td>
+            </tr>
+          ))}
+          {!found.length && <tr><td colSpan={4} className="muted">No players found.</td></tr>}
+        </tbody>
+      </table>
+      {!q && <p className="muted small">Showing the newest players. Search to find others.</p>}
+
+      <div className="panel" style={{ maxWidth: 720, marginTop: 16 }}>
+        <h2>Deck stars</h2>
+        <p className="muted small">Paste a deck link to set its stars by hand. A later tournament result for that deck can recalculate them.</p>
+        <StarsForm />
       </div>
     </>
   );

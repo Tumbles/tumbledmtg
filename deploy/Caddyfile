@@ -1,7 +1,9 @@
+www.{$SITE_DOMAIN} {
+	redir https://{$SITE_DOMAIN}{uri} permanent
+}
+
 {$SITE_DOMAIN} {
 	encode zstd gzip
-	# Remove while the site is public-facing at the grand reopening.
-	header X-Robots-Tag "noindex"
 
 	# Card pictures: served from the VPS disk until an object-storage CDN is chosen.
 	handle_path /pictures/* {

@@ -240,6 +240,13 @@ export async function leagueMonths(db: Conn, now = Date.now()): Promise<string[]
   return [...new Set([leagueMonth(now), ...rows.map((r) => r.month)])].sort().reverse();
 }
 
+/** A player's runs, newest first. */
+export async function playerRuns(db: Conn, userId: string): Promise<(RunRow & { month: string })[]> {
+  const rows = await loadRuns(db, eq(leagueRun.userId, userId));
+  const months = new Map((await db.select({ id: leagueRun.id, month: leagueRun.month }).from(leagueRun).where(eq(leagueRun.userId, userId))).map((r) => [r.id, r.month]));
+  return rows.map((r) => ({ ...r, month: months.get(r.id) ?? "" })).reverse();
+}
+
 export interface PlayerLeagueRow {
   month: string;
   place: number;

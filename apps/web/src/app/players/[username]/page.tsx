@@ -6,8 +6,8 @@ import { getFormat } from "@tbld/rules";
 import { PlayButton, PlayShell } from "../../components/play/play-menu";
 import { getDb } from "@/db";
 import { deck, user } from "@/db/schema";
-import { monthLabel, playerLeagues } from "@/lib/leagues";
-import { displayName, matchHistory } from "@/lib/play";
+import { monthLabel, playerLeagues, playerRuns } from "@/lib/leagues";
+import { displayName } from "@/lib/play";
 import { PLAY_FORMATS } from "@/lib/play-config";
 import { playerRatings } from "@/lib/ratings";
 import { placeLabel } from "@/lib/tournament-config";
@@ -34,9 +34,9 @@ export default async function PlayerPage({ params }: { params: Params }) {
   if (!u) notFound();
   const me = await currentUser();
   const db = getDb();
-  const history = await matchHistory(db, u.id);
   const results = await placings(db, u.id).catch(() => []);
   const ratings = await playerRatings(db, u.id, PLAY_FORMATS).catch(() => []);
+  const runs = await playerRuns(db, u.id).catch(() => []);
   const leagues = await playerLeagues(db, u.id).catch(() => []);
   const decks = await db.select({ id: deck.id, name: deck.name, format: deck.format }).from(deck)
     .where(and(eq(deck.ownerId, u.id), eq(deck.visibility, "public"), isNull(deck.deletedAt))).orderBy(deck.name);
@@ -54,30 +54,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
           <PlayButton spec={{ kind: "challenge", username: u.username!, name: u.name }}>Challenge</PlayButton>
         </PlayShell>
       )}
-      <h2>Matches</h2>
-      {history.length ? (
-        <table className="deck-table">
-          <tbody>
-            {history.map((h) => (
-              <tr key={h.id}>
-                <td className="muted">{h.createdAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</td>
-                <td>vs {h.opponentUsername ? <Link href={`/players/${h.opponentUsername}`}>{h.opponent}</Link> : h.opponent}</td>
-                <td>
-                  {getFormat(h.format).name} · Bo{h.bestOf}
-                  {h.tournamentName ? <> · <Link href={`/tournaments/${h.tournamentId}`}>{h.tournamentName}</Link>{h.challongeUrl && <> (<a href={h.challongeUrl} rel="noopener">Challonge</a>)</>}</> : h.source === "league" ? " · League" : h.source === "queue" ? " · Ranked" : ""}
-                </td>
-                <td>
-                  <Link href={`/matches/${h.id}`}>
-                    {h.status === "finished" ? `${h.result === "win" ? "Won" : h.result === "loss" ? "Lost" : "Draw"} ${h.gamesWon}–${h.opponentGames}`
-                      : h.status === "aborted" ? "No result" : "In progress"}
-                  </Link>
-                  {h.shownAfter !== null && h.shownBefore !== null && <span className="muted"> · {h.shownBefore} → {h.shownAfter} ({h.shownAfter - h.shownBefore >= 0 ? "+" : ""}{h.shownAfter - h.shownBefore})</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : <p className="muted">No matches yet.</p>}
+      <p><Link href={`/players/${u.username}/matches`} className="button">Match history</Link></p>
       {results.length > 0 && (
         <>
           <h2>Tournaments</h2>
@@ -96,9 +73,27 @@ export default async function PlayerPage({ params }: { params: Params }) {
           </table>
         </>
       )}
+      {runs.length > 0 && (
+        <>
+          <h2>League runs</h2>
+          <table className="deck-table">
+            <thead><tr><th>Month</th><th>Record</th><th>Deck</th><th /></tr></thead>
+            <tbody>
+              {runs.map((r) => (
+                <tr key={r.id}>
+                  <td><Link href={`/league/${r.month}`}>{monthLabel(r.month)}</Link></td>
+                  <td>{r.wins}–{r.losses}{r.status === "active" && <span className="muted"> · in progress</span>}</td>
+                  <td>{r.status === "ended" ? <Link href={`/decks/${r.deckId}?v=${r.versionNo}`}>{r.deckName}</Link> : <span className="muted">Hidden until the run ends</span>}</td>
+                  <td>{r.trophy && <span title="5–0 run">🏆</span>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
       {leagues.length > 0 && (
         <>
-          <h2>League</h2>
+          <h2>League standings</h2>
           <table className="deck-table">
             <thead><tr><th>Month</th><th>Place</th><th>Points</th><th>Runs</th><th /></tr></thead>
             <tbody>

@@ -15,26 +15,17 @@ Plan: [docs/architecture.md](docs/architecture.md). Where the build stands: [doc
 | `content/rules` | Rules pages as Markdown |
 | `deploy` | Dockerfile, Compose, Caddy, backup script |
 
-## Develop
+## Making changes
 
-Needs Node 22, pnpm 10 and Postgres 16.
-
-```sh
-pnpm install
-createdb tumbledmtg && createdb tumbledmtg_test      # or any two databases
-cp .env.example apps/web/.env                        # edit DATABASE_URL, BETTER_AUTH_SECRET
-pnpm db:migrate
-pnpm dev                                             # http://localhost:3000
-```
-
-Without `CARDS_JSON` the site uses the 24-card fixture. To give the fixture's decks card IDs and basic-land arts in dev: `pnpm cards:import --cards packages/cards/fixtures/sample-cards.json --pictures packages/cards/fixtures/pictures` (paths from `apps/web`: prefix `../../`). Online play needs a game server: `pnpm --filter @tbld/web game:mock` runs a stand-in on port 8091 (set `GAME_SERVER_URL=http://localhost:8091` and `GAME_SERVER_SECRET`). With no `SMTP_URL`, verification and reset emails are printed in the server log. Discord sign-in appears when `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET` are set (redirect URI: `<BETTER_AUTH_URL>/api/auth/callback/discord`).
+There is one site: the live one at https://185.249.96.54.sslip.io (tumbledmtg.com once its DNS points at the server). There is no copy of it on the PC; changes are made in this repository and deployed.
 
 ```sh
-TEST_DATABASE_URL=postgres://…/tumbledmtg_test pnpm test   # database tests are skipped without it; they wipe that database
-pnpm typecheck
+pnpm typecheck                     # before committing
 ```
 
-Change the database schema: edit `apps/web/src/db/schema/*.ts` (not `auth.ts`, which `auth generate` writes), run `pnpm db:generate`, commit the new file in `apps/web/drizzle`.
+Commit to `main` and push, then deploy: `ssh -i ~/.ssh/tumbledmtg deploy@185.249.96.54`, `cd /opt/tumbledmtg && git pull`, `cd deploy && docker compose up -d --build web`. The database tests run in CI (`.github/workflows/ci.yml`).
+
+Change the database schema: edit `apps/web/src/db/schema/*.ts` (not `auth.ts`, which `auth generate` writes), run `pnpm db:generate`, commit the new file in `apps/web/drizzle`; the web container applies it on start.
 
 ## Card data
 

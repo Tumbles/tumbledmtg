@@ -17,7 +17,7 @@ Spec: [spec-tournaments.md](spec-tournaments.md) (agreed 2026-11-29). Contract: 
 
 `pnpm typecheck`, `pnpm test` (94 tests) and `pnpm build` pass. Driven in Chromium with Playwright against `next dev` and the stand-in game server: an organiser created a tournament, four players registered (one through the dialog) and were checked in, the timer started it, round 1 matches were created and shown in the play menu ("Go to match"), the matches were finished through the events endpoint, round 2 (final and 3rd place) was paired 2 minutes later, and the finished page, the schedule, a profile and an old tournament page showed the right places and stars.
 
-## Try it on localhost:3000
+## Try it on the live site
 
 1. `pnpm --filter @tbld/web game:mock` and `pnpm dev` (the env from [handoff-step-3.md](handoff-step-3.md)).
 2. Make yourself an organiser: `update "user" set role = 'organiser' where username = '<you>';`

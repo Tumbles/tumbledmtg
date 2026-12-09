@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { search } from "@tbld/search";
+import { artLabel } from "@tbld/rules";
 import { CardArt } from "../components/card-art";
 import { HoverArea } from "../components/hover";
 import { realBack } from "../components/decks/stacks";
@@ -21,8 +22,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const { q: qParam, page: pageParam } = await searchParams;
   const q = qParam ?? "";
   const result = search(getPool().index, qParam === undefined ? DEFAULT_QUERY : q);
-  // Basic lands list every art, one tile each.
-  const tiles = result.cards.flatMap((c) => (c.basicVersions?.length ? [...new Set(c.basicVersions.map((v) => v.picture))].map((picture) => ({ ...c, picture })) : [c]));
+  // Basic lands list one tile per art number, in number order. When art was replaced the old picture stays on the card for old decks; the newest picture is shown.
+  const tiles = result.cards.flatMap((c) => {
+    if (!c.basicVersions?.length) return [{ ...c, artNo: null as number | null }];
+    const byNo = new Map<number, string | null>();
+    c.basicVersions.forEach((v, i) => byNo.set(Number(artLabel(v.pictureFile, i)), v.picture));
+    return [...byNo.entries()].sort((x, y) => x[0] - y[0]).map(([artNo, picture]) => ({ ...c, picture, artNo }));
+  });
   const pages = Math.max(1, Math.ceil(tiles.length / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number.parseInt(pageParam ?? "1", 10) || 1));
   const shown = tiles.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -49,8 +55,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       {pager}
       <HoverArea className="grid">
         {shown.map((c) => (
-          <Link key={`${c.name}:${c.picture}`} href={`/card/${encodeURIComponent(c.name)}`} className="tile" {...(realBack(c) && cardPictureUrl(c.picture) ? { "data-name": c.name, "data-pic": cardPictureUrl(c.picture)!, "data-pic2": realBack(c)! } : {})}>
+          <Link key={`${c.name}:${c.artNo ?? c.picture}`} href={`/card/${encodeURIComponent(c.name)}`} className="tile" {...(realBack(c) && cardPictureUrl(c.picture) ? { "data-name": c.name, "data-pic": cardPictureUrl(c.picture)!, "data-pic2": realBack(c)! } : {})}>
             {cardPictureUrl(c.picture) ? <SearchPic src={cardPictureUrl(c.picture)!} alt={c.name} /> : <CardArt name={c.name} picture={c.picture} />}
+            {c.artNo !== null && <b className="artno">{c.artNo}</b>}
             {c.status !== "implemented" && <div className="watermark">Not yet scripted</div>}
           </Link>
         ))}

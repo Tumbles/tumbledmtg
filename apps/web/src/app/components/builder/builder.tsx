@@ -619,7 +619,14 @@ function BasicsWindow({ cards, pic, startDrag, endDrag, onAdd, onClose }: {
     return () => document.removeEventListener("mousedown", h);
   }, [onClose]);
   const c = basics[tab];
-  const arts = c ? (c.basicVersions?.length ? c.basicVersions : [{ picture: c.picture, pictureFile: c.pictureFile }]) : [];
+  // One tile per art number, in number order. When art was replaced the old picture stays on the card for old decks; the newest one is shown.
+  const arts = useMemo(() => {
+    if (!c) return [];
+    const all = c.basicVersions?.length ? c.basicVersions : [{ picture: c.picture, pictureFile: c.pictureFile }];
+    const byNo = new Map<string, { picture: string | null | undefined; pictureFile: string | null | undefined; no: number }>();
+    all.forEach((v, i) => { const l = artLabel(v.pictureFile, i); byNo.set(l, { ...v, no: Number(l) }); });
+    return [...byNo.values()].sort((x, y) => x.no - y.no);
+  }, [c]);
   return (
     <div ref={ref} className="basics-window" role="dialog" aria-label="Basic lands">
       <header>
@@ -634,13 +641,14 @@ function BasicsWindow({ cards, pic, startDrag, endDrag, onAdd, onClose }: {
         {!c && <p className="muted">Loading…</p>}
         {c && arts.map((a, i) => {
           const src = pic(a.picture);
-          const label = `${c.name} ${artLabel(a.pictureFile, i)}`;
+          const label = `${c.name} ${a.no}`;
           return (
             <div key={a.picture ?? i} className="art" draggable title="Double-click or drag into the deck"
               onDragStart={(e) => startDrag({ kind: "art", name: c.name, art: a.picture ?? null }, e)} onDragEnd={endDrag}
               onDoubleClick={() => onAdd(c, a.picture ?? null)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {src ? <img src={src} alt={label} loading="lazy" draggable={false} /> : <div className="nopic">{c.name}</div>}
+              <b className="artno">{a.no}</b>
               <span>{label}</span>
             </div>
           );

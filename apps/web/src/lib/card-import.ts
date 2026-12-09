@@ -10,6 +10,11 @@ export interface ImportOptions {
   source: "import" | "backfill";
   /** { oldName: newName }. Without an entry, a renamed card starts a new history. */
   renames?: Record<string, string>;
+  /**
+   * The card names this import may change (a card patch's cards). When given, a card outside it that would get a new
+   * version, or be added, stops the import and nothing is written (the website's card list is the master copy).
+   */
+  allow?: ReadonlySet<string>;
 }
 
 export interface ImportResult {
@@ -59,6 +64,9 @@ export async function importCards(db: Db, cards: readonly SiteCard[], opts: Impo
       let row = byName.get(c.name);
       const prev = row ? latest.get(row.id) : undefined;
       const decision = decideVersion(prev, c);
+      if (opts.allow && decision !== "unchanged" && !opts.allow.has(c.name.toLowerCase())) {
+        throw new Error(`STOPPED, nothing was written: ${c.name} is not in this card patch but would ${decision === "new-card" ? "be added" : "change"}.`);
+      }
 
       if (!row) {
         const [created] = await tx.insert(card).values({ name: c.name, ...meta }).returning();

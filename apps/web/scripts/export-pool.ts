@@ -1,5 +1,6 @@
 /**
- * Usage: pnpm cards:export --forge <TBLD_forge dir> --out <cards.json> [--verify-output <file>] [--java <java>]
+ * Usage: pnpm cards:export --forge <TBLD_forge dir> --out <cards.json> [--verify-output <file>] [--java <java>] [--pool <dir>]
+ * --pool: read cards.txt and tokens.txt from this folder instead of the forge's pool (the card patch's dry run).
  * Writes `cards.json` from the pool that TBLD_forge keeps (forge-gui/res/tbld/pool and /pics). Read-only on TBLD_forge.
  * Each card's status comes from `java tbld-pool/TbldPool.java verify --list ""` (run here unless --verify-output
  * names a saved copy of its output). Then: pnpm cards:import --cards <cards.json> --pictures <forge>/forge-gui/res/tbld/pics
@@ -17,11 +18,12 @@ const { values } = parseArgs({
     out: { type: "string" },
     "verify-output": { type: "string" },
     java: { type: "string", default: process.env.JAVA ?? "java" },
+    pool: { type: "string" },
   },
 });
 if (!values.forge || !values.out) throw new Error("--forge and --out are required");
 const forge = resolve(values.forge);
-const poolDir = join(forge, "forge-gui/res/tbld/pool");
+const poolDir = values.pool ? resolve(values.pool) : join(forge, "forge-gui/res/tbld/pool");
 const picsDir = join(forge, "forge-gui/res/tbld/pics");
 
 const verifyText = values["verify-output"]

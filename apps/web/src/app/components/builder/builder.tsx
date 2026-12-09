@@ -649,7 +649,6 @@ function BasicsWindow({ cards, pic, startDrag, endDrag, onAdd, onClose }: {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {src ? <img src={src} alt={label} loading="lazy" draggable={false} /> : <div className="nopic">{c.name}</div>}
               <b className="artno">{a.no}</b>
-              <span>{label}</span>
             </div>
           );
         })}

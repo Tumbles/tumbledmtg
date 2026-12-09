@@ -6,6 +6,7 @@ import { deck, deckVersion, leagueRun, match, matchGame, matchPlayer, openGame, 
 import { findCard } from "./cards";
 import { eventsUrl, gameServer, siteUrl, type GameDeckCard } from "./game-server";
 import { afterLeagueMatch, joinLeagueQueue, myRun, type MyRun } from "./leagues";
+import { maintenance } from "./maintenance";
 import { isAway, onlineIds, playChanged } from "./play-bus";
 import { AWAY_MS, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS } from "./play-config";
 import { READY_SECONDS } from "./tournament-config";
@@ -89,7 +90,14 @@ export async function activeMatchId(db: Conn, userId: string): Promise<string | 
   return row?.id ?? null;
 }
 
+/** New games can't start while a card update is being put live. */
+export function assertNotPaused() {
+  const m = maintenance();
+  if (m) throw new PlayError(m, 503);
+}
+
 export async function assertFree(db: Conn, userId: string) {
+  assertNotPaused();
   if (await activeMatchId(db, userId)) throw new PlayError("Finish your current match first.", 409);
 }
 
@@ -112,6 +120,7 @@ export interface MatchSpec {
 
 /** Records a match and clears both players' other open games and queue entries. Call `sendMatch` after the transaction. */
 export async function recordMatch(tx: Tx, spec: MatchSpec, seats: Seat[]): Promise<string> {
+  assertNotPaused();
   const id = newId();
   const ids = seats.map((s) => s.userId);
   const names = new Map((await tx.select({ id: user.id, name: displayName }).from(user).where(inArray(user.id, ids))).map((r) => [r.id, r.name]));
@@ -387,6 +396,8 @@ export interface PlayState {
   games: OpenGameView[];
   /** Upcoming and running tournaments, and the viewer's part in them. */
   tournaments: TournamentStrip[];
+  /** While a card update pauses new games: what to tell players. */
+  maintenance?: string | null;
   me: null | {
     id: string;
     username: string | null;
@@ -418,7 +429,8 @@ export async function playState(db: Db, viewerId: string | null): Promise<PlaySt
     : isNull(openGame.invitedId);
   const games = await openGameViews(db, and(eq(openGame.status, "open"), visible));
   const tournaments = await tournamentStrip(db, viewerId);
-  if (!viewerId) return { online, queues, playing, games, tournaments, me: null };
+  const paused = maintenance();
+  if (!viewerId) return { online, queues, playing, games, tournaments, maintenance: paused, me: null };
 
   const [q] = await db.select().from(queueEntry).where(eq(queueEntry.userId, viewerId));
   const [u] = await db.select({ username: user.username }).from(user).where(eq(user.id, viewerId));
@@ -430,7 +442,7 @@ export async function playState(db: Db, viewerId: string | null): Promise<PlaySt
       .where(and(eq(match.id, mid), or(isNull(matchPlayer.userId), ne(matchPlayer.userId, viewerId))));
     current = { id: mid, status: row?.status ?? "starting", opponent: row?.opponent ?? "?" };
   }
-  return { online, queues, playing, games, tournaments, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current, leagueRun: await myRun(db, viewerId), ratings: await playerRatings(db, viewerId, [...new Set(QUEUES.filter((x) => x.rated).map((x) => x.format))]) } };
+  return { online, queues, playing, games, tournaments, maintenance: paused, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current, leagueRun: await myRun(db, viewerId), ratings: await playerRatings(db, viewerId, [...new Set(QUEUES.filter((x) => x.rated).map((x) => x.format))]) } };
 }
 
 export interface MatchView {

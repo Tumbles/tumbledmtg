@@ -5,6 +5,7 @@ import type { Db } from "@/db";
 import { deck, deckVersion, legacyUser, match, matchGame, matchPlayer, tournament, tournamentPlayer, tournamentRound, tournamentTemplate, user } from "@/db/schema";
 import { gameServer } from "./game-server";
 import * as P from "./pairing";
+import { maintenance } from "./maintenance";
 import { displayName, PlayError, recordMatch, sendMatch, usableDeck, type Tx } from "./play";
 import { playChanged } from "./play-bus";
 import { PLAY_FORMATS } from "./play-config";
@@ -421,7 +422,7 @@ const g = globalThis as unknown as { tournamentTicking?: boolean };
 
 /** Creates weekly tournaments, starts tournaments, pairs rounds and finishes tournaments that are due. */
 export async function tournamentTick(db: Db, now = Date.now()): Promise<void> {
-  if (g.tournamentTicking) return;
+  if (g.tournamentTicking || maintenance()) return; // no new rounds while a card update pauses new games
   g.tournamentTicking = true;
   try {
     await ensureOwnerAdmin(db).catch((e) => console.error("owner admin", e));

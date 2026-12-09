@@ -330,6 +330,7 @@ function Menu({ initial, signedIn }: { initial: PlayState; signedIn: boolean }) 
         <span className="spacer" />
         {s.me?.username && <Link className="small" href={`/players/${s.me.username}`}>Your matches</Link>}
       </div>
+      {s.maintenance && <div className="maintenance-banner" role="alert"><b>Card update in progress</b><span>{s.maintenance}</span></div>}
       <Notices s={s} />
       <div className="play-grid">
         <div className="col main">

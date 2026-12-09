@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { deck, deckVersion, leagueRun, match, matchPlayer, queueEntry, user } from "@/db/schema";
+import { maintenance } from "./maintenance";
 import { meetingsOf, pairWaiting } from "./league-pairing";
 import { assertFree, displayName, PlayError, recordMatch, sendMatch, usableDeck, type Seat, type Tx } from "./play";
 import { playChanged } from "./play-bus";
@@ -121,6 +122,7 @@ async function pairQueue(tx: Tx, now: number): Promise<{ ids: string[]; byUser: 
 
 /** Closes the runs of past months (not those with a match in progress), then pairs the queue, which repeat matches wait on. */
 export async function leagueTick(db: Db, now = Date.now()): Promise<void> {
+  if (maintenance()) return;
   await closeDueRuns(db, now);
   const created = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"queue:" + LEAGUE_QUEUE.id}))`);

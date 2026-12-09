@@ -210,3 +210,5 @@ input[type=datetime-local], input[type=time], input[type=number], select { backg
 .featured-another { font-size: 13px; padding: 4px 10px; margin-left: 8px; }
 .home-divider { border: 0; height: 1px; margin: 56px 0; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: .45; }
 .featured > h2 { font-size: 28px; }
+.maintenance-banner { display: flex; flex-direction: column; gap: 6px; text-align: center; background: #5a3a00; border: 3px solid #ffb020; color: #fff; border-radius: 10px; padding: 22px 18px; margin: 14px 0; font-size: 1.15rem; }
+.maintenance-banner b { font-size: 1.9rem; color: #ffd070; }

@@ -1,5 +1,6 @@
 import { getDb } from "@/db";
 import { playState, sweepAway } from "@/lib/play";
+import { maintenance } from "@/lib/maintenance";
 import { join, leave, subscribe } from "@/lib/play-bus";
 import { currentUser } from "@/lib/session";
 
@@ -28,12 +29,16 @@ export async function GET(req: Request) {
         if (json !== last && json !== "null") write(`data: ${(last = json)}\n\n`);
       };
       const unsubscribe = subscribe(() => void (timer ??= setTimeout(send, 150)));
+      // A card update starts and ends outside the app, so look for it here
+      let paused = maintenance();
+      const watch = setInterval(() => { const now = maintenance(); if (now !== paused) { paused = now; void send(); } }, 3000);
       const keepAlive = setInterval(() => write(": keep-alive\n\n"), 25_000);
       stop = () => {
         if (closed) return;
         closed = true;
         unsubscribe();
         clearInterval(keepAlive);
+        clearInterval(watch);
         clearTimeout(timer);
         if (me) leave(me.id);
         try { controller.close(); } catch {}

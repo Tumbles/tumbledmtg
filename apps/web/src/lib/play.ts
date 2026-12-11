@@ -70,9 +70,10 @@ export function gameDeck(format: string, entries: readonly StoredEntry[]): { mai
     const versions = findCard(e.name)?.basicVersions;
     const i = e.art && versions ? versions.findIndex((v) => v.picture === e.art) : -1;
     const art = i >= 0 ? Number(artLabel(versions![i]!.pictureFile, i)) : undefined;
-    const same = list.find((c) => c.name === e.name && c.art === art);
+    const name = e.name.replace(/_/g, " // "); // the engine names a split card "Fire // Ice"; the pool says "Fire_Ice"
+    const same = list.find((c) => c.name === name && c.art === art);
     if (same) same.count += e.count;
-    else list.push(art === undefined ? { name: e.name, count: e.count } : { name: e.name, count: e.count, art });
+    else list.push(art === undefined ? { name, count: e.count } : { name, count: e.count, art });
   }
   return out;
 }

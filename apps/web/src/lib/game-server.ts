@@ -97,7 +97,25 @@ class HttpGameServer implements GameServerClient {
   deleteMatch(id: string) { return this.call("DELETE", `/internal/matches/${encodeURIComponent(id)}`); }
 }
 
-const g = globalThis as unknown as { gameServer?: GameServerClient };
+/** Matches in progress on the game server (its /internal/health), or null when it can't be reached. Tests replace it with `setGameServerCount`. */
+export async function gameServerMatchCount(): Promise<number | null> {
+  if (g.matchCount) return g.matchCount();
+  const url = process.env.GAME_SERVER_URL?.replace(/\/$/, "");
+  if (!url) return null;
+  try {
+    const res = await fetch(`${url}/internal/health`, { headers: { authorization: `Bearer ${secret()}` }, signal: AbortSignal.timeout(5_000) });
+    if (!res.ok) return null;
+    const n = ((await res.json()) as { matches?: unknown }).matches;
+    return typeof n === "number" ? n : null;
+  } catch {
+    return null;
+  }
+}
+export function setGameServerCount(f: (() => Promise<number | null>) | undefined) {
+  g.matchCount = f;
+}
+
+const g = globalThis as unknown as { gameServer?: GameServerClient; matchCount?: () => Promise<number | null> };
 
 /** The configured game server. Tests replace it with `setGameServer`. */
 export function gameServer(): GameServerClient {

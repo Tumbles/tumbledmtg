@@ -1,11 +1,11 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { artLabel, FORMATS, getFormat, validate, type StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
 import { deck, deckVersion, leagueRun, match, matchGame, matchPlayer, openGame, queueEntry, tournament, user } from "@/db/schema";
 import { findCard } from "./cards";
 import { listPublicDecksRanked } from "./decks";
-import { eventsUrl, gameServer, siteUrl, type GameDeckCard } from "./game-server";
+import { eventsUrl, gameServer, gameServerMatchCount, siteUrl, type GameDeckCard } from "./game-server";
 import { afterLeagueMatch, joinLeagueQueue, myRun, type MyRun } from "./leagues";
 import { maintenance } from "./maintenance";
 import { isAway, onlineIds, playChanged } from "./play-bus";
@@ -435,6 +435,20 @@ export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
   }
   playChanged();
   return true;
+}
+
+/**
+ * The game server keeps matches in memory, so a restart loses them. When it reports no match in progress, every match the
+ * site still has as starting or playing (older than a minute, so a late final event can arrive) is over: it is closed with
+ * no result, so the player's page stops showing it as in progress. Returns how many were closed.
+ */
+export async function closeLostMatches(db: Db, now = new Date()): Promise<number> {
+  if ((await gameServerMatchCount()) !== 0) return 0;
+  const closed = await db.update(match).set({ status: "aborted", endReason: "abandoned", finishedAt: now })
+    .where(and(inArray(match.status, ["starting", "playing"]), lt(match.createdAt, new Date(now.getTime() - 60_000))))
+    .returning({ id: match.id });
+  if (closed.length) playChanged();
+  return closed.length;
 }
 
 // ── Views ────────────────────────────────────────────────────────────────

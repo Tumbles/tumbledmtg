@@ -43,7 +43,31 @@ function dailyIndex(day: number, n: number): number {
   return (day * step) % n;
 }
 
-/** One public deck per Vancouver day (3+ stars; 1+ stars and legal; or 2 stars when fewer than five decks qualify otherwise), the same for every visitor. */
+type Pickable = { id: string };
+
+/** The deck for a day: about one day in four draws from the fallback pool, the rest from the main pool; a deck shown in the last four days is skipped. */
+function dailyPick<T extends Pickable>(day: number, main: T[], extra: T[]): T {
+  const poolFor = (d: number) => {
+    const h = Math.imul(d ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
+    const fallbackDay = (h >>> 13) % 4 === 0;
+    return (fallbackDay && extra.length) || !main.length ? extra : main;
+  };
+  const naive = (d: number) => { const p = poolFor(d); return p[dailyIndex(d, p.length)]!; };
+  const recent = new Set([1, 2, 3, 4].map((k) => naive(day - k).id));
+  const first = naive(day);
+  if (!recent.has(first.id)) return first;
+  // Rolled a recent deck: take the next unused one in the same pool, then in the other pool; fallback pool only as a last resort.
+  const p = poolFor(day);
+  const order = [...p, ...(p === main ? extra : main)];
+  const start = Math.max(0, p.indexOf(first));
+  for (let i = 1; i < order.length; i++) {
+    const c = order[(start + i) % order.length]!;
+    if (!recent.has(c.id)) return c;
+  }
+  return first;
+}
+
+/** One public deck per Vancouver day (3+ stars; or 1-2 stars and legal with current card versions; about one day in four any 2-star deck instead), the same for every visitor. */
 async function FeaturedDeck({ another }: { another?: string }) {
   const db = getDb();
   // Legality is checked now, not from the stored flag, so a deck with a card that has left the pool never counts.
@@ -53,9 +77,10 @@ async function FeaturedDeck({ another }: { another?: string }) {
   const weak = all.filter((d) => d.stars >= 1 && d.stars < 3 && validate(getFormat(d.format), d.entries, findCard).legal);
   const info = await versionInfo(db, weak.flatMap((d) => d.entries)).catch(() => null);
   const base = [...strong, ...(info ? weak.filter((d) => d.entries.every((e) => typeof e.cardVersionId !== "number" || info.get(e.cardVersionId)?.current !== false)) : [])];
-  // With fewer than five such decks, any 2-star deck also counts, legal or not.
-  const extra = base.length < 5 ? all.filter((d) => d.stars === 2 && !base.includes(d)) : [];
-  const decks = [...base, ...extra].sort((a, b) => a.id.localeCompare(b.id));
+  // The fallback pool: any other 2-star deck, legal or not.
+  const extra = all.filter((d) => d.stars === 2 && !base.includes(d)).sort((a, b) => a.id.localeCompare(b.id));
+  const main = base.sort((a, b) => a.id.localeCompare(b.id));
+  const decks = [...main, ...extra];
   if (!decks.length) return null;
   // The day changes at midnight in Vancouver, which no longer uses daylight saving (UTC-7 all year).
   const day = Math.floor((Date.now() - 7 * 3_600_000) / 86_400_000);
@@ -63,7 +88,7 @@ async function FeaturedDeck({ another }: { another?: string }) {
   const others = another ? decks.filter((x) => x.id !== another) : decks;
   const pick = another
     ? (others.length ? others : decks)[Math.floor(Math.random() * (others.length || decks.length))]!
-    : decks[dailyIndex(day, decks.length)]!;
+    : dailyPick(day, main, extra);
   const d = await getDeck(db, pick.id, null).catch(() => null);
   if (!d) return null;
   const source = await starSource(db, d.id);

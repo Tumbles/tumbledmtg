@@ -58,6 +58,7 @@ Every call carries `Authorization: Bearer <GAME_SERVER_SECRET>`. Anything else g
 - `disconnectSeconds`: a player who is disconnected this long in a row loses the match (`disconnect`). A player who never connects counts as disconnected from the moment the match is created, or from the end of the ready countdown when there is one. If no player has connected after this long, the match ends with no result (`abandoned`).
 - `deck`: card names as in the site's card data (`cards.json`, from `TbldPool export-site`). `art` is a basic land's version number (`Mountain|TBLD|69`); without it, use the default version. The site only sends decks that are legal and contain only implemented cards.
 - `returnUrl`: the client's "back to the site" link after the match.
+- Play vs AI (site source `ai`, unrated, no clock): a player may have `"ai": true` and no `userId`. Forge's AI plays that seat with its deck; it has no seat token, never disconnects, never sideboards, and the match starts as soon as the person connects. At least one player must be a person.
 - Who plays first is the game server's choice (random for game 1; in best of 3, the loser of the previous game chooses, or plays first if choosing isn't built yet).
 
 Responses: `201` created; `200` if a match with this ID already exists (the call is idempotent); `400` `{ "error": "…", "unknownCards": ["…"] }` when a deck names a card the server doesn't have; `503` when the server takes no more matches. On anything but 200/201 the site marks the match aborted and shows the players that it couldn't start.

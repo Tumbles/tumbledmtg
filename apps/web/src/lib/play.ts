@@ -4,6 +4,7 @@ import { artLabel, FORMATS, getFormat, validate, type StoredEntry } from "@tbld/
 import type { Db } from "@/db";
 import { deck, deckVersion, leagueRun, match, matchGame, matchPlayer, openGame, queueEntry, tournament, user } from "@/db/schema";
 import { findCard } from "./cards";
+import { listPublicDecksRanked } from "./decks";
 import { eventsUrl, gameServer, siteUrl, type GameDeckCard } from "./game-server";
 import { afterLeagueMatch, joinLeagueQueue, myRun, type MyRun } from "./leagues";
 import { maintenance } from "./maintenance";
@@ -149,7 +150,9 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
     await gameServer().createMatch({
       matchId: id, format: m.format, bestOf: m.bestOf, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
       readySeconds: m.source === "tournament" ? READY_SECONDS : null, sideboardSeconds: m.bestOf > 1 ? SIDEBOARD_SECONDS : null,
-      players: players.map((p) => ({ seat: p.seat, userId: p.userId!, name: p.name, deck: gameDeck(m.format, p.entries) })),
+      players: players.map((p) => m.source === "ai" && p.userId === null
+        ? { seat: p.seat, ai: true, name: p.name, deck: gameDeck(m.format, p.entries) }
+        : { seat: p.seat, userId: p.userId!, name: p.name, deck: gameDeck(m.format, p.entries) }),
       eventsUrl: eventsUrl(), returnUrl: `${siteUrl()}/matches/${id}`,
     });
   } catch (e) {
@@ -164,7 +167,7 @@ export async function cancelMatch(db: Db, userId: string, id: string): Promise<v
   const [row] = await db.select({ status: match.status, source: match.source }).from(match)
     .innerJoin(matchPlayer, eq(matchPlayer.matchId, match.id)).where(and(eq(match.id, id), eq(matchPlayer.userId, userId)));
   if (!row) throw new PlayError("Not your match.", 404);
-  if (row.status !== "starting" || row.source !== "custom") throw new PlayError("This match can't be cancelled now.", 409);
+  if (row.status !== "starting" || (row.source !== "custom" && row.source !== "ai")) throw new PlayError("This match can't be cancelled now.", 409);
   await db.update(match).set({ status: "aborted", endReason: "cancelled", finishedAt: new Date() }).where(and(eq(match.id, id), eq(match.status, "starting")));
   await gameServer().deleteMatch(id).catch((e) => console.error("delete match", id, e));
   playChanged();
@@ -175,7 +178,7 @@ export async function concedeMatch(db: Db, userId: string, id: string): Promise<
   const [row] = await db.select({ status: match.status, source: match.source, seat: matchPlayer.seat }).from(match)
     .innerJoin(matchPlayer, eq(matchPlayer.matchId, match.id)).where(and(eq(match.id, id), eq(matchPlayer.userId, userId)));
   if (!row) throw new PlayError("Not your match.", 404);
-  if (!ACTIVE.includes(row.status) || !["queue", "league"].includes(row.source)) throw new PlayError("This match can't be conceded now.", 409);
+  if (!ACTIVE.includes(row.status) || !["queue", "league", "ai"].includes(row.source)) throw new PlayError("This match can't be conceded now.", 409);
   const [other] = await db.select({ seat: matchPlayer.seat }).from(matchPlayer).where(and(eq(matchPlayer.matchId, id), ne(matchPlayer.seat, row.seat)));
   if (!other) throw new PlayError("This match has no opponent.", 409);
   await applyEvent(db, { type: "match_ended", matchId: id, winnerSeat: other.seat, reason: "concede" });
@@ -254,6 +257,52 @@ export async function joinOpenGame(db: Db, userId: string, id: string, input: { 
   });
   await sendMatch(db, matchId);
   return matchId;
+}
+
+// ── Play vs AI ───────────────────────────────────────────────────────────
+
+/** The AI's name in matches against it. */
+export const AI_NAME = "Forge AI";
+
+export interface AiGameInput {
+  deckId: string;
+  /** The deck the AI plays: one of the player's decks or a public deck; empty for a random public deck. */
+  aiDeckId?: string;
+  bestOf: number;
+}
+
+/** A random public deck that can be played online, for the AI. */
+async function randomPublicDeck(db: Db, userId: string, format: string): Promise<UsableDeck> {
+  const all = await listPublicDecksRanked(db, userId, [format]);
+  const ok = all.filter((d) => { const v = validate(getFormat(format), d.entries, findCard); return v.legal && v.playableOnline; });
+  const pick = ok[Math.floor(Math.random() * ok.length)];
+  if (!pick) throw new PlayError("No public deck can be played online yet. Choose a deck for the AI.");
+  return usableDeck(db, userId, pick.id, format, true);
+}
+
+/**
+ * Starts an unrated match against Forge's AI (seat 2, no user): it never counts for ratings or leagues,
+ * has no clock, and the player can cancel or concede it. Returns the match ID.
+ */
+export async function startAiMatch(db: Db, userId: string, input: AiGameInput): Promise<string> {
+  const format = PLAY_FORMATS[0];
+  if (input.bestOf !== 1 && input.bestOf !== 3) throw new PlayError("Best of 1 or 3.");
+  await assertFree(db, userId);
+  const mine = await usableDeck(db, userId, input.deckId, format, true);
+  const ai = input.aiDeckId ? await usableDeck(db, userId, input.aiDeckId, format, true) : await randomPublicDeck(db, userId, format);
+  const id = newId();
+  await db.transaction(async (tx) => {
+    const [me] = await tx.select({ name: displayName }).from(user).where(eq(user.id, userId));
+    await tx.insert(match).values({ id, format, bestOf: input.bestOf, clock: "none", source: "ai", rated: false, status: "starting" });
+    await tx.insert(matchPlayer).values([
+      { matchId: id, seat: 1, userId, name: me?.name ?? "?", deckId: mine.deckId, deckVersionId: mine.versionId },
+      { matchId: id, seat: 2, userId: null, name: AI_NAME, deckId: ai.deckId, deckVersionId: ai.versionId },
+    ]);
+    await tx.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.status, "open"), eq(openGame.hostId, userId)));
+    await tx.delete(queueEntry).where(eq(queueEntry.userId, userId));
+  });
+  await sendMatch(db, id);
+  return id;
 }
 
 export interface OpenGameView {

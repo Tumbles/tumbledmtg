@@ -74,7 +74,7 @@ export const MATCH_STALE_MS = 6 * 3600_000;
 /** Queue entries and open games of a player who has had no site tab open for this long are removed. */
 export const AWAY_MS = 60_000;
 
-export const SOURCE_LABELS: Record<string, string> = { custom: "Custom game", queue: "Queue", league: "League", tournament: "Tournament" };
+export const SOURCE_LABELS: Record<string, string> = { custom: "Custom game", queue: "Queue", league: "League", tournament: "Tournament", ai: "Vs AI (unrated)" };
 export const REASON_LABELS: Record<string, string> = {
   game_loss: "", concede: "concession", timeout: "time ran out", disconnect: "disconnection", draw: "draw",
   abandoned: "abandoned", cancelled: "cancelled", server_error: "the game server couldn't start it",

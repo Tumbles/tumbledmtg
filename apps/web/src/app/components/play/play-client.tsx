@@ -121,13 +121,18 @@ function useDecks(): DeckLists | null {
   return decks;
 }
 
-/** A list of decks to pick one from, with a filter bar; starts on the deck used last. With `publicTab`, a second tab lists public decks. */
-export function DeckChoice({ value, onChange, publicTab = false }: { value: string; onChange: (id: string) => void; publicTab?: boolean }) {
+/**
+ * A list of decks to pick one from, with a filter bar; starts on the deck used last. With `publicTab`, a second tab lists public decks.
+ * `remember` false (the AI's deck): starts with nothing chosen and doesn't change the deck used last. `name` keeps two lists in one form apart.
+ */
+export function DeckChoice({ value, onChange, publicTab = false, remember = true, name = "deck", legend }: {
+  value: string; onChange: (id: string) => void; publicTab?: boolean; remember?: boolean; name?: string; legend?: string;
+}) {
   const decks = useDecks();
   const [tab, setTab] = useState<"mine" | "pub">("mine");
   const [filter, setFilter] = useState("");
   useEffect(() => {
-    if (!decks || value) return;
+    if (!decks || value || !remember) return;
     let saved = "";
     try { saved = localStorage.getItem(DECK_KEY) ?? ""; } catch {}
     const usable = decks.mine.filter((d) => !d.problem);
@@ -141,19 +146,20 @@ export function DeckChoice({ value, onChange, publicTab = false }: { value: stri
   const list = q ? shown.filter((d) => d.name.toLowerCase().includes(q) || (tab === "pub" && d.owner?.toLowerCase().includes(q))) : shown;
   return (
     <fieldset className="deck-choice">
+      {legend && <legend>{legend}</legend>}
       {publicTab ? (
         <div className="deck-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "on" : ""} onClick={() => setTab("mine")}>Your decks</button>
           <button type="button" role="tab" aria-selected={tab === "pub"} className={tab === "pub" ? "on" : ""} onClick={() => setTab("pub")}>Public decks</button>
         </div>
-      ) : <legend>Your deck</legend>}
+      ) : !legend && <legend>Your deck</legend>}
       <input type="search" className="deck-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tab === "pub" ? "Filter by deck or player" : "Filter your decks"} aria-label="Filter decks" />
       <div className="deck-list">
         {list.length === 0 && <p className="muted small">{shown.length ? "No decks match." : tab === "pub" ? "No public decks yet." : "You have no saved decks."}</p>}
         {list.map((d) => (
           <label key={d.id} className={d.problem ? "off" : value === d.id ? "on" : ""}>
-            <input type="radio" name="deck" value={d.id} checked={value === d.id} disabled={Boolean(d.problem)}
-              onChange={() => { onChange(d.id); try { localStorage.setItem(DECK_KEY, d.id); } catch {} }} />
+            <input type="radio" name={name} value={d.id} checked={value === d.id} disabled={Boolean(d.problem)}
+              onChange={() => { onChange(d.id); if (remember) try { localStorage.setItem(DECK_KEY, d.id); } catch {} }} />
             <span>{d.name}</span>
             {tab === "pub" && <span className="small muted">by {d.owner}{d.stars ? " · " + "★".repeat(d.stars) : ""}</span>}
             {d.problem && <span className="small muted">{d.problem}</span>}

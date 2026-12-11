@@ -23,7 +23,8 @@ export interface GameServerMatch {
   /** Time to sideboard before each game after the first; null for best of 1. */
   sideboardSeconds: number | null;
   disconnectSeconds: number;
-  players: { seat: number; userId: string; name: string; deck: { main: GameDeckCard[]; sideboard: GameDeckCard[] } }[];
+  /** A seat with `ai: true` (Play vs AI) is played by Forge's AI and has no userId. */
+  players: { seat: number; userId?: string; ai?: boolean; name: string; deck: { main: GameDeckCard[]; sideboard: GameDeckCard[] } }[];
   eventsUrl: string;
   returnUrl: string;
 }

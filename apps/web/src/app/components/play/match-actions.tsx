@@ -19,16 +19,16 @@ export function MatchActions({ id, player, status, source }: { id: string; playe
   return (
     <p className="deck-head">
       <a className="button" href={`/matches/${id}/play`}>Go to match</a>
-      {status === "starting" && source === "custom" && (
+      {status === "starting" && (source === "custom" || source === "ai") && (
         <button className="secondary" onClick={async () => {
           const res = await call("DELETE", `/api/matches/${id}`);
           if (res.ok) router.refresh();
           else setError(String(res.data.error ?? "Something went wrong."));
         }}>Cancel match</button>
       )}
-      {(source === "queue" || source === "league") && (
+      {(source === "queue" || source === "league" || (source === "ai" && status === "playing")) && (
         <button className="secondary" onClick={async () => {
-          if (!confirm("Concede this match? It counts as a match loss.")) return;
+          if (source !== "ai" && !confirm("Concede this match? It counts as a match loss.")) return;
           const res = await call("POST", `/api/matches/${id}/concede`);
           if (res.ok) router.refresh();
           else setError(String(res.data.error ?? "Something went wrong."));

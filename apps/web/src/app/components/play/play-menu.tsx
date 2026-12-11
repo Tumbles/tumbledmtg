@@ -18,7 +18,8 @@ export function PlayShell({ signedIn, discord, next, children }: { signedIn: boo
   return <SignInGate signedIn={signedIn} discord={discord} next={next}>{children}</SignInGate>;
 }
 
-function useAction() {
+/** With `play`, a new match opens straight in the game client. */
+function useAction(play = false) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,7 +29,10 @@ function useAction() {
     const res = await call(method, url, body);
     setBusy(false);
     if (!res.ok) setError(String(res.data.error ?? "Something went wrong."));
-    else if (typeof res.data.matchId === "string") router.push(`/matches/${res.data.matchId}`);
+    else if (typeof res.data.matchId === "string") {
+      if (play) window.location.assign(`/matches/${res.data.matchId}/play`);
+      else router.push(`/matches/${res.data.matchId}`);
+    }
     return res;
   };
   return { run, error, busy };
@@ -42,9 +46,55 @@ export type DialogSpec =
   | { kind: "join"; game: OpenGameView }
   | { kind: "accept"; game: OpenGameView }
   | { kind: "create" }
+  | { kind: "ai" }
   | { kind: "challenge"; username: string; name: string };
 
 export function PlayDialog({ spec, onClose }: { spec: DialogSpec; onClose: () => void }) {
+  if (spec.kind === "ai") return <AiDialog onClose={onClose} />;
+  return <GameDialog spec={spec} onClose={onClose} />;
+}
+
+/** Play vs AI: the player's deck, the AI's deck (a random public deck unless chosen) and best of 1 or 3. Unrated, no clock. */
+function AiDialog({ onClose }: { onClose: () => void }) {
+  const { run, error, busy } = useAction(true);
+  const [deckId, setDeckId] = useState("");
+  const [aiDeckId, setAiDeckId] = useState("");
+  const [pickAi, setPickAi] = useState(false);
+  const [bestOf, setBestOf] = useState(1);
+  const submit = async () => {
+    await run("POST", "/api/play/ai", { deckId, aiDeckId: pickAi ? aiDeckId : "", bestOf });
+  };
+  return (
+    <Modal title="Play vs AI" onClose={onClose}>
+      <form className="play-dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <p className="muted">Standard · No clock · Unrated: doesn&apos;t affect ratings or leagues</p>
+        <div className="settings">
+          <label>Games
+            <select value={bestOf} onChange={(e) => setBestOf(Number(e.target.value))}>
+              <option value={1}>Best of 1</option>
+              <option value={3}>Best of 3</option>
+            </select>
+          </label>
+          <label>AI&apos;s deck
+            <select value={pickAi ? "pick" : "random"} onChange={(e) => setPickAi(e.target.value === "pick")}>
+              <option value="random">Random public deck</option>
+              <option value="pick">Choose a deck</option>
+            </select>
+          </label>
+        </div>
+        <DeckChoice value={deckId} onChange={setDeckId} publicTab legend="Your deck" />
+        {pickAi && <DeckChoice value={aiDeckId} onChange={setAiDeckId} publicTab remember={false} name="aiDeck" legend="AI's deck" />}
+        {error && <p className="error">{error}</p>}
+        <div className="actions">
+          <button className="secondary" type="button" onClick={onClose}>Back</button>
+          <button disabled={busy || !deckId || (pickAi && !aiDeckId)}>{busy ? "Starting…" : "Start game"}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function GameDialog({ spec, onClose }: { spec: Exclude<DialogSpec, { kind: "ai" }>; onClose: () => void }) {
   const { run, error, busy } = useAction();
   const [deckId, setDeckId] = useState("");
   const [bestOf, setBestOf] = useState(DEFAULT_BEST_OF);
@@ -249,6 +299,19 @@ function QueueAlertToggle() {
   );
 }
 
+/** Play vs AI, above the custom games and in their style. */
+function VsAi() {
+  return (
+    <section className="panel custom vs-ai">
+      <div className="panel-head">
+        <h2>Play vs AI</h2>
+        <PlayButton spec={{ kind: "ai" }} className="secondary">Play vs AI</PlayButton>
+      </div>
+      <p className="muted small">Practice against the computer. Unrated.</p>
+    </section>
+  );
+}
+
 function CustomGames({ s }: { s: PlayState }) {
   const me = s.me?.id;
   const mine = s.games.filter((g) => g.hostId === me && !g.invitedId);
@@ -338,7 +401,7 @@ function Menu({ initial, signedIn }: { initial: PlayState; signedIn: boolean }) 
           <QueueAlertToggle />
           <Tournaments s={s} signedIn={Boolean(s.me)} />
         </div>
-        <div className="col side"><CustomGames s={s} /><Online s={s} /></div>
+        <div className="col side"><VsAi /><CustomGames s={s} /><Online s={s} /></div>
       </div>
     </div>
   );

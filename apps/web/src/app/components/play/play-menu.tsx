@@ -67,7 +67,7 @@ function AiDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Play vs AI" onClose={onClose}>
       <form className="play-dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <p className="muted">Standard · No clock · Unrated: doesn&apos;t affect ratings or leagues</p>
+        <p className="muted">Standard · No clock</p>
         <div className="settings">
           <label>Games
             <select value={bestOf} onChange={(e) => setBestOf(Number(e.target.value))}>
@@ -307,7 +307,7 @@ function VsAi() {
         <h2>Play vs AI</h2>
         <PlayButton spec={{ kind: "ai" }} className="secondary">Play vs AI</PlayButton>
       </div>
-      <p className="muted small">Practice against the computer. Unrated.</p>
+      <p className="muted small">Practice against the computer.</p>
     </section>
   );
 }

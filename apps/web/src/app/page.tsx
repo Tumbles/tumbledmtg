@@ -30,6 +30,19 @@ async function starSource(db: Db, deckId: string): Promise<string> {
   return place ? `${place} place in ${r.name}` : `Played in ${r.name}`;
 }
 
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
+
+/**
+ * Index of the day's deck. Steps through the list by a fixed stride that shares no factor with its length,
+ * so every deck comes up once per cycle and none repeats within four days (as long as there are 5+ decks).
+ */
+function dailyIndex(day: number, n: number): number {
+  if (n < 2) return 0;
+  let step = 2654435761 % n || 1;
+  while (gcd(step, n) !== 1) step = (step % (n - 1)) + 1;
+  return (day * step) % n;
+}
+
 /** One public deck per Vancouver day (3+ stars; 1+ stars and legal; or 2 stars when fewer than five decks qualify otherwise), the same for every visitor. */
 async function FeaturedDeck({ another }: { another?: string }) {
   const db = getDb();
@@ -50,7 +63,7 @@ async function FeaturedDeck({ another }: { another?: string }) {
   const others = another ? decks.filter((x) => x.id !== another) : decks;
   const pick = another
     ? (others.length ? others : decks)[Math.floor(Math.random() * (others.length || decks.length))]!
-    : decks[(day * 2654435761) % decks.length]!;
+    : decks[dailyIndex(day, decks.length)]!;
   const d = await getDeck(db, pick.id, null).catch(() => null);
   if (!d) return null;
   const source = await starSource(db, d.id);

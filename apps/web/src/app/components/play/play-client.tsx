@@ -160,9 +160,11 @@ export function DeckChoice({ value, onChange, publicTab = false, remember = true
           <label key={d.id} className={d.problem ? "off" : value === d.id ? "on" : ""}>
             <input type="radio" name={name} value={d.id} checked={value === d.id} disabled={Boolean(d.problem)}
               onChange={() => { onChange(d.id); if (remember) try { localStorage.setItem(DECK_KEY, d.id); } catch {} }} />
-            <span>{d.name}</span>
-            {tab === "pub" && <span className="small muted">by {d.owner}{d.stars ? " · " + "★".repeat(d.stars) : ""}</span>}
-            {d.problem && <span className="small muted">{d.problem}</span>}
+            <span className="deck-text">
+              <span>{d.name}</span>
+              {tab === "pub" && <span className="small muted">by {d.owner}{d.stars ? " · " + "★".repeat(d.stars) : ""}</span>}
+              {d.problem && <span className="small muted">{d.problem}</span>}
+            </span>
           </label>
         ))}
       </div>

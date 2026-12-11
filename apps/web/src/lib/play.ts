@@ -272,11 +272,13 @@ export interface AiGameInput {
   bestOf: number;
 }
 
-/** A random public deck that can be played online, for the AI. */
+/** A random public deck that can be played online, for the AI; only decks with 1+ stars when any exist. */
 async function randomPublicDeck(db: Db, userId: string, format: string): Promise<UsableDeck> {
   const all = await listPublicDecksRanked(db, userId, [format]);
   const ok = all.filter((d) => { const v = validate(getFormat(format), d.entries, findCard); return v.legal && v.playableOnline; });
-  const pick = ok[Math.floor(Math.random() * ok.length)];
+  const starred = ok.filter((d) => d.stars >= 1);
+  const pool = starred.length ? starred : ok;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
   if (!pick) throw new PlayError("No public deck can be played online yet. Choose a deck for the AI.");
   return usableDeck(db, userId, pick.id, format, true);
 }

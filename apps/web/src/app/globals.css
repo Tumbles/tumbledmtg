@@ -122,6 +122,8 @@ select { background: var(--bg); color: var(--text); border: 1px solid var(--line
 .hero { padding: 12px 20px 24px; text-align: center; background: linear-gradient(160deg, #313a30, var(--panel) 65%); border-color: #465945; }
 .hero h2 { font-size: 26px; margin-bottom: 4px; }
 button.big, .button.big { display: inline-flex; align-items: center; justify-content: center; line-height: 1.2; font-size: 19px; padding: 16px 28px; border-radius: 10px; margin-top: 8px; }
+button.vs-ai-btn { display: flex; width: 100%; margin: 0 0 14px; background: #2a332a; color: var(--accent); border: 1px solid #465945; }
+button.vs-ai-btn:hover { background: #313a30; }
 .searching { display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; margin-top: 8px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 10px; font-size: 17px; }
 .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }

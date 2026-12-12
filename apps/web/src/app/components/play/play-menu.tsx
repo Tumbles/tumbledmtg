@@ -302,9 +302,7 @@ function QueueAlertToggle() {
 /** Play vs AI: a single big button, above the custom games. */
 function VsAi() {
   return (
-    <section className="panel hero vs-ai">
-      <PlayButton spec={{ kind: "ai" }} className="big">Play vs AI</PlayButton>
-    </section>
+    <PlayButton spec={{ kind: "ai" }} className="big vs-ai-btn">Play vs AI</PlayButton>
   );
 }
 

@@ -4,6 +4,9 @@ import { decideVersion, gameHash, pictureSignature } from "@tbld/cards/versionin
 import type { Db } from "@/db";
 import { basicArt, card, cardAlias, cardVersion } from "@/db/schema";
 
+/** A picture file name without its extension, to compare "TBLD Island37.jpg" with "TBLD Island37.png". */
+const stem = (file: string) => file.replace(/\.[a-z0-9]+$/i, "");
+
 export interface ImportOptions {
   /** Date the snapshot was made (YYYY-MM-DD): today for the current files, the commit date for a backfill. */
   date: string;
@@ -95,10 +98,18 @@ export async function importCards(db: Db, cards: readonly SiteCard[], opts: Impo
       if (c.basicVersions?.length) {
         const have = await tx.select().from(basicArt).where(eq(basicArt.cardId, row.id));
         const seen = new Set(have.map((a) => a.picture));
+        const byFile = new Map(have.map((a) => [stem(a.pictureFile), a]));
         let artNo = have.reduce((m, a) => Math.max(m, a.artNo), 0);
         for (const v of c.basicVersions) {
           // Two art numbers can share one picture; the first keeps it
           if (seen.has(v.picture)) continue;
+          // A changed picture under an existing file name ("TBLD Island37") replaces that numbered version's picture
+          const existing = byFile.get(stem(v.pictureFile));
+          if (existing) {
+            seen.add(v.picture);
+            await tx.update(basicArt).set({ picture: v.picture }).where(eq(basicArt.id, existing.id));
+            continue;
+          }
           seen.add(v.picture);
           await tx.insert(basicArt).values({ cardId: row.id, artNo: ++artNo, picture: v.picture, pictureFile: v.pictureFile });
         }

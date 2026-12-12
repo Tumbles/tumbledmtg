@@ -81,4 +81,18 @@ describe.skipIf(!url)("importCards (needs TEST_DATABASE_URL)", () => {
     // The fixture's own 3 arts came with the first import.
     expect(art.map((a) => a.artNo)).toEqual([1, 2, 3, 4, 5, 6]);
   });
+
+  it("a changed basic land picture replaces its numbered version instead of adding one", async () => {
+    const cards = clone(base);
+    const forest = cards.find((c) => c.name === "Test Forest")!;
+    forest.basicVersions = [{ picture: "1".repeat(64), pictureFile: "TBLD Forest9.jpg" }];
+    await importCards(db, cards, { date: "2026-05-01", source: "import" });
+    forest.basicVersions = [{ picture: "9".repeat(64), pictureFile: "TBLD Forest9.png" }];
+    await importCards(db, cards, { date: "2026-05-02", source: "import" });
+    const [row] = await db.select().from(s.card).where(eq(s.card.name, "Test Forest"));
+    const art = await db.select().from(s.basicArt).where(eq(s.basicArt.cardId, row!.id));
+    const nine = art.filter((a) => a.pictureFile.startsWith("TBLD Forest9"));
+    expect(nine).toHaveLength(1);
+    expect(nine[0]!.picture).toBe("9".repeat(64));
+  });
 });

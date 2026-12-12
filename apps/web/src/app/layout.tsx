@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BugReportButton } from "./components/bug-report-button";
 import { LocalDeckOffer } from "./components/decks/local-decks";
 import { PlayNotice } from "./components/play/play-notice";
 import { UserMenu } from "./components/user-menu";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <LocalDeckOffer />
         <PlayNotice />
         <main className="container">{children}</main>
+        <BugReportButton />
       </body>
     </html>
   );

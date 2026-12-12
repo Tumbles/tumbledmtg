@@ -22,7 +22,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1>Admin</h1>
-      <p><Link href="/tournaments/organise">Organise tournaments</Link></p>
+      <p><Link href="/tournaments/organise">Organise tournaments</Link> · <Link href="/admin/bugs">Bug reports</Link></p>
 
       <h2>Organisers and admins</h2>
       <table className="deck-table">

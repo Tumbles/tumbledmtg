@@ -35,7 +35,7 @@ export function BugReportButton() {
           </div>
         </div>
       ) : (
-        <button className="bug-report-open" onClick={() => setOpen(true)} title="Report a bug">🐞 Report a bug</button>
+        <button className="bug-report-open" onClick={() => setOpen(true)} title="Report a bug">Report a bug</button>
       )}
     </div>
   );

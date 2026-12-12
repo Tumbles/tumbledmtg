@@ -299,15 +299,11 @@ function QueueAlertToggle() {
   );
 }
 
-/** Play vs AI, above the custom games and in their style. */
+/** Play vs AI: a single big button, above the custom games. */
 function VsAi() {
   return (
-    <section className="panel custom vs-ai">
-      <div className="panel-head">
-        <h2>Play vs AI</h2>
-        <PlayButton spec={{ kind: "ai" }} className="secondary">Play vs AI</PlayButton>
-      </div>
-      <p className="muted small">Practice against the computer.</p>
+    <section className="panel hero vs-ai">
+      <PlayButton spec={{ kind: "ai" }} className="big">Play vs AI</PlayButton>
     </section>
   );
 }

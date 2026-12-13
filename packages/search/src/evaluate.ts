@@ -37,18 +37,18 @@ function numberOf(value: string, c: IndexedCard): number | null {
   return toNumber(value);
 }
 
-export function compile(node: Node, warn: Warn): Compiled {
+export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = new Set()): Compiled {
   switch (node.type) {
     case "and": {
-      const kids = node.children.map((n) => compile(n, warn));
+      const kids = node.children.map((n) => compile(n, warn, allTags));
       return (c) => kids.every((k) => k(c));
     }
     case "or": {
-      const kids = node.children.map((n) => compile(n, warn));
+      const kids = node.children.map((n) => compile(n, warn, allTags));
       return (c) => kids.some((k) => k(c));
     }
     case "not": {
-      const kid = compile(node.child, warn);
+      const kid = compile(node.child, warn, allTags);
       return (c) => !kid(c);
     }
     case "name": {
@@ -60,11 +60,11 @@ export function compile(node: Node, warn: Warn): Compiled {
       return (c) => c.names.includes(v);
     }
     case "term":
-      return compileTerm(node, warn);
+      return compileTerm(node, warn, allTags);
   }
 }
 
-function compileTerm(node: Extract<Node, { type: "term" }>, warn: Warn): Compiled {
+function compileTerm(node: Extract<Node, { type: "term" }>, warn: Warn, allTags: ReadonlySet<string>): Compiled {
   const { key, op, value } = node;
   const ignore = (why: string): Compiled => {
     warn(why);
@@ -137,7 +137,11 @@ function compileTerm(node: Extract<Node, { type: "term" }>, warn: Warn): Compile
       const v = value.toLowerCase();
       if (op !== ":" && op !== "=") return ignore(`is does not support "${op}"`);
       if (v === "online") return (c) => c.card.status === "implemented";
-      return (c) => c.tags.has(v);
+      // An exact tag name matches only itself; otherwise match by prefix (is:plusco -> PLUSCOUNTER).
+      if (allTags.has(v) || !v) return (c) => c.tags.has(v);
+      const hits = [...allTags].filter((t) => t.startsWith(v));
+      if (hits.length === 0) return (c) => c.tags.has(v);
+      return (c) => hits.some((t) => c.tags.has(t));
     }
   }
 }

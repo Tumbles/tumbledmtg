@@ -12,11 +12,13 @@ export { defaultCompare } from "./order";
 
 export interface SearchIndex {
   readonly entries: readonly IndexedCard[];
+  readonly allTags: ReadonlySet<string>;
 }
 
 /** Build once per card pool; reuse for every query. */
 export function buildIndex(cards: readonly SiteCard[]): SearchIndex {
-  return { entries: cards.map(indexCard) };
+  const entries = cards.map(indexCard);
+  return { entries, allTags: new Set(entries.flatMap((e) => [...e.tags])) };
 }
 
 export interface SearchResult {
@@ -29,9 +31,9 @@ export interface SearchResult {
 export function search(index: SearchIndex, query: string, also?: string): SearchResult {
   const parsed = parseQuery(query);
   const warnings = [...parsed.warnings];
-  const test = parsed.root ? compile(parsed.root, (m) => warnings.push(m)) : () => true;
+  const test = parsed.root ? compile(parsed.root, (m) => warnings.push(m), index.allTags) : () => true;
   const extra = also ? parseQuery(also).root : null;
-  const test2 = extra ? compile(extra, () => {}) : () => true;
+  const test2 = extra ? compile(extra, () => {}, index.allTags) : () => true;
   const cards = index.entries
     .filter((e) => test(e) && test2(e))
     .sort(comparator(parsed.order, parsed.dir))

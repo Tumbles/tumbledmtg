@@ -4,6 +4,7 @@ import { artLabel, FORMATS, getFormat, validate, type StoredEntry } from "@tbld/
 import type { Db } from "@/db";
 import { deck, deckVersion, leagueRun, match, matchGame, matchPlayer, openGame, queueEntry, tournament, user, userAvatar } from "@/db/schema";
 import { avatarPath } from "./avatars";
+import { BOT_AVATAR } from "./bot";
 import { findCard } from "./cards";
 import { listPublicDecksRanked } from "./decks";
 import { eventsUrl, gameServer, gameServerMatchCount, siteUrl, type GameDeckCard } from "./game-server";
@@ -162,7 +163,7 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
       matchId: id, format: m.format, bestOf: m.bestOf, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
       readySeconds: m.source === "tournament" ? READY_SECONDS : null, sideboardSeconds: m.bestOf > 1 ? SIDEBOARD_SECONDS : null,
       players: players.map((p) => m.source === "ai" && p.userId === null
-        ? { seat: p.seat, ai: true, name: p.name, deck: gameDeck(m.format, p.entries) }
+        ? { seat: p.seat, ai: true, name: p.name, deck: gameDeck(m.format, p.entries), avatar: `${siteUrl()}${BOT_AVATAR}` }
         : { seat: p.seat, userId: p.userId!, name: p.name, deck: gameDeck(m.format, p.entries), avatar: gameAvatar(p) }),
       eventsUrl: eventsUrl(), returnUrl: `${siteUrl()}/matches/${id}`,
     });

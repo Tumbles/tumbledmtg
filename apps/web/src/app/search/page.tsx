@@ -6,6 +6,7 @@ import { CardArt } from "../components/card-art";
 import { HoverArea } from "../components/hover";
 import { realBack } from "../components/decks/stacks";
 import { SearchPic } from "../components/search-pic";
+import { TagsMenu } from "../components/tags-menu";
 import { SearchBar } from "../components/search-bar";
 import { cardPictureUrl, getPool } from "@/lib/cards";
 
@@ -53,11 +54,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <SearchBar q={q} tags={orderedTags()} />
+      <SearchBar q={q} />
       <p className="muted">
         {result.cards.length.toLocaleString("en-US")} {result.cards.length === 1 ? "card" : "cards"} ·{" "}
         <Link href="/search/syntax">syntax</Link>
-      </p>
+      {" "}·{" "}<TagsMenu tags={orderedTags()} />
+    </p>
       {result.warnings.map((w) => (
         <p key={w} className="error">{w}</p>
       ))}

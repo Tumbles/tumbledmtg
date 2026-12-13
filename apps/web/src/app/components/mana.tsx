@@ -18,7 +18,7 @@ function sheetKey(raw: string): string | null {
   if (POS[s]) return s;
   const [a, b] = s.split("/");
   if (!b) return null;
-  if (b === "P" && "WUBRG".includes(a!)) return "P" + a;
+  if ((b === "P" || a === "H") && "WUBRG".includes(b === "P" ? a! : b)) return "P" + (b === "P" ? a : b);
   if (a === "2" && "WUBRG".includes(b)) return "2" + b;
   if (POS[a! + b]) return a! + b;
   if (POS[b + a!]) return b + a!;

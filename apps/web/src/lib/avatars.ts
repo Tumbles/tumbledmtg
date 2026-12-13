@@ -60,7 +60,7 @@ export function discordAvatarUrl(p: { id: string; avatar: string | null; discrim
     const n = !p.discriminator || p.discriminator === "0" ? Number(BigInt(p.id) >> BigInt(22)) % 6 : parseInt(p.discriminator) % 5;
     return `https://cdn.discordapp.com/embed/avatars/${n}.png`;
   }
-  return `https://cdn.discordapp.com/avatars/${p.id}/${p.avatar}.${p.avatar.startsWith("a_") ? "gif" : "png"}?size=256`;
+  return `https://cdn.discordapp.com/avatars/${p.id}/${p.avatar}.${p.avatar.startsWith("a_") ? "gif" : "png"}`;
 }
 
 /**

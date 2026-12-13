@@ -15,12 +15,17 @@ export async function GET(req: Request, { params }: { params: Promise<{ username
     .leftJoin(userAvatar, eq(userAvatar.userId, user.id))
     .where(eq(user.username, username))
     .catch(() => []);
+  // ?s=N: the pixel size wanted (a power of 2, 32 to 256). Browsers downscale an avatar to a 24px icon poorly (an
+  // animated GIF most of all), so the picture is resized here or by Discord with proper filtering.
+  const want = Number(new URL(req.url).searchParams.get("s"));
+  const px = [32, 64, 128, 256].find((n) => n >= want) ?? 256;
   if (u?.data) {
-    return new Response(new Uint8Array(u.data), { headers: { "content-type": u.type ?? "image/webp", "cache-control": CACHE, "x-content-type-options": "nosniff" } });
+    const sharp = (await import("sharp")).default;
+    const data = px < 256 ? await sharp(u.data).resize(px, px).webp({ quality: 90 }).toBuffer() : u.data;
+    return new Response(new Uint8Array(data), { headers: { "content-type": u.type ?? "image/webp", "cache-control": CACHE, "x-content-type-options": "nosniff" } });
   }
   if (u?.image?.startsWith("https://")) {
-    // Discord serves 128px unless asked; ask for 256 so small avatars stay sharp on high-DPI screens
-    const location = u.image.startsWith("https://cdn.discordapp.com/avatars/") && !u.image.includes("?") ? `${u.image}?size=256` : u.image;
+    const location = u.image.startsWith("https://cdn.discordapp.com/") ? `${u.image.split("?")[0]}?size=${px}` : u.image;
     return new Response(null, { status: 302, headers: { location, "cache-control": CACHE } });
   }
   return new Response(initialsSvg(u?.name ?? username), {

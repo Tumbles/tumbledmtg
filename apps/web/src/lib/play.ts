@@ -140,7 +140,8 @@ export async function recordMatch(tx: Tx, spec: MatchSpec, seats: Seat[]): Promi
 /** The avatar the game client shows for a player: absolute, since the client is on play.<domain>; none means initials. */
 function gameAvatar(p: { username: string | null; image: string | null; uploaded: Date | null }): string | undefined {
   if (!p.username || (!p.uploaded && !p.image)) return undefined;
-  return `${siteUrl()}${avatarPath(p.username)}${p.uploaded ? `?v=${p.uploaded.getTime()}` : ""}`;
+  // The client shows it at 34px
+  return `${siteUrl()}${avatarPath(p.username)}?s=64${p.uploaded ? `&v=${p.uploaded.getTime()}` : ""}`;
 }
 
 /** Sends a recorded match to the game server. If that fails the match is aborted. */

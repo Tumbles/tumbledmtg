@@ -6,7 +6,35 @@ import { displayName } from "@/lib/play";
 
 const CACHE = "public, max-age=300";
 
-/** A player's avatar: the uploaded picture, else a redirect to their Discord avatar, else their initials. */
+const picture = (data: Buffer) =>
+  new Response(new Uint8Array(data), { headers: { "content-type": "image/webp", "cache-control": CACHE, "x-content-type-options": "nosniff" } });
+
+/** The first frame, cropped square and shrunk to px with Lanczos, lightly sharpened, as WebP. */
+async function shrink(input: Buffer, px: number): Promise<Buffer> {
+  const sharp = (await import("sharp")).default;
+  return sharp(input, { animated: false, limitInputPixels: 50_000_000 })
+    .resize(px, px, { fit: "cover", kernel: "lanczos3" })
+    .sharpen({ sigma: 0.5 })
+    .webp({ quality: 92 })
+    .toBuffer();
+}
+
+/** Discord avatars, fetched at full size and kept in memory for 10 minutes (at most 500). */
+const discordCache = new Map<string, { at: number; data: Buffer | null }>();
+async function discordPicture(url: string): Promise<Buffer | null> {
+  const hit = discordCache.get(url);
+  if (hit && Date.now() - hit.at < 600_000) return hit.data;
+  let data: Buffer | null = null;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5_000) });
+    if (res.ok) data = Buffer.from(await res.arrayBuffer());
+  } catch { /* Discord unreachable: initials */ }
+  if (discordCache.size >= 500) discordCache.delete(discordCache.keys().next().value!);
+  discordCache.set(url, { at: Date.now(), data });
+  return data;
+}
+
+/** A player's avatar: the uploaded picture, else their Discord avatar, else their initials. */
 export async function GET(req: Request, { params }: { params: Promise<{ username: string }> }) {
   const username = decodeURIComponent((await params).username).toLowerCase();
   const [u] = await getDb()
@@ -15,18 +43,19 @@ export async function GET(req: Request, { params }: { params: Promise<{ username
     .leftJoin(userAvatar, eq(userAvatar.userId, user.id))
     .where(eq(user.username, username))
     .catch(() => []);
-  // ?s=N: the pixel size wanted (a power of 2, 32 to 256). Browsers downscale an avatar to a 24px icon poorly (an
-  // animated GIF most of all), so the picture is resized here or by Discord with proper filtering.
-  const want = Number(new URL(req.url).searchParams.get("s"));
-  const px = [32, 64, 128, 256].find((n) => n >= want) ?? 256;
+  // ?s=N: the exact pixel size wanted (16 to 256). Every picture is shrunk here (Lanczos, then a light sharpen) so the
+  // browser shows it 1:1 instead of scaling it down itself, which blurs and pixelates small icons.
+  const want = Math.round(Number(new URL(req.url).searchParams.get("s")));
+  const px = Number.isFinite(want) && want >= 16 ? Math.min(want, 256) : 256;
   if (u?.data) {
-    const sharp = (await import("sharp")).default;
-    const data = px < 256 ? await sharp(u.data).resize(px, px).webp({ quality: 90 }).toBuffer() : u.data;
-    return new Response(new Uint8Array(data), { headers: { "content-type": u.type ?? "image/webp", "cache-control": CACHE, "x-content-type-options": "nosniff" } });
+    return picture(await shrink(u.data, px));
+  }
+  if (u?.image?.startsWith("https://cdn.discordapp.com/")) {
+    const big = await discordPicture(u.image.split("?")[0] + "?size=512");
+    if (big) return picture(await shrink(big, px).catch(() => big));
   }
   if (u?.image?.startsWith("https://")) {
-    const location = u.image.startsWith("https://cdn.discordapp.com/") ? `${u.image.split("?")[0]}?size=${px}` : u.image;
-    return new Response(null, { status: 302, headers: { location, "cache-control": CACHE } });
+    return new Response(null, { status: 302, headers: { location: u.image, "cache-control": CACHE } });
   }
   return new Response(initialsSvg(u?.name ?? username), {
     headers: { "content-type": "image/svg+xml", "cache-control": CACHE, "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" },

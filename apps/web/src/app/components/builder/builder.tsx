@@ -167,6 +167,26 @@ export default function Builder(props: BuilderProps) {
     });
   const removeFromRow = (section: string, rowId: string, art?: string | null) => apply((s) => removeCopy(s, section, rowId, art));
   const lowerRow = (section: string, rowId: string, art?: string | null) => apply((s) => lowerCopy(s, section, rowId, art));
+  /** Copies of one art of a card across the deck; a row without arts counts as the default art. */
+  const artCopies = (card: SiteCard, art: string | null) => {
+    let n = 0;
+    for (const def of getFormat(deck.format).sections) {
+      const loc = findByName(deck, def.id, card.name);
+      if (!loc) continue;
+      if (loc.row.arts) n += loc.row.arts.filter((x) => (x.art ?? null) === art).reduce((t, x) => t + x.count, 0);
+      else if ((defaultArt(card) ?? null) === art) n += loc.row.count;
+    }
+    return n;
+  };
+  const removeArt = (card: SiteCard, art: string | null) => {
+    apply((s) => {
+      for (const def of getFormat(s.format).sections) {
+        const loc = findByName(s, def.id, card.name);
+        if (loc) return removeCopy(s, def.id, loc.row.id, art);
+      }
+      return s;
+    });
+  };
   const removeByName = (name: string) =>
     apply((s) => {
       for (const def of getFormat(s.format).sections) {
@@ -491,7 +511,7 @@ export default function Builder(props: BuilderProps) {
       )}
       {basicsOpen && (
         <BasicsWindow cards={pool?.cards ?? []} pic={ctx.pic} startDrag={startDrag} endDrag={endDrag}
-          onAdd={(c, art) => addFromPool(c, art)} onClose={() => setBasicsOpen(false)} />
+          onAdd={(c, art) => addFromPool(c, art)} onRemove={removeArt} copies={artCopies} onClose={() => setBasicsOpen(false)} />
       )}
       {dialog === "import" && (
         <ImportDialog onClose={() => setDialog(null)} onImport={(text, replace) => {
@@ -590,12 +610,14 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function BasicsWindow({ cards, pic, startDrag, endDrag, onAdd, onClose }: {
+function BasicsWindow({ cards, pic, startDrag, endDrag, onAdd, onRemove, copies, onClose }: {
   cards: SiteCard[];
   pic: (sha: string | null | undefined) => string | null;
   startDrag: (p: Payload, e: DragEvent) => void;
   endDrag: () => void;
   onAdd: (c: SiteCard, art: string | null) => void;
+  onRemove: (c: SiteCard, art: string | null) => void;
+  copies: (c: SiteCard, art: string | null) => number;
   onClose: () => void;
 }) {
   const basics = useMemo(() => {
@@ -639,12 +661,14 @@ function BasicsWindow({ cards, pic, startDrag, endDrag, onAdd, onClose }: {
           const src = pic(a.picture);
           const label = `${c.name} ${a.no}`;
           return (
-            <div key={a.picture ?? i} className="art" draggable title="Double-click or drag into the deck"
+            <div key={a.picture ?? i} className="art" draggable title="Click to add a copy, right-click to remove one, or drag into the deck"
               onDragStart={(e) => startDrag({ kind: "art", name: c.name, art: a.picture ?? null }, e)} onDragEnd={endDrag}
-              onDoubleClick={() => onAdd(c, a.picture ?? null)}>
+              onClick={() => onAdd(c, a.picture ?? null)}
+              onContextMenu={(e) => { e.preventDefault(); onRemove(c, a.picture ?? null); }}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {src ? <img src={src} alt={label} loading="lazy" draggable={false} /> : <div className="nopic">{c.name}</div>}
               <b className="artno">{a.no}</b>
+              {copies(c, a.picture ?? null) > 0 && <b className="artcount">{copies(c, a.picture ?? null)}</b>}
             </div>
           );
         })}

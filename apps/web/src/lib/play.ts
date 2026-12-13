@@ -273,7 +273,7 @@ export async function joinOpenGame(db: Db, userId: string, id: string, input: { 
 // ── Play vs AI ───────────────────────────────────────────────────────────
 
 /** The AI's name in matches against it. */
-export const AI_NAME = "Forge AI";
+export const AI_NAME = "TumbleBot";
 
 export interface AiGameInput {
   deckId: string;

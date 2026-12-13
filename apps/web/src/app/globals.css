@@ -233,8 +233,8 @@ img.avatar { border-radius: 50%; object-fit: cover; vertical-align: middle; flex
 .player-link { display: inline-flex; align-items: center; gap: 6px; vertical-align: middle; }
 .profile-head { display: flex; align-items: center; gap: 16px; }
 .profile-head h1 { margin: 0; }
-button.secondary.btn-basics { background: #f0b84a; color: #1d1405; border-color: #f0b84a; }
-button.secondary.btn-basics:hover { background: #f7c96a; }
-button.secondary.btn-file { background: #7cc0ff; color: #08192a; border-color: #7cc0ff; }
-button.secondary.btn-file:hover { background: #a0d2ff; }
+button.secondary.btn-basics { background: var(--accent); color: #0d1511; border-color: var(--accent); }
+button.secondary.btn-basics:hover { background: #bdecb9; }
+button.secondary.btn-file { background: var(--accent); color: #0d1511; border-color: var(--accent); }
+button.secondary.btn-file:hover { background: #bdecb9; }
 button.secondary.btn-basics.active, button.secondary.btn-file.active { outline: 2px solid #fff; }

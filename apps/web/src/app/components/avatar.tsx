@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 /** A player's avatar (api/avatars): their picture, Discord avatar or initials. `version` busts the cache after an upload. */
-export function Avatar({ username, size = 20, version }: { username: string | null | undefined; size?: number; version?: number }) {
+export function Avatar({ username, size = 24, version }: { username: string | null | undefined; size?: number; version?: number }) {
   if (!username) return null;
   const src = `/api/avatars/${encodeURIComponent(username)}${version ? `?v=${version}` : ""}`;
   // eslint-disable-next-line @next/next/no-img-element

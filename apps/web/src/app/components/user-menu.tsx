@@ -22,7 +22,7 @@ export function UserMenu() {
   }
   return (
     <Link href="/account" className="player-link">
-      <Avatar username={user.username} />
+      <Avatar username={user.username} size={30} />
       {user.displayUsername || user.username || user.name}
     </Link>
   );

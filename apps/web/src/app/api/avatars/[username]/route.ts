@@ -19,7 +19,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ username
     return new Response(new Uint8Array(u.data), { headers: { "content-type": u.type ?? "image/webp", "cache-control": CACHE, "x-content-type-options": "nosniff" } });
   }
   if (u?.image?.startsWith("https://")) {
-    return new Response(null, { status: 302, headers: { location: u.image, "cache-control": CACHE } });
+    // Discord serves 128px unless asked; ask for 256 so small avatars stay sharp on high-DPI screens
+    const location = u.image.startsWith("https://cdn.discordapp.com/avatars/") && !u.image.includes("?") ? `${u.image}?size=256` : u.image;
+    return new Response(null, { status: 302, headers: { location, "cache-control": CACHE } });
   }
   return new Response(initialsSvg(u?.name ?? username), {
     headers: { "content-type": "image/svg+xml", "cache-control": CACHE, "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'" },

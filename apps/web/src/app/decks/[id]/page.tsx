@@ -68,15 +68,10 @@ export default async function DeckPage({ params, searchParams }: { params: Param
     <>
       <div className="deck-head">
         <h1>{d.name}</h1>
-        {me?.id === d.ownerId ? (
-          <>
-            <Link className="button" href={`/decks/${d.id}/edit`}>Edit</Link>
-            <DeleteDeckButton id={d.id} />
-          </>
-        ) : (
-          <Link className="button" href={`/build?from=${d.id}`}>Copy to a new deck</Link>
-        )}
-        <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} cockatrice={exportDeckText(d.list, format, findCard, "cockatrice")} />
+        {me?.id === d.ownerId && <Link className="button" href={`/decks/${d.id}/edit`}>Edit</Link>}
+        <Link className="button secondary" href={`/build?from=${d.id}`}>Edit a Copy</Link>
+        {me?.id === d.ownerId && <DeleteDeckButton id={d.id} />}
+        <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} />
       </div>
       <p className="muted">
         {format.name} · by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}

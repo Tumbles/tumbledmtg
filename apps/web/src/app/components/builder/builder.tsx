@@ -684,17 +684,17 @@ function ImportDialog({ onClose, onImport }: { onClose: () => void; onImport: (t
 
 function ExportDialog({ list, format, lookup, name, onClose }: { list: DeckList; format: string; lookup: (n: string) => SiteCard | undefined; name: string; onClose: () => void }) {
   const f = getFormat(format);
-  const texts = { plain: exportDeckText(list, f, lookup, "plain"), cockatrice: exportDeckText(list, f, lookup, "cockatrice") };
+  const texts = { plain: exportDeckText(list, f, lookup, "plain") };
   const [copied, setCopied] = useState<string | null>(null);
   const file = (name.trim() || "deck").replace(/[^\w -]+/g, "");
   return (
     <Modal title="Export" onClose={onClose}>
-      {(["plain", "cockatrice"] as const).map((k) => (
+      {(["plain"] as const).map((k) => (
         <div key={k} className="export">
           <div className="buttons">
-            <strong>{k === "plain" ? "Plain text" : "Cockatrice"}</strong>
+            <strong>Plain text</strong>
             <button type="button" className="secondary" onClick={() => navigator.clipboard.writeText(texts[k]).then(() => setCopied(k))}>{copied === k ? "Copied" : "Copy"}</button>
-            <a className="small" download={`${file}${k === "cockatrice" ? " (Cockatrice)" : ""}.txt`} href={`data:text/plain;charset=utf-8,${encodeURIComponent(texts[k])}`}>Download</a>
+            <a className="small" download={`${file}.txt`} href={`data:text/plain;charset=utf-8,${encodeURIComponent(texts[k])}`}>Download</a>
           </div>
           <textarea readOnly rows={8} value={texts[k]} spellCheck={false} />
         </div>

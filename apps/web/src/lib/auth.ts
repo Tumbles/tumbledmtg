@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { admin, username } from "better-auth/plugins";
 import { getDb, schema } from "@/db";
+import { syncDiscordAvatar } from "./avatars";
 import { claimLegacyUser } from "./legacy-claim";
 import { sendMail } from "./mailer";
 
@@ -48,7 +49,15 @@ export const auth = betterAuth({
     account: {
       create: {
         after: async (account) => {
-          if (account.providerId === "discord") await claimLegacyUser(account.userId, account.accountId);
+          if (account.providerId !== "discord") return;
+          await claimLegacyUser(account.userId, account.accountId);
+          await syncDiscordAvatar(getDb(), account.userId, account.accessToken);
+        },
+      },
+      // Each Discord sign-in refreshes the account's tokens: the moment to copy the Discord avatar.
+      update: {
+        after: async (account) => {
+          if (account.providerId === "discord") await syncDiscordAvatar(getDb(), account.userId, account.accessToken);
         },
       },
     },

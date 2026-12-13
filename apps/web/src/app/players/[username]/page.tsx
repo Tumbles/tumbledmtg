@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { and, eq, isNull } from "drizzle-orm";
 import { getFormat } from "@tbld/rules";
+import { Avatar } from "../../components/avatar";
 import { PlayButton, PlayShell } from "../../components/play/play-menu";
 import { getDb } from "@/db";
 import { deck, user } from "@/db/schema";
@@ -42,7 +43,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
     .where(and(eq(deck.ownerId, u.id), eq(deck.visibility, "public"), isNull(deck.deletedAt))).orderBy(deck.name);
   return (
     <>
-      <h1>{u.name}</h1>
+      <div className="profile-head"><Avatar username={u.username} size={72} /><h1>{u.name}</h1></div>
       <p className="muted">Joined {u.createdAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</p>
       {ratings.map((r) => (
         <p key={r.format}>

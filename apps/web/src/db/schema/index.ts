@@ -6,3 +6,4 @@ export * from "./play";
 export * from "./tournaments";
 export * from "./ratings";
 export * from "./bugs";
+export * from "./avatars";

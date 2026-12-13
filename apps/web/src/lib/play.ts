@@ -2,7 +2,8 @@ import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { artLabel, FORMATS, getFormat, validate, type StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
-import { deck, deckVersion, leagueRun, match, matchGame, matchPlayer, openGame, queueEntry, tournament, user } from "@/db/schema";
+import { deck, deckVersion, leagueRun, match, matchGame, matchPlayer, openGame, queueEntry, tournament, user, userAvatar } from "@/db/schema";
+import { avatarPath } from "./avatars";
 import { findCard } from "./cards";
 import { listPublicDecksRanked } from "./decks";
 import { eventsUrl, gameServer, gameServerMatchCount, siteUrl, type GameDeckCard } from "./game-server";
@@ -136,14 +137,22 @@ export async function recordMatch(tx: Tx, spec: MatchSpec, seats: Seat[]): Promi
   return id;
 }
 
+/** The avatar the game client shows for a player: absolute, since the client is on play.<domain>; none means initials. */
+function gameAvatar(p: { username: string | null; image: string | null; uploaded: Date | null }): string | undefined {
+  if (!p.username || (!p.uploaded && !p.image)) return undefined;
+  return `${siteUrl()}${avatarPath(p.username)}${p.uploaded ? `?v=${p.uploaded.getTime()}` : ""}`;
+}
+
 /** Sends a recorded match to the game server. If that fails the match is aborted. */
 export async function sendMatch(db: Db, id: string): Promise<void> {
   const [m] = await db.select().from(match).where(eq(match.id, id));
   if (!m) return;
   const players = await db
-    .select({ seat: matchPlayer.seat, userId: matchPlayer.userId, name: matchPlayer.name, entries: deckVersion.entries })
+    .select({ seat: matchPlayer.seat, userId: matchPlayer.userId, name: matchPlayer.name, entries: deckVersion.entries, username: user.username, image: user.image, uploaded: userAvatar.updatedAt })
     .from(matchPlayer)
     .innerJoin(deckVersion, eq(deckVersion.id, matchPlayer.deckVersionId))
+    .leftJoin(user, eq(user.id, matchPlayer.userId))
+    .leftJoin(userAvatar, eq(userAvatar.userId, matchPlayer.userId))
     .where(eq(matchPlayer.matchId, id))
     .orderBy(asc(matchPlayer.seat));
   const seconds = clockById(m.clock)?.seconds ?? null;
@@ -153,7 +162,7 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
       readySeconds: m.source === "tournament" ? READY_SECONDS : null, sideboardSeconds: m.bestOf > 1 ? SIDEBOARD_SECONDS : null,
       players: players.map((p) => m.source === "ai" && p.userId === null
         ? { seat: p.seat, ai: true, name: p.name, deck: gameDeck(m.format, p.entries) }
-        : { seat: p.seat, userId: p.userId!, name: p.name, deck: gameDeck(m.format, p.entries) }),
+        : { seat: p.seat, userId: p.userId!, name: p.name, deck: gameDeck(m.format, p.entries), avatar: gameAvatar(p) }),
       eventsUrl: eventsUrl(), returnUrl: `${siteUrl()}/matches/${id}`,
     });
   } catch (e) {

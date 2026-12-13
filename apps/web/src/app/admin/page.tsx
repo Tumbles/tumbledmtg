@@ -1,3 +1,4 @@
+import { PlayerLink } from "../components/avatar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,7 +30,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <tbody>
           {staff.map((s) => (
             <tr key={s.username}>
-              <td><Link href={`/players/${s.username}`}>{s.name || s.username}</Link></td>
+              <td><PlayerLink username={s.username} name={s.name || s.username || ""} /></td>
               <td><RoleForm username={s.username!} role={roleOf(s.role) || "organiser"} /></td>
             </tr>
           ))}
@@ -47,7 +48,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
         <tbody>
           {found.map((u) => (
             <tr key={u.username}>
-              <td><Link href={`/players/${u.username}`}>{u.name}</Link></td>
+              <td><PlayerLink username={u.username} name={u.name} /></td>
               <td className="muted">{u.email}</td>
               <td className="muted">{u.joined.toISOString().slice(0, 10)}</td>
               <td><RoleForm username={u.username} role={roleOf(u.role)} /></td>

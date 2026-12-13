@@ -24,7 +24,7 @@ export interface GameServerMatch {
   sideboardSeconds: number | null;
   disconnectSeconds: number;
   /** A seat with `ai: true` (Play vs AI) is played by Forge's AI and has no userId. */
-  players: { seat: number; userId?: string; ai?: boolean; name: string; deck: { main: GameDeckCard[]; sideboard: GameDeckCard[] } }[];
+  players: { seat: number; userId?: string; ai?: boolean; name: string; /** URL of the player's avatar picture; none shows initials. */ avatar?: string; deck: { main: GameDeckCard[]; sideboard: GameDeckCard[] } }[];
   eventsUrl: string;
   returnUrl: string;
 }

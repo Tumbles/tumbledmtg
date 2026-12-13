@@ -18,6 +18,8 @@ export const user = pgTable("user", {
   banned: boolean("banned").default(false),
   banReason: text("ban_reason"),
   banExpires: timestamp("ban_expires"),
+  /** Each Discord sign-in copies the Discord avatar into `image` (and drops an uploaded one). Uploading turns it off. */
+  avatarFromDiscord: boolean("avatar_from_discord").default(true).notNull(),
 });
 
 export const session = pgTable(

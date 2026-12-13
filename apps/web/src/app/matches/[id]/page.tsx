@@ -1,3 +1,4 @@
+import { PlayerLink } from "../../components/avatar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -59,7 +60,7 @@ export default async function MatchPage({ params }: { params: Params }) {
             const showDeck = p.deckId && (p.deckVisibility === "public" || p.deckVisibility === "unlisted" || (m.source === "tournament" && live) || (m.source === "league" && p.runEnded && live) || (me && me.id === p.deckOwnerId && live));
             return (
               <tr key={p.seat}>
-                <td>{p.username ? <Link href={`/players/${p.username}`}>{p.name}</Link> : p.name}</td>
+                <td><PlayerLink username={p.username} name={p.name} /></td>
                 <td>{showDeck ? <Link href={`/decks/${p.deckId}?v=${p.versionNo}`}>{p.deckName}</Link> : p.deckVisibility === "none" ? <span className="muted">No deck record</span> : <span className="muted">{p.deckVisibility === "deleted" ? "Deleted deck" : "Private deck"}</span>}</td>
                 <td>{p.gamesWon}</td>
                 <td>{p.result === "win" ? "Won" : p.result === "loss" ? "Lost" : p.result === "draw" ? "Draw" : ""}</td>

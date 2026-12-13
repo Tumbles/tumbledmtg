@@ -64,6 +64,13 @@
       "when": 1797106008410,
       "tag": "0008_bug_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797122442711,
+      "tag": "0009_avatars",
+      "breakpoints": true
     }
   ]
 }

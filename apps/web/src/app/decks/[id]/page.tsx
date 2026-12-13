@@ -1,3 +1,4 @@
+import { PlayerLink } from "../../components/avatar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -78,7 +79,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} cockatrice={exportDeckText(d.list, format, findCard, "cockatrice")} />
       </div>
       <p className="muted">
-        {format.name} · by {d.ownerUsername ? <Link href={`/players/${d.ownerUsername}`}>{d.owner}</Link> : d.owner} · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
+        {format.name} · by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
         {d.visibility !== "public" && ` · ${d.visibility}`}
       </p>
       {trophies.length > 0 && <p>{"🏆"} 5–0 in the <Link href="/league">league</Link>: {trophies.map((t, i) => <span key={t}>{i > 0 && ", "}<Link href={`/league/${t}`}>{monthLabel(t)}</Link></span>)}</p>}

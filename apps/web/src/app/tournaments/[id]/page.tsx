@@ -1,3 +1,4 @@
+import { PlayerLink } from "../../components/avatar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -30,7 +31,7 @@ function roundTitle(stage: string, roundNo: number, first: number, total: number
 }
 
 function PlayerName({ p }: { p: { name: string; username: string | null } }) {
-  return p.username ? <Link href={`/players/${p.username}`}>{p.name}</Link> : <>{p.name}</>;
+  return <PlayerLink username={p.username} name={p.name} />;
 }
 
 function Pairing({ v, p, stage, last, viewerId }: { v: TournamentView; p: PairingView; stage: string; last: boolean; viewerId: string | null }) {

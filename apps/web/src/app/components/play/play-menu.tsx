@@ -1,4 +1,5 @@
 "use client";
+import { PlayerLink } from "../avatar";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
@@ -367,7 +368,7 @@ function Online({ s }: { s: PlayState }) {
       <h2>Online now <span className="muted">{s.online.length}</span></h2>
       {others.map((u) => (
         <div key={u.id} className="who">
-          {u.username ? <Link href={`/players/${u.username}`}>{u.name}</Link> : u.name}
+          <PlayerLink username={u.username} name={u.name} />
           {u.username && <PlayButton spec={{ kind: "challenge", username: u.username, name: u.name }} className="link">Challenge</PlayButton>}
         </div>
       ))}

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { Avatar } from "./avatar";
 import { authClient } from "@/lib/auth-client";
 
 export function UserMenu() {
@@ -19,5 +20,10 @@ export function UserMenu() {
   if (!user) {
     return <Link href="/sign-in">Sign in</Link>;
   }
-  return <Link href="/account">{user.displayUsername || user.username || user.name}</Link>;
+  return (
+    <Link href="/account" className="player-link">
+      <Avatar username={user.username} />
+      {user.displayUsername || user.username || user.name}
+    </Link>
+  );
 }

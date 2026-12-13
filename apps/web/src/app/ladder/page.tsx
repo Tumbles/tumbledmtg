@@ -1,3 +1,4 @@
+import { PlayerLink } from "../components/avatar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getFormat } from "@tbld/rules";
@@ -32,7 +33,7 @@ export default async function LadderPage({ searchParams }: { searchParams: Promi
             {rows.map((r) => (
               <tr key={r.userId}>
                 <td>{r.place}</td>
-                <td>{r.username ? <Link href={`/players/${r.username}`}>{r.name}</Link> : r.name}</td>
+                <td><PlayerLink username={r.username} name={r.name} /></td>
                 <td>{r.rating}</td>
                 <td className="muted">{r.wins}–{r.losses}</td>
               </tr>

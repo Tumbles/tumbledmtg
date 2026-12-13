@@ -1,3 +1,4 @@
+import { PlayerLink } from "../avatar";
 import Link from "next/link";
 import type { PairingView, TournamentView } from "@/lib/tournaments";
 
@@ -16,7 +17,7 @@ export function Bracket({ v }: { v: TournamentView }) {
     const x = by(id);
     return (
       <div className={`bracket-slot${p.winner && p.winner === id ? " win" : ""}`}>
-        <span>{x ? (x.username ? <Link href={`/players/${x.username}`}>{x.name}</Link> : x.name) : "Bye"}</span>
+        <span>{x ? (<PlayerLink username={x.username} name={x.name} />) : "Bye"}</span>
         {p.status === "finished" && <b>{games}</b>}
       </div>
     );

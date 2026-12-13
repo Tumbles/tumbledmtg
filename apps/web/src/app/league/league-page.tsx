@@ -1,3 +1,4 @@
+import { PlayerLink } from "../components/avatar";
 import Link from "next/link";
 import { getDb } from "@/db";
 import { leagueMonth, leagueMonths, leagueView, monthLabel } from "@/lib/leagues";
@@ -29,7 +30,7 @@ export async function LeaguePage({ month }: { month: string }) {
             {view.standings.map((r) => (
               <tr key={r.userId}>
                 <td>{r.place}</td>
-                <td>{r.username ? <Link href={`/players/${r.username}`}>{r.name}</Link> : r.name}{r.trophies > 0 && <span title={`${r.trophies} × ${LEAGUE_RUN_MATCHES}–0`}> {"🏆".repeat(Math.min(r.trophies, 5))}</span>}</td>
+                <td><PlayerLink username={r.username} name={r.name} />{r.trophies > 0 && <span title={`${r.trophies} × ${LEAGUE_RUN_MATCHES}–0`}> {"🏆".repeat(Math.min(r.trophies, 5))}</span>}</td>
                 <td>{r.points}</td>
                 <td>{r.runs}</td>
                 <td className="muted">{r.wins}–{r.losses}</td>
@@ -46,7 +47,7 @@ export async function LeaguePage({ month }: { month: string }) {
             <tbody>
               {[...view.runs].reverse().map((r) => (
                 <tr key={r.id}>
-                  <td>{r.username ? <Link href={`/players/${r.username}`}>{r.name}</Link> : r.name}</td>
+                  <td><PlayerLink username={r.username} name={r.name} /></td>
                   <td>{r.wins}–{r.losses}{r.trophy && " 🏆"}{r.status === "active" && <span className="muted"> · in progress</span>}</td>
                   <td>{r.status === "ended" ? <Link href={`/decks/${r.deckId}?v=${r.versionNo}`}>{r.deckName}</Link> : <span className="muted">Shown when the run ends</span>}</td>
                 </tr>

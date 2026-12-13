@@ -242,3 +242,10 @@ button.secondary.btn-basics.active, button.secondary.btn-file.active { outline: 
 .ms-W { --cut: #f6f1d6; background: #f6f1d6; } .ms-U { --cut: #a9d8f3; background: #a9d8f3; } .ms-B { --cut: #c3b8b5; background: #c3b8b5; } .ms-R { --cut: #f3a68c; background: #f3a68c; } .ms-G { --cut: #9fd3ad; background: #9fd3ad; }
 .ms-hyb { background: linear-gradient(135deg, var(--h1) 50%, var(--h2) 50%); font-size: 7px; }
 .ms-phy { font-size: 12px; font-weight: 900; }
+
+.searchbar-side { display: grid; gap: 6px; align-content: start; position: relative; }
+.tagmenu summary { list-style: none; text-align: center; cursor: pointer; }
+.tagmenu summary::-webkit-details-marker { display: none; }
+.tagmenu ul { position: absolute; right: 0; z-index: 20; margin: 4px 0 0; padding: 4px; list-style: none; max-height: 60vh; overflow-y: auto; min-width: 160px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.tagmenu li button { width: 100%; text-align: left; background: none; border: 0; color: var(--text); padding: 5px 8px; }
+.tagmenu li button:hover { background: var(--line); }

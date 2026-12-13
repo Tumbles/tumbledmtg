@@ -10,6 +10,15 @@ import { SearchBar } from "../components/search-bar";
 import { cardPictureUrl, getPool } from "@/lib/cards";
 
 const PAGE_SIZE = 40;
+const FIRST_TAGS = ["new", "added", "changed"];
+
+/** NEW, ADDED, CHANGED, then content tags (PLUSCOUNTER), then tags that are a card type or subtype (HYDRA), each alphabetical. */
+function orderedTags(): string[] {
+  const { entries, allTags } = getPool().index;
+  const typeWords = new Set(entries.flatMap((e) => e.typeLc.split(/[^\p{L}]+/u).filter(Boolean)));
+  const rest = [...allTags].filter((t) => !FIRST_TAGS.includes(t)).sort();
+  return [...FIRST_TAGS.filter((t) => allTags.has(t)), ...rest.filter((t) => !typeWords.has(t)), ...rest.filter((t) => typeWords.has(t))];
+}
 /** First visit (no q at all) shows the basic lands; an empty q still lists the whole pool. */
 const DEFAULT_QUERY = "t:basic";
 
@@ -44,7 +53,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <SearchBar q={q} />
+      <SearchBar q={q} tags={orderedTags()} />
       <p className="muted">
         {result.cards.length.toLocaleString("en-US")} {result.cards.length === 1 ? "card" : "cards"} ·{" "}
         <Link href="/search/syntax">syntax</Link>

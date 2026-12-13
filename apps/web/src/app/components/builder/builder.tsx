@@ -143,7 +143,7 @@ export default function Builder(props: BuilderProps) {
   const dirty = current !== savedSnap;
   const hasCards = counts.size > 0;
 
-  /** Where a double-click adds a card: the selected category, else the main deck (lands: its Lands category). */
+  /** Where a double-click adds a card: the selected category, else the main deck (lands: its Lands category; otherwise a Stuff category if there is one). */
   const destIn = (s: DeckState, card: SiteCard | undefined, useSelection = true): Place => {
     if (useSelection && selected && s.sections[selected.section]?.categories.some((c) => c.id === selected.category)) {
       return { section: selected.section, category: selected.category };
@@ -153,6 +153,8 @@ export default function Builder(props: BuilderProps) {
       const lands = s.sections[f.defaultSection]?.categories.find((c) => c.name.trim().toLowerCase() === "lands");
       if (lands) return { section: f.defaultSection, category: lands.id };
     }
+    const stuff = s.sections[f.defaultSection]?.categories.find((c) => c.name.trim().toLowerCase() === "stuff");
+    if (stuff) return { section: f.defaultSection, category: stuff.id };
     return { section: f.defaultSection, category: null };
   };
 

@@ -45,6 +45,12 @@ export function Mana({ cost }: { cost: string }) {
   return (
     <span className="mana" aria-label={cost}>
       {syms.map((s, i) => {
+        const key = sheetKey(s);
+        if (key) {
+          const [x, y] = POS[key]!;
+          const k = SIZE / SHEET.cell;
+          return <span key={i} className="ms-img" role="img" aria-label={s} style={{ width: SIZE, height: SIZE, backgroundImage: "url(/mana-icons.png)", backgroundSize: `${SHEET.w * k}px ${SHEET.h * k}px`, backgroundPosition: `-${x * k}px -${y * k}px` }} />;
+        }
         const { cls, label, style } = symbol(s);
         return <span key={i} className={cls} style={style}>{label}</span>;
       })}

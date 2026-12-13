@@ -38,8 +38,10 @@ label.radio { display: flex; gap: 6px; align-items: center; color: var(--text); 
 .deck-name { font-size: 18px !important; font-weight: 600; max-width: 360px; padding: 4px 8px !important; }
 .db-header .state { color: var(--muted); font-size: 13px; }
 .db-header .state.dirty { color: #f0c674; }
-.validity { font-size: 13px; display: flex; gap: 14px; align-items: flex-start; }
-.validity .problems { margin: 0; padding: 0 0 0 16px; max-height: 3.9em; overflow-y: auto; flex: 1; }
+.validity { font-size: 13px; display: flex; gap: 14px; align-items: center; height: 1.5em; white-space: nowrap; overflow: hidden; }
+.validity > span { flex: none; }
+.validity .problems { margin: 0; padding: 0; list-style: none; display: flex; gap: 14px; flex: 1; min-width: 0; overflow: hidden; }
+.validity .problems li { flex: none; }
 .db-center { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .db-section { display: flex; flex-direction: column; min-height: 0; border-bottom: 1px solid var(--line); }
 .db-section.s-main { flex: 1 1 0; }

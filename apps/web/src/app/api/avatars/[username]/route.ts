@@ -9,14 +9,23 @@ const CACHE = "public, max-age=300";
 const picture = (data: Buffer) =>
   new Response(new Uint8Array(data), { headers: { "content-type": "image/webp", "cache-control": CACHE, "x-content-type-options": "nosniff" } });
 
-/** The first frame, cropped square and shrunk to px with Lanczos, lightly sharpened, as WebP. */
-async function shrink(input: Buffer, px: number): Promise<Buffer> {
+/** Cropped square and shrunk to px with Lanczos, lightly sharpened, as WebP; an animated picture keeps every frame. Kept in memory (at most 1000). */
+const shrunk = new Map<string, Buffer>();
+async function shrink(input: Buffer, px: number, key?: string): Promise<Buffer> {
+  const k = key && `${key}|${px}`;
+  const hit = k && shrunk.get(k);
+  if (hit) return hit;
   const sharp = (await import("sharp")).default;
-  return sharp(input, { animated: false, limitInputPixels: 50_000_000 })
+  const out = await sharp(input, { animated: true, limitInputPixels: 50_000_000 })
     .resize(px, px, { fit: "cover", kernel: "lanczos3" })
     .sharpen({ sigma: 0.5 })
     .webp({ quality: 92 })
     .toBuffer();
+  if (k) {
+    if (shrunk.size >= 1000) shrunk.delete(shrunk.keys().next().value!);
+    shrunk.set(k, out);
+  }
+  return out;
 }
 
 /** Discord avatars, fetched at full size and kept in memory for 10 minutes (at most 500). */
@@ -52,7 +61,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ username
   }
   if (u?.image?.startsWith("https://cdn.discordapp.com/")) {
     const big = await discordPicture(u.image.split("?")[0] + "?size=512");
-    if (big) return picture(await shrink(big, px).catch(() => big));
+    if (big) return picture(await shrink(big, px, u.image).catch(() => big));
   }
   if (u?.image?.startsWith("https://")) {
     return new Response(null, { status: 302, headers: { location: u.image, "cache-control": CACHE } });

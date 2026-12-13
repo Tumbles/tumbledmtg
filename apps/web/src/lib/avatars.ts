@@ -17,7 +17,7 @@ export const avatarPath = (username: string) => `/api/avatars/${encodeURICompone
 
 export class AvatarError extends Error {}
 
-/** Decodes an uploaded picture (PNG, JPEG, WebP, GIF or AVIF), crops it to a square and re-encodes it as WebP. */
+/** Decodes an uploaded picture (PNG, JPEG, WebP, GIF or AVIF), crops it to a square and re-encodes it as WebP (animated ones stay animated). */
 export async function processAvatar(input: Buffer): Promise<Buffer> {
   if (input.length > MAX_AVATAR_BYTES) throw new AvatarError("That picture is over 5 MB.");
   const sharp = (await import("sharp")).default;
@@ -31,7 +31,7 @@ export async function processAvatar(input: Buffer): Promise<Buffer> {
     throw new AvatarError("Use a PNG, JPEG, WebP or GIF picture.");
   }
   try {
-    return await sharp(input, { limitInputPixels: 50_000_000, animated: false })
+    return await sharp(input, { limitInputPixels: 50_000_000, animated: true })
       .rotate()
       .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: "cover", position: "attention" })
       .webp({ quality: 85 })

@@ -18,6 +18,14 @@ www.{$SITE_DOMAIN} {
 # Game server (TBLD_forge): browser client and WebSocket for online play
 play.{$SITE_DOMAIN} {
 	reverse_proxy game:8091
+
+	# While the game server starts (a minute or two after an update), a page that reloads itself instead of a bare 502.
+	# The reload keeps the URL fragment, so the player's seat token survives.
+	handle_errors 502 503 504 {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-store"
+		respond `<!DOCTYPE html><html><head><meta charset="utf-8"><title>TumbledMTG</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#14161a;color:#e6e6e6;font:16px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center"><div><p style="font-size:20px">The game server is starting up.</p><p>This page reloads by itself in a few seconds.</p></div><script>setTimeout("location.reload()",5000)</script></body></html>` 503
+	}
 }
 
 # Playtest table (no account needed)

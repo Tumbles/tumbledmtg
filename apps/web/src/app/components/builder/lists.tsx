@@ -405,6 +405,18 @@ function categorySlot(body: HTMLElement, x: number, y: number, count: number): n
   return last ? Number(last.dataset.cat) + 1 : count;
 }
 
+/** Index of the last category in the column nearest to x, or null when that column has none. */
+function lastCatInColumn(body: HTMLElement, x: number): number | null {
+  const cols = [...body.querySelectorAll<HTMLElement>(":scope > .db-col")];
+  const gap = (c: HTMLElement) => {
+    const r = c.getBoundingClientRect();
+    return Math.max(r.left - x, x - r.right, 0);
+  };
+  const col = cols.reduce<HTMLElement | null>((best, c) => (best === null || gap(c) < gap(best) ? c : best), null);
+  const last = col ? [...col.querySelectorAll<HTMLElement>("[data-cat]")].at(-1) : undefined;
+  return last ? Number(last.dataset.cat) : null;
+}
+
 export function SectionView({ ctx, def, aside }: { ctx: Ctx; def: SectionDef; aside?: boolean }) {
   const [bodyRef, columnCount] = useColumnCount();
   const sec = ctx.deck.sections[def.id];
@@ -428,7 +440,11 @@ export function SectionView({ ctx, def, aside }: { ctx: Ctx; def: SectionDef; as
         return;
       }
       e.preventDefault();
-      ctx.setDropAt(place);
+      // Empty space under a column belongs to that column's last category.
+      const t = e.currentTarget as HTMLElement;
+      const idx = head ? null : lastCatInColumn(t, e.clientX);
+      const cat = idx === null ? undefined : sec.categories[idx];
+      ctx.setDropAt(cat ? { section: def.id, category: cat.id, index: cat.rows.length } : place);
     },
     onDrop: (e: DragEvent) => {
       e.preventDefault();

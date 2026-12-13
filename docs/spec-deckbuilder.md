@@ -87,7 +87,7 @@ A format defines the deck's sections. For Standard these are Main, Sideboard (at
 
 ## Deck header
 
-Deck name, format, visibility, validity status, and the buttons File, Undo, Redo, Sort, Basics and Analysis.
+Deck name, format, validity status, and the buttons File, Undo, Redo, Sort, Basics and Analysis.
 
 - **File** opens a menu with New Deck, Save (`Ctrl+S`), Import, Export and Autosaves.
 - **New Deck** replaces the working deck with an empty one in the same format (new deck, no name, private, no description, no undo history; the address becomes `/build`). A signed-in user with unsaved changes is asked "Start a new deck without saving this one?" first. A visitor isn't asked, because their deck stays in this browser (listed under "Decks in this browser") and an autosave of it can still be opened.

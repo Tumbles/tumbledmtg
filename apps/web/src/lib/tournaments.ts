@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { FORMATS } from "@tbld/rules";
 import type { Db } from "@/db";
+import { publishTournamentDecks } from "./decks";
 import { deck, deckVersion, legacyUser, match, matchGame, matchPlayer, tournament, tournamentPlayer, tournamentRound, tournamentTemplate, user } from "@/db/schema";
 import { gameServer } from "./game-server";
 import * as P from "./pairing";
@@ -589,7 +590,10 @@ async function finish(tx: Tx, t: T, st: State, now: number) {
     await tx.update(tournamentPlayer).set({ placeLow: lo, placeHigh: hi, stars }).where(eq(tournamentPlayer.id, p.id));
   }
   await tx.update(tournament).set({ status: "finished", finishedAt: t.finishedAt ?? new Date(now) }).where(eq(tournament.id, t.id));
-  await updateDeckStars(tx, st.players.map((p) => p.deckId).filter((d): d is string => Boolean(d)));
+  // Every deck that played is published; the tournament's decklists, matches and stars then point at the published copies.
+  await publishTournamentDecks(tx, t.id, st.players.filter((p) => p.userId && p.seed !== null).map((p) => p.id));
+  const after = await tx.select({ deckId: tournamentPlayer.deckId }).from(tournamentPlayer).where(eq(tournamentPlayer.tournamentId, t.id));
+  await updateDeckStars(tx, after.map((p) => p.deckId).filter((d): d is string => Boolean(d)));
 }
 
 /** A deck's stars: the most any finished tournament gave it (an organiser's stars replace the computed). Old decklists keep theirs. */

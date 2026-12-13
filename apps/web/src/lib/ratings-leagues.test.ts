@@ -237,9 +237,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ratings, ladder and leagues (ne
     await finish(mid, seats[0]!.userId === "d" ? 1 : 2);
     const [done] = await db.select().from(s.leagueRun).where(eq(s.leagueRun.userId, "d"));
     expect(done).toMatchObject({ status: "ended", endReason: "complete", wins: 5, losses: 0 });
-    expect(await getDeck(db, fresh, "c")).not.toBeNull(); // public once the run ends, though the deck is private
+    // The run now points at a published, locked copy; the personal deck stays private and editable
+    expect(done!.deckId).not.toBe(fresh);
+    expect(await getDeck(db, done!.deckId, "c")).toMatchObject({ published: true, sourceDeckId: fresh, versionNo: 1 });
+    expect(await getDeck(db, fresh, "c")).toBeNull();
+    const seatsAfter = await db.select().from(s.matchPlayer).where(eq(s.matchPlayer.leagueRunId, done!.id));
+    expect(seatsAfter.every((x) => x.deckId === done!.deckId)).toBe(true);
     expect(await L.myRun(db, "d")).toBeNull();
-    expect(await L.deckTrophies(db, fresh, 1)).toEqual([L.leagueMonth()]);
+    expect(await L.deckTrophies(db, done!.deckId, 1)).toEqual([L.leagueMonth()]);
 
     const view = await L.leagueView(db, L.leagueMonth());
     // d: 5 wins + 1 for the 5–0 run; e: 1 loss, 0 points, still has a run in progress

@@ -34,7 +34,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("decks (needs TEST_DATABASE_URL)
   let id = "";
   it("creates a deck whose entries reference card versions and basic arts", async () => {
     id = await d.createDeck(db, "u1", input(4));
-    const deck = await d.getDeck(db, id, null);
+    const deck = await d.getDeck(db, id, "u1");
     expect(deck).toMatchObject({ name: "Bears", owner: "one", versionNo: 1 });
     const [bear, land, unknown] = deck!.list.entries;
     expect(bear!.cardVersionId).toEqual(expect.any(Number));
@@ -51,15 +51,29 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("decks (needs TEST_DATABASE_URL)
     expect((await db.select().from(s.deckVersion).where(eq(s.deckVersion.deckId, id))).map((v) => v.legal).sort()).toEqual([false, true]);
   });
 
-  it("private decks are visible to their owner only; public ones are found by card", async () => {
-    const priv = await d.createDeck(db, "u1", { ...input(4), visibility: "private" });
+  it("personal decks are private to their owner; a published list is a locked public copy, found by card", async () => {
+    const priv = await d.createDeck(db, "u1", input(4));
     expect(await d.getDeck(db, priv, "u2")).toBeNull();
     expect(await d.getDeck(db, priv, "u1")).not.toBeNull();
-    expect((await d.publicDecksWithCard(db, "Test Bear")).map((x) => x.id)).toEqual([id]);
+    expect(await d.getDeck(db, id, "u2")).toBeNull();
+    expect(await d.publicDecksWithCard(db, "Test Bear")).toEqual([]);
+    expect(await d.publishDeck(db, "u2", id)).toBeNull();
+    const pub = await d.publishDeck(db, "u1", id);
+    expect(pub).toMatchObject({ created: true });
+    expect(await d.publishDeck(db, "u1", id)).toEqual({ deckId: pub!.deckId, created: false });
+    expect(await d.getDeck(db, pub!.deckId, "u2")).toMatchObject({ published: true, sourceDeckId: id, name: "Bears", versionNo: 1, owner: "one" });
+    expect((await d.publicDecksWithCard(db, "Test Bear")).map((x) => x.id)).toEqual([pub!.deckId]);
     expect(await d.publicDecksWithCard(db, "Not A Card")).toEqual([]);
+    expect((await d.publishedFrom(db, id)).map((x) => [x.id, x.versionNo])).toEqual([[pub!.deckId, 2]]);
+    // The published copy never changes, whatever happens to the personal deck
+    await d.saveDeck(db, "u1", id, input(2));
+    expect((await d.getDeck(db, pub!.deckId, null))!.list.entries[0]!.count).toBe(3);
+    await expect(d.saveDeck(db, "u1", pub!.deckId, input(1))).rejects.toThrow(d.DeckLockedError);
+    expect(await d.deleteDeck(db, "u1", pub!.deckId)).toBe(false);
     expect(await d.deleteDeck(db, "u2", id)).toBe(false);
     expect(await d.deleteDeck(db, "u1", id)).toBe(true);
     expect(await d.getDeck(db, id, "u1")).toBeNull();
+    expect(await d.getDeck(db, pub!.deckId, null)).not.toBeNull(); // deleting the personal deck leaves the public record
   });
 
   it("keeps the last 50 autosaves per user", async () => {

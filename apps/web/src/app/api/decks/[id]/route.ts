@@ -1,6 +1,6 @@
 import { deckInputSchema } from "@tbld/rules";
 import { getDb } from "@/db";
-import { deleteDeck, getDeck, saveDeck } from "@/lib/decks";
+import { DeckLockedError, deleteDeck, getDeck, saveDeck } from "@/lib/decks";
 import { currentUser } from "@/lib/session";
 
 type Ctx = { params: Promise<{ id: string }> };

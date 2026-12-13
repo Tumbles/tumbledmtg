@@ -127,8 +127,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tournaments (needs TEST_DATABAS
     const { getDeck } = await import("./decks");
     const winner = done!.players.find((x) => x.placeLow === 1)!;
     expect(await getDeck(db, winner.deck!.id, null, winner.deck!.versionNo)).not.toBeNull();
-    const [d] = await db.select({ stars: s.deck.stars }).from(s.deck).where(eq(s.deck.id, winner.deck!.id));
+    const [d] = await db.select({ stars: s.deck.stars, published: s.deck.published }).from(s.deck).where(eq(s.deck.id, winner.deck!.id));
     expect(d!.stars).toBe(2);
+    expect(d!.published).toBe(true); // the decks that played are now published, locked copies
+    const [seat] = await db.select().from(s.matchPlayer).where(eq(s.matchPlayer.deckId, winner.deck!.id));
+    expect(seat).toBeDefined();
   });
 
   it("makes exactly 3 players in a weekly tournament a round robin, and cancels with fewer than 3", async () => {

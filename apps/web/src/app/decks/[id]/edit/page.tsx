@@ -14,7 +14,7 @@ export default async function EditDeckPage({ params, searchParams }: { params: P
   const me = await currentUser();
   const d = await getDeck(getDb(), id, me?.id ?? null);
   if (!d) notFound();
-  if (d.ownerId !== me?.id) redirect(`/decks/${id}`);
+  if (d.ownerId !== me?.id || d.published) redirect(`/decks/${id}`);
   const autosave = Number((await searchParams).autosave);
   return (
     <BuilderLoader

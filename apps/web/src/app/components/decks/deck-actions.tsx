@@ -12,6 +12,30 @@ export function CopyButtons({ plain }: { plain: string }) {
   );
 }
 
+export function PublishDeckButton({ id }: { id: string }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <button type="button" className="secondary" disabled={busy} title="Adds a locked copy of this version to the public decklists" onClick={async () => {
+        if (!window.confirm("Publish this version? It becomes a public decklist that can never be edited or removed. Your own deck stays private and editable.")) return;
+        setBusy(true);
+        setError(null);
+        const res = await fetch(`/api/decks/${id}/publish`, { method: "POST" });
+        if (res.ok) {
+          const { deckId } = (await res.json()) as { deckId: string };
+          router.push(`/decks/${deckId}`);
+        } else {
+          setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't publish.");
+          setBusy(false);
+        }
+      }}>Publish</button>
+      {error && <span className="error small">{error}</span>}
+    </>
+  );
+}
+
 export function DeleteDeckButton({ id }: { id: string }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);

@@ -1,4 +1,5 @@
-import { boolean, index, integer, jsonb, pgTable, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { boolean, index, integer, jsonb, pgTable, serial, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
 import type { StoredEntry } from "@tbld/rules";
 import { user } from "./auth";
 import { legacyUser } from "./legacy";
@@ -15,8 +16,14 @@ export const deck = pgTable(
     name: text("name").notNull(),
     format: text("format").notNull(),
     description: text("description").notNull().default(""),
-    /** private, unlisted or public. */
+    /** "private" for a personal deck, "public" for a published list. */
     visibility: text("visibility").notNull().default("private"),
+    /** A published list: a locked, public snapshot (one version) that is never edited. Personal decks are the editable ones. */
+    published: boolean("published").notNull().default(false),
+    /** A list published from a personal deck: that deck, and the exact version copied. Null for old imported decklists. */
+    sourceDeckId: text("source_deck_id"),
+    sourceVersionId: integer("source_version_id"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
     currentVersionId: integer("current_version_id"),
     /** Stars (1 to 4) mark a deck that did well in an event. Old decklists keep theirs. */
     stars: integer("stars").notNull().default(0),
@@ -27,7 +34,13 @@ export const deck = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("deck_owner").on(t.ownerId), index("deck_visibility").on(t.visibility, t.updatedAt)],
+  (t) => [
+    index("deck_owner").on(t.ownerId),
+    index("deck_visibility").on(t.visibility, t.updatedAt),
+    index("deck_source").on(t.sourceDeckId),
+    // A version is published once; publishing it again returns the same list.
+    uniqueIndex("deck_source_version").on(t.sourceVersionId).where(sql`${t.sourceVersionId} is not null`),
+  ],
 );
 
 /** A fixed list, created by each Save. Never edited. */

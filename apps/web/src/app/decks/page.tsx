@@ -25,7 +25,7 @@ function ColorBar({ entries }: { entries: DeckSummary["entries"] }) {
   );
 }
 
-/** Columns: stars (only old decklists have any so far), colour bar, title, creator (visibility on your own decks), format (blank for Standard), date, and an ✕ when the deck isn't legal. */
+/** Columns: stars (only old decklists have any so far), colour bar, title, creator (blank on your own decks), format (blank for Standard), date, and an ✕ when the deck isn't legal. */
 function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: boolean }) {
   return (
     <table className="deck-table">
@@ -35,7 +35,7 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
             <td className="stars-cell">{d.stars > 0 ? <span title={`${d.stars} ${d.stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(d.stars, 4))}</span> : null}</td>
             <td className="bar-cell"><ColorBar entries={d.entries} /></td>
             <td><Link href={`/decks/${d.id}`}>{d.name}</Link></td>
-            {showOwner ? <td className="muted">{d.owner}</td> : <td className="muted">{d.visibility}</td>}
+            {showOwner ? <td className="muted">{d.owner}</td> : <td />}
             <td className="muted">{d.format === "standard" ? "" : getFormat(d.format).name}</td>
             <td className="muted">{d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</td>
             <td className="legal-cell">{d.legal ? null : <span className="error" title="Not legal in its format" aria-label="Not legal in its format">✕</span>}</td>
@@ -70,7 +70,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
           <DeckTable decks={mine} showOwner={false} />
         </CollapsibleSection>
       )}
-      <h2>Public decks</h2>
+      <h2>Published decklists</h2>
       <form className="searchbar" action="/decks" method="get" role="search">
         <input type="search" name="q" defaultValue={q} placeholder="Decks that play a card, e.g. t:dragon" aria-label="Search decks by card" />
         <select name="format" defaultValue={format} aria-label="Format">
@@ -80,7 +80,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
         <button type="submit">Search</button>
       </form>
       {r?.warnings.map((w) => <p key={w} className="error">{w}</p>)}
-      {pub.length ? <DeckTable decks={pub} showOwner /> : <p className="muted">No public decks{q || format ? " match" : " yet"}.</p>}
+      {pub.length ? <DeckTable decks={pub} showOwner /> : <p className="muted">No published decklists{q || format ? " match" : " yet"}.</p>}
     </>
   );
 }

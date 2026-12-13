@@ -9,6 +9,16 @@ import { findCard } from "./cards";
 
 export const AUTOSAVE_LIMIT = 50;
 
+type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
+type Conn = Db | Tx;
+
+/** Thrown when someone tries to change or delete a published list: it is a public record. */
+export class DeckLockedError extends Error {
+  constructor() {
+    super("A published list can't be changed. Use Edit a Copy to start from it.");
+  }
+}
+
 /** The deck owner's name: the account's, or the old-site account's while nobody has claimed it. */
 const ownerName = sql<string>`coalesce(${user.displayUsername}, ${user.username}, ${user.name}, ${legacyUser.username})`;
 
@@ -54,19 +64,20 @@ export async function createDeck(db: Db, ownerId: string, input: DeckInput): Pro
   const id = newDeckId();
   const entries = await resolveEntries(db, input.list.entries);
   await db.transaction(async (tx) => {
-    await tx.insert(deck).values({ id, ownerId, name: input.name, format: input.format, visibility: input.visibility, description: input.description });
+    await tx.insert(deck).values({ id, ownerId, name: input.name, format: input.format, visibility: "private", description: input.description });
     const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo: 1, categories: input.list.categories, entries, legal: isLegal(input.format, input.list) }).returning({ id: deckVersion.id });
     await tx.update(deck).set({ currentVersionId: v!.id }).where(eq(deck.id, id));
   });
   return id;
 }
 
-/** Save: a new deck version when the list changed, and the deck's details. Null when the deck isn't the user's. */
+/** Save: a new deck version when the list changed, and the deck's details. Null when the deck isn't the user's. A published list can't be saved. */
 export async function saveDeck(db: Db, ownerId: string, id: string, input: DeckInput): Promise<{ versionNo: number } | null> {
   const [d] = await db.select().from(deck).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), isNull(deck.deletedAt)));
   if (!d) return null;
+  if (d.published) throw new DeckLockedError();
   const [cur] = d.currentVersionId ? await db.select().from(deckVersion).where(eq(deckVersion.id, d.currentVersionId)) : [];
-  const meta = { name: input.name, format: input.format, visibility: input.visibility, description: input.description, updatedAt: new Date() };
+  const meta = { name: input.name, format: input.format, description: input.description, updatedAt: new Date() };
   if (cur && cur.legal === isLegal(input.format, input.list) && sameList(input.list, cur)) {
     await db.update(deck).set(meta).where(eq(deck.id, id));
     return { versionNo: cur.versionNo };
@@ -81,8 +92,78 @@ export async function saveDeck(db: Db, ownerId: string, id: string, input: DeckI
 }
 
 export async function deleteDeck(db: Db, ownerId: string, id: string): Promise<boolean> {
-  const rows = await db.update(deck).set({ deletedAt: new Date() }).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), isNull(deck.deletedAt))).returning({ id: deck.id });
+  const rows = await db.update(deck).set({ deletedAt: new Date() }).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.published, false), isNull(deck.deletedAt))).returning({ id: deck.id });
   return rows.length > 0;
+}
+
+/**
+ * Publishes one version of a personal deck: a separate, locked copy in the public pool. Publishing the same version again returns the same list.
+ * A list that is already published is returned as it is. Matches and events then point at the published copy, so later edits to the personal deck never touch it.
+ */
+export async function publishVersion(db: Conn, versionId: number, now = new Date()): Promise<{ deckId: string; versionId: number }> {
+  const [row] = await db.select({ d: deck, v: deckVersion }).from(deckVersion).innerJoin(deck, eq(deck.id, deckVersion.deckId)).where(eq(deckVersion.id, versionId));
+  if (!row) throw new Error("Unknown deck version.");
+  if (row.d.published) return { deckId: row.d.id, versionId: row.v.id };
+  const [existing] = await db.select({ id: deck.id, cur: deck.currentVersionId }).from(deck).where(eq(deck.sourceVersionId, versionId));
+  if (existing?.cur) return { deckId: existing.id, versionId: existing.cur };
+  const id = newDeckId();
+  // The unique index on the source version settles two publishes at once: the loser reads the winner's list.
+  const [made] = await db.insert(deck).values({
+    id, ownerId: row.d.ownerId, legacyOwnerId: row.d.legacyOwnerId, name: row.d.name, format: row.d.format, description: row.d.description,
+    visibility: "public", published: true, sourceDeckId: row.d.id, sourceVersionId: versionId, publishedAt: now,
+  }).onConflictDoNothing().returning({ id: deck.id });
+  if (!made) {
+    const [won] = await db.select({ id: deck.id, cur: deck.currentVersionId }).from(deck).where(eq(deck.sourceVersionId, versionId));
+    return { deckId: won!.id, versionId: won!.cur! };
+  }
+  const [v] = await db.insert(deckVersion).values({ deckId: id, versionNo: 1, categories: row.v.categories, entries: row.v.entries, legal: row.v.legal }).returning({ id: deckVersion.id });
+  await db.update(deck).set({ currentVersionId: v!.id }).where(eq(deck.id, id));
+  return { deckId: id, versionId: v!.id };
+}
+
+/** Points a finished event's decks at published copies: the registered version (or run's version) and the matches played with it. */
+export async function publishTournamentDecks(db: Conn, tournamentId: string, playerIds: readonly number[]): Promise<void> {
+  if (!playerIds.length) return;
+  const rows = await db.select({ id: tournamentPlayer.id, userId: tournamentPlayer.userId, versionId: tournamentPlayer.deckVersionId }).from(tournamentPlayer)
+    .where(and(inArray(tournamentPlayer.id, [...playerIds]), eq(tournamentPlayer.tournamentId, tournamentId)));
+  for (const r of rows) {
+    if (!r.versionId) continue;
+    const p = await publishVersion(db, r.versionId);
+    if (p.versionId === r.versionId) continue;
+    await db.update(tournamentPlayer).set({ deckId: p.deckId, deckVersionId: p.versionId }).where(eq(tournamentPlayer.id, r.id));
+    if (r.userId) {
+      await db.update(matchPlayer).set({ deckId: p.deckId, deckVersionId: p.versionId })
+        .where(and(eq(matchPlayer.userId, r.userId), eq(matchPlayer.deckVersionId, r.versionId), inArray(matchPlayer.matchId, db.select({ id: match.id }).from(match).where(eq(match.tournamentId, tournamentId)))));
+    }
+  }
+}
+
+/** The same for a league run that ends: its deck is published and the run and its matches point at the published copy. */
+export async function publishRunDeck(db: Conn, runId: string): Promise<void> {
+  const [run] = await db.select({ versionId: leagueRun.deckVersionId }).from(leagueRun).where(eq(leagueRun.id, runId));
+  if (!run) return;
+  const p = await publishVersion(db, run.versionId);
+  if (p.versionId === run.versionId) return;
+  await db.update(leagueRun).set({ deckId: p.deckId, deckVersionId: p.versionId }).where(eq(leagueRun.id, runId));
+  await db.update(matchPlayer).set({ deckId: p.deckId, deckVersionId: p.versionId }).where(eq(matchPlayer.leagueRunId, runId));
+}
+
+/** The owner publishes their deck's current version. Null when the deck isn't theirs (or is itself a published list). */
+export async function publishDeck(db: Db, ownerId: string, id: string): Promise<{ deckId: string; created: boolean } | null> {
+  const [d] = await db.select().from(deck).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.published, false), isNull(deck.deletedAt)));
+  if (!d?.currentVersionId) return null;
+  return db.transaction(async (tx) => {
+    const [before] = await tx.select({ id: deck.id }).from(deck).where(eq(deck.sourceVersionId, d.currentVersionId!));
+    const r = await publishVersion(tx, d.currentVersionId!);
+    return { deckId: r.deckId, created: !before };
+  });
+}
+
+/** The lists published from a personal deck, newest first, with the version each was copied from. */
+export async function publishedFrom(db: Conn, deckId: string): Promise<{ id: string; versionNo: number; publishedAt: Date }[]> {
+  const rows = await db.select({ id: deck.id, versionNo: deckVersion.versionNo, publishedAt: deck.publishedAt })
+    .from(deck).innerJoin(deckVersion, eq(deckVersion.id, deck.sourceVersionId)).where(and(eq(deck.sourceDeckId, deckId), eq(deck.published, true), isNull(deck.deletedAt))).orderBy(desc(deck.publishedAt));
+  return rows.map((r) => ({ id: r.id, versionNo: r.versionNo, publishedAt: r.publishedAt! }));
 }
 
 export interface LoadedDeck {
@@ -95,6 +176,10 @@ export interface LoadedDeck {
   name: string;
   format: string;
   visibility: string;
+  /** A published list: locked, public. */
+  published: boolean;
+  /** The personal deck a list was published from. */
+  sourceDeckId: string | null;
   description: string;
   versionNo: number;
   /** False when an older version was asked for. */
@@ -126,7 +211,7 @@ export async function getDeck(db: Db, id: string, viewerId: string | null, versi
   if (row.d.visibility === "private" && (!viewerId || row.d.ownerId !== viewerId) && !(await decklistPublished(db, row.v.id))) return null;
   const { d, v } = row;
   return {
-    id: d.id, ownerId: d.ownerId, owner: row.owner, ownerUsername: row.ownerUsername, name: d.name, format: d.format, visibility: d.visibility, description: d.description,
+    id: d.id, ownerId: d.ownerId, owner: row.owner, ownerUsername: row.ownerUsername, name: d.name, format: d.format, visibility: d.visibility, published: d.published, sourceDeckId: d.sourceDeckId, description: d.description,
     versionNo: v.versionNo, current: v.id === d.currentVersionId, updatedAt: d.updatedAt, list: { categories: v.categories, entries: v.entries },
   };
 }
@@ -155,8 +240,9 @@ function summaries(db: Db) {
     .leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId));
 }
 
+/** The user's personal decks (published lists are listed on their profile). */
 export async function listMyDecks(db: Db, ownerId: string): Promise<DeckSummary[]> {
-  return summaries(db).where(and(eq(deck.ownerId, ownerId), isNull(deck.deletedAt))).orderBy(desc(deck.updatedAt));
+  return summaries(db).where(and(eq(deck.ownerId, ownerId), eq(deck.published, false), isNull(deck.deletedAt))).orderBy(desc(deck.updatedAt));
 }
 
 const time = (d: Date | null | undefined) => d?.getTime() ?? 0;

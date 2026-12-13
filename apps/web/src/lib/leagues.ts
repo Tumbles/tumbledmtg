@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { deck, deckVersion, leagueRun, match, matchPlayer, queueEntry, user } from "@/db/schema";
+import { publishRunDeck } from "./decks";
 import { maintenance } from "./maintenance";
 import { meetingsOf, pairWaiting } from "./league-pairing";
 import { assertFree, displayName, PlayError, recordMatch, sendMatch, usableDeck, type Seat, type Tx } from "./play";
@@ -39,11 +40,14 @@ async function inMatch(db: Conn, runId: string): Promise<boolean> {
   return Boolean(r);
 }
 
-/** Ends a run: a run with no matches is deleted (it isn't listed and its deck isn't published). */
+/** Ends a run: a run with no matches is deleted (it isn't listed and its deck isn't published); otherwise its deck is published. */
 async function endRun(tx: Tx, run: Run, reason: "complete" | "month_end" | "retired", now: number): Promise<void> {
   await tx.delete(queueEntry).where(eq(queueEntry.leagueRunId, run.id));
   if (run.wins + run.losses === 0) await tx.delete(leagueRun).where(eq(leagueRun.id, run.id));
-  else await tx.update(leagueRun).set({ status: "ended", endReason: reason, endedAt: new Date(now) }).where(eq(leagueRun.id, run.id));
+  else {
+    await tx.update(leagueRun).set({ status: "ended", endReason: reason, endedAt: new Date(now) }).where(eq(leagueRun.id, run.id));
+    await publishRunDeck(tx, run.id);
+  }
 }
 
 /** Starts a run with a deck (its current version, locked for the run) and joins the league queue. Returns the match ID if one started. */

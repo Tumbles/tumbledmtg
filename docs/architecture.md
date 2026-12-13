@@ -74,7 +74,7 @@ A deck is one object that is used everywhere: building, sharing, queues, leagues
 
 **Data model**
 
-- **Deck:** owner, name, format (Standard or Duplex), description, visibility (private, unlisted or public), current version.
+- **Deck:** owner, name, format (Standard or Duplex), description, current version. A deck is either a personal deck (always private to its owner, always editable) or a published list (see below).
 - **Deck version:** a fixed list of entries (card version, count, section, art version for basics), saved on each edit. Sections are main, sideboard and, for Duplex, captain.
 - Matches, league entries and tournament registrations point at a deck version, not at the deck. Later edits don't change what was registered, and every result is tied to the exact list that produced it.
 
@@ -86,7 +86,9 @@ A deck is one object that is used everywhere: building, sharing, queues, leagues
 
 **Import and export:** paste or copy plain text (`4 Searing Touch`). The importer also reads the Cockatrice format (`4 TBLD Searing Touch`, `SB: 2 …`), so existing lists move over unchanged.
 
-**Public decks** replace the old Decklists pages: browse, search by deck contents with the same search package, and "decks that play this card" on each card page. Stars (1 to 4) mark decks that did well in an event. They are awarded to the deck version that was played, shown on deck pages and in deck lists, and searchable (stars>=3). Old decklists keep their stars.
+**Personal decks and published lists.** A personal deck is the editable working deck: it keeps changing between events and is visible only to its owner (the existing text exports still work). Publishing copies one version of it into the public pool as a separate, locked deck (`deck.published`, with `source_deck_id` and `source_version_id` naming where it came from). A published list is a public record and is never edited or deleted; "Edit a Copy" opens a personal copy of it in the deckbuilder. A league run is published when it ends and a tournament when it finishes (the run, the registration and the matches played with the deck then point at the published copy); ranked games are not published. A player can also publish the current version of a personal deck by hand, once per version. Old imported decklists are published lists.
+
+**Public decks** (the published lists) replace the old Decklists pages: browse, search by deck contents with the same search package, and "decks that play this card" on each card page. Stars (1 to 4) mark decks that did well in an event. They are awarded to the deck version that was played, shown on deck pages and in deck lists, and searchable (stars>=3). Old decklists keep their stars.
 
 **Deckbuilder interface:** see [spec-deckbuilder.md](spec-deckbuilder.md). The architecture fixes only its inputs: the deck version model, the search package and the rules package.
 
@@ -134,7 +136,7 @@ A monthly league made of runs, modelled on [Penny Dreadful's leagu](https://penn
 Tournaments run on the site instead of Challonge. They are either planned by hand or generated automatically each week.
 
 - An organiser sets the format, structure (Swiss rounds with an optional top cut, or single elimination), start time, round time and best-of. A weekly tournament is a template with the same settings plus a day, a time and a minimum number of players. Each week the site creates the event, opens registration and starts it on time with no organiser; with too few players checked in, it cancels that week's event and announces it.
-- Players register on the site with a deck version and check in before the start. Decklists become public when the tournament starts, as today.
+- Players register on the site with a deck version and check in before the start. Decklists are visible once the tournament starts and are published when it finishes.
 - Each round, the web app pairs players, creates every match on the game server and records the results. Standings and the bracket update live. Organisers can enter or correct a result by hand.
 - Upcoming tournaments are listed on the play menu and on a public schedule, and announced on Discord.
 - Placings are written to profiles and to the deck versions that were played. Decks that place well enough earn stars, by the rule in Stars; organisers can adjust them.

@@ -3,14 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countedEntries, countLabel, exportDeckText, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
-import { CopyButtons, DeleteDeckButton } from "../../components/decks/deck-actions";
+import { CopyButtons, DeleteDeckButton, PublishDeckButton } from "../../components/decks/deck-actions";
 import { DeckStacks, landsLast, realBack, sectionGroups } from "../../components/decks/stacks";
 import { DeckViewToggle } from "../../components/decks/view-toggle";
 import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
 import { cardPictureUrl, findCard } from "@/lib/cards";
-import { getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
+import { getDeck, publishedFrom, versionInfo, type VersionInfo } from "@/lib/decks";
 import { deckTrophies, monthLabel } from "@/lib/leagues";
 import { currentUser } from "@/lib/session";
 
@@ -38,6 +38,8 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const state = fromList(d.list, d.format);
   const v = validate(format, countedEntries(state), findCard);
   const versions = await versionInfo(getDb(), d.list.entries).catch(() => new Map<number, VersionInfo>());
+  const publications = me?.id === d.ownerId && !d.published ? await publishedFrom(getDb(), d.id).catch(() => []) : [];
+  const source = d.published && d.sourceDeckId && me?.id === d.ownerId ? await getDeck(getDb(), d.sourceDeckId, me.id).catch(() => null) : null;
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
 
@@ -68,15 +70,18 @@ export default async function DeckPage({ params, searchParams }: { params: Param
     <>
       <div className="deck-head">
         <h1>{d.name}</h1>
-        {me?.id === d.ownerId && <Link className="button" href={`/decks/${d.id}/edit`}>Edit</Link>}
+        {me?.id === d.ownerId && !d.published && <Link className="button" href={`/decks/${d.id}/edit`}>Edit</Link>}
+        {me?.id === d.ownerId && !d.published && d.current && <PublishDeckButton id={d.id} />}
         <Link className="button secondary" href={`/build?from=${d.id}`}>Edit a Copy</Link>
-        {me?.id === d.ownerId && <DeleteDeckButton id={d.id} />}
+        {me?.id === d.ownerId && !d.published && <DeleteDeckButton id={d.id} />}
         <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} />
       </div>
       <p className="muted">
         {format.name} · by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
-        {d.visibility !== "public" && ` · ${d.visibility}`}
+        {d.published ? " · published list, locked" : " · personal deck, private to you"}
       </p>
+      {publications.length > 0 && <p className="small">Published: {publications.map((p, i) => <span key={p.id}>{i > 0 && ", "}<Link href={`/decks/${p.id}`}>version {p.versionNo}</Link> ({p.publishedAt.toLocaleDateString("en-US", { dateStyle: "medium" })})</span>)}</p>}
+      {source && <p className="small">Published from your deck <Link href={`/decks/${source.id}`}>{source.name}</Link>.</p>}
       {trophies.length > 0 && <p>{"🏆"} 5–0 in the <Link href="/league">league</Link>: {trophies.map((t, i) => <span key={t}>{i > 0 && ", "}<Link href={`/league/${t}`}>{monthLabel(t)}</Link></span>)}</p>}
       {!d.current && <p className="banner">Version {d.versionNo}, as played in a match. <Link href={`/decks/${d.id}`}>Current version</Link></p>}
       {d.description && <p className="description">{d.description}</p>}

@@ -5,7 +5,7 @@ import { pictureUrl, type SiteCard } from "@tbld/cards";
 import {
   addCategory, addCopy, artLabel, changeFormat, countedEntries, countLabel, deckCounts, defaultArt, deleteCategory, emptyDeck,
   exportDeckText, findById, findByName, FORMATS, fromList, getFormat, isBasicLand, moveCategory, moveRow, parseDeckText,
-  lowerCopy, removeCopy, renameCategory, sectionTotal, sortAll, sortGroup, toList, validate, VISIBILITIES, type DeckList, type DeckState, type Place,
+  lowerCopy, removeCopy, renameCategory, sectionTotal, sortAll, sortGroup, toList, validate, type DeckList, type DeckState, type Place,
   type Visibility,
 } from "@tbld/rules";
 import { buildIndex, defaultCompare } from "@tbld/search";
@@ -433,10 +433,6 @@ export default function Builder(props: BuilderProps) {
               onChange={(e) => setMeta({ ...meta, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
             <select value={deck.format} aria-label="Format" onChange={(e) => { const f = e.target.value; apply((s) => changeFormat(s, f)); setSelected(null); }}>
               {Object.values(FORMATS).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
-            <select value={meta.visibility} aria-label="Visibility" disabled={!signedIn} title={signedIn ? "Who can see this deck" : "Sign in to share decks"}
-              onChange={(e) => setMeta({ ...meta, visibility: e.target.value as Visibility })}>
-              {VISIBILITIES.map((v) => <option key={v} value={v}>{v[0]!.toUpperCase() + v.slice(1)}</option>)}
             </select>
             <button type="button" className="link" onClick={() => setDialog("description")}>Description</button>
             <span className={cx("state", dirty && signedIn && "dirty")}>{stateText}</span>

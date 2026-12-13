@@ -88,8 +88,8 @@ The old site's 44 Challonge tournaments are imported as rated matches.
 
 ### Decklists
 
-- A run's deck version becomes public when the run ends, on the league pages and the run's match pages, even if the deck is private. The deck's other versions keep the deck's own visibility.
-- While a run is in progress, its deck is hidden from other players unless the deck is public.
+- When a run ends (and has at least one match), its deck version is published: a separate, locked copy in the public decklists, which the run and its matches then point at. The personal deck stays private and editable.
+- While a run is in progress, its deck is hidden from other players.
 
 ### Trophies and stars
 

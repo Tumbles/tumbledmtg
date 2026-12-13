@@ -165,7 +165,7 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search, e.g. t:creature mv<=3" aria-label="Search the card pool" autoFocus />
       <div className="filters">
         <FilterButton label="Colour" active={f.colors.length > 0}>
-          <Chips options={COLOURS} value={f.colors} onChange={(colors) => setF({ ...f, colors })} render={(c) => (c === "C" ? <span className="ms m-n">C</span> : <Mana cost={`{${c}}`} />)} />
+          <Chips options={COLOURS} value={f.colors} onChange={(colors) => setF({ ...f, colors })} render={(c) => <Mana cost={`{${c}}`} />} />
           <div className="modes">
             {(["playable", "exact", "including"] as const).map((m) => (
               <label key={m} className="radio">

@@ -1,41 +1,30 @@
-/** Positions in public/mana-icons.png, the sprite sheet the game client draws its mana symbols from (80x80 cells). */
-const SHEET = { w: 494, h: 984, cell: 80 };
-const POS: Record<string, [number, number]> = {
-  B: [166, 2], R: [330, 2], C: [248, 2], U: [330, 84], G: [166, 84], W: [412, 84], S: [412, 2],
-  "2B": [166, 494], "2G": [248, 494], "2R": [330, 494], "2U": [412, 494], "2W": [166, 576],
-  BG: [166, 166], BR: [248, 166], GU: [166, 248], GW: [248, 248], RG: [166, 330], RW: [248, 330],
-  UB: [330, 330], UR: [412, 330], WB: [330, 412], WU: [412, 412],
-  P: [166, 822], PU: [330, 248], PW: [412, 248], PR: [412, 166], PG: [330, 166], PB: [248, 84],
-  0: [2, 2], 1: [84, 2], 2: [2, 84], 3: [84, 84], 4: [2, 166], 5: [84, 166], 6: [2, 248], 7: [84, 248], 8: [2, 330], 9: [84, 330],
-  10: [2, 412], 11: [84, 412], 12: [2, 494], 13: [84, 494], 14: [2, 576], 15: [84, 576], 16: [2, 658], 17: [84, 658],
-  18: [166, 658], 19: [248, 658], 20: [330, 658], X: [248, 576], Y: [330, 576], Z: [412, 576],
+/** Mana symbols drawn as the game client draws them (index.html of the game server): a coloured circle with a sun, drop, skull, flame, tree or diamond. */
+const GLYPH: Record<string, string> = {
+  W: '<circle cx="50" cy="50" r="15"/><path d="M50 8v16M50 76v16M8 50h16M76 50h16M20 20l11 11M69 69l11 11M80 20L69 31M31 69L20 80" stroke="#161616" stroke-width="8" stroke-linecap="round"/>',
+  U: '<path d="M50 10C50 10 26 42 26 60a24 24 0 0 0 48 0C74 42 50 10 50 10z"/>',
+  B: '<path d="M50 14C32 14 22 27 22 42c0 10 5 17 12 21v13h32V63c7-4 12-11 12-21 0-15-10-28-28-28z"/><circle class="cut" cx="38" cy="45" r="7"/><circle class="cut" cx="62" cy="45" r="7"/><path class="cut" d="M50 52l-5 10h10z"/>',
+  R: '<path d="M52 8C56 26 76 38 76 60a26 26 0 0 1-52 0c0-12 6-19 12-26 1 8 4 12 9 14C42 34 44 20 52 8z"/>',
+  G: '<circle cx="50" cy="30" r="17"/><circle cx="31" cy="54" r="17"/><circle cx="69" cy="54" r="17"/><path d="M44 50h12v38H44z"/>',
+  C: '<path d="M50 14L77 50 50 86 23 50z" fill="none" stroke="#161616" stroke-width="9" stroke-linejoin="round"/>',
 };
-const SIZE = 18;
+const COLOUR: Record<string, string> = { W: "#f6f1d6", U: "#a9d8f3", B: "#c3b8b5", R: "#f3a68c", G: "#9fd3ad", C: "#cfc8c4" };
+const GENERIC = "#cfc8c4";
 
-/** The sheet key for one symbol (the text between the braces), or null when the sheet has no picture for it. */
-function sheetKey(raw: string): string | null {
-  const s = raw.toUpperCase().replace(/\/\//g, "/");
-  if (POS[s]) return s;
-  const [a, b] = s.split("/");
-  if (!b) return null;
-  if ((b === "P" || a === "H") && "WUBRG".includes(b === "P" ? a! : b)) return "P" + (b === "P" ? a : b);
-  if (a === "2" && "WUBRG".includes(b)) return "2" + b;
-  if (POS[a! + b]) return a! + b;
-  if (POS[b + a!]) return b + a!;
-  return null;
-}
-
-const COLOUR = new Set(["W", "U", "B", "R", "G"]);
-
-function symbol(raw: string): { cls: string; label: string; style?: { background: string } } {
-  const s = raw.toUpperCase();
-  const parts = s.split("/");
-  if (parts.length === 2 && COLOUR.has(parts[0]!) && COLOUR.has(parts[1]!)) {
-    return { cls: "ms", label: "", style: { background: `linear-gradient(135deg, var(--m-${parts[0]}) 50%, var(--m-${parts[1]}) 50%)` } };
+function Symbol({ tok }: { tok: string }) {
+  const t = tok.toUpperCase();
+  const label = `{${tok}}`;
+  if (GLYPH[t]) {
+    return <span className={`ms ms-${t}`} role="img" aria-label={label}><svg viewBox="0 0 100 100" aria-hidden="true" dangerouslySetInnerHTML={{ __html: GLYPH[t]! }} /></span>;
   }
-  if (parts.length === 2 && COLOUR.has(parts[0]!)) return { cls: `ms m-${parts[0]}`, label: parts[1]! };
-  if (COLOUR.has(s)) return { cls: `ms m-${s}`, label: s };
-  return { cls: "ms m-n", label: s };
+  const parts = t.split("/");
+  if (parts.length === 2 && parts[1] === "P") {
+    const colour = COLOUR[parts[0]!];
+    return <span className="ms ms-phy" role="img" aria-label={label} style={{ background: colour ?? GENERIC }}>{"\u03A6"}</span>;
+  }
+  if (parts.length === 2) {
+    return <span className="ms ms-hyb" role="img" aria-label={label} style={{ ["--h1" as string]: COLOUR[parts[0]!] ?? GENERIC, ["--h2" as string]: COLOUR[parts[1]!] ?? GENERIC }}>{t}</span>;
+  }
+  return <span className="ms ms-gen" role="img" aria-label={label}>{t}</span>;
 }
 
 /** A mana cost ("{2}{W}{U/B}") as symbols. */
@@ -44,16 +33,7 @@ export function Mana({ cost }: { cost: string }) {
   if (!syms.length) return null;
   return (
     <span className="mana" aria-label={cost}>
-      {syms.map((s, i) => {
-        const key = sheetKey(s);
-        if (key) {
-          const [x, y] = POS[key]!;
-          const k = SIZE / SHEET.cell;
-          return <span key={i} className="ms-img" role="img" aria-label={s} style={{ width: SIZE, height: SIZE, backgroundImage: "url(/mana-icons.png)", backgroundSize: `${SHEET.w * k}px ${SHEET.h * k}px`, backgroundPosition: `-${x * k}px -${y * k}px` }} />;
-        }
-        const { cls, label, style } = symbol(s);
-        return <span key={i} className={cls} style={style}>{label}</span>;
-      })}
+      {syms.map((s, i) => <Symbol key={i} tok={s} />)}
     </span>
   );
 }

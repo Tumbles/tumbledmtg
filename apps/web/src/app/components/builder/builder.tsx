@@ -280,11 +280,12 @@ export default function Builder(props: BuilderProps) {
     }
   };
 
-  const save = async () => {
+  /** Saves the deck; returns its ID, or null when it wasn't saved. */
+  const save = async (): Promise<string | null> => {
     if (!signedIn) {
       persistLocal();
       setDialog("signin");
-      return;
+      return null;
     }
     const name = meta.name.trim() || "Untitled deck";
     const body = JSON.stringify({ name, visibility: meta.visibility, description: meta.description, format: deck.format, list: toList(deck) });
@@ -292,14 +293,15 @@ export default function Builder(props: BuilderProps) {
     const res = await fetch(deckId ? `/api/decks/${deckId}` : "/api/decks", { method: deckId ? "PUT" : "POST", headers: json, body }).catch(() => null);
     if (!res?.ok) {
       setStatus(res?.status === 401 ? "Not saved: sign in again." : "Not saved: the server didn't accept it.");
-      return;
+      return null;
     }
     const saved = { ...meta, name };
     setMeta(saved);
     setSavedSnap(snap(saved, deck));
     setStatus(null);
-    if (!deckId) {
-      const { id } = (await res.json()) as { id: string };
+    let id = deckId;
+    if (!id) {
+      id = ((await res.json()) as { id: string }).id;
       setDeckId(id);
       window.history.replaceState(null, "", `/decks/${id}/edit`);
     }
@@ -307,6 +309,27 @@ export default function Builder(props: BuilderProps) {
       removeLocalDeck(localIdRef.current);
       localIdRef.current = null;
     }
+    return id;
+  };
+
+  /** Saves, then adds a locked copy of this version to the public decklists. */
+  const publish = async () => {
+    if (!signedIn) {
+      persistLocal();
+      setDialog("signin");
+      return;
+    }
+    if (!window.confirm("Publish this deck? A locked copy of this version joins the public decklists and can never be edited or removed. Your own deck stays private and editable.")) return;
+    const id = await save();
+    if (!id) return;
+    setStatus("Publishing…");
+    const res = await fetch(`/api/decks/${id}/publish`, { method: "POST" }).catch(() => null);
+    if (!res?.ok) {
+      setStatus("Not published: the server didn't accept it.");
+      return;
+    }
+    const { deckId: pub } = (await res.json()) as { deckId: string };
+    window.location.href = `/decks/${pub}`;
   };
 
   // Visitors: the working deck is kept in this browser.
@@ -467,6 +490,7 @@ export default function Builder(props: BuilderProps) {
             <FileMenu items={[
               { label: "New Deck", run: newDeck },
               { label: "Save", hint: "Ctrl+S", run: () => void save() },
+              { label: "Publish…", run: () => void publish() },
               { label: "Load…", run: () => setDialog("load") },
               "-",
               { label: "Import…", run: () => setDialog("import") },

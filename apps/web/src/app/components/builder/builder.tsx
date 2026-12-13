@@ -443,7 +443,7 @@ export default function Builder(props: BuilderProps) {
             {deckId && <Link href={`/decks/${deckId}`} className="small">Deck page</Link>}
           </div>
           <div className="line buttons">
-            <button type="button" className={cx("secondary icon-btn", basicsOpen && "active")} title="Basic lands" aria-label="Basic lands" onClick={() => setBasicsOpen((o) => !o)}>
+            <button type="button" className={cx("secondary icon-btn btn-basics", basicsOpen && "active")} title="Basic lands" aria-label="Basic lands" onClick={() => setBasicsOpen((o) => !o)}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 13.5 6 5l3 5.5 1.5-2.5 4 5.5z" /></svg>
             </button>
             <FileMenu items={[
@@ -556,7 +556,7 @@ function FileMenu({ items }: { items: ("-" | { label: string; hint?: string; run
   }, [open]);
   return (
     <div className="menu" ref={ref}>
-      <button type="button" className={cx("secondary", open && "active")} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>File ▾</button>
+      <button type="button" className={cx("secondary btn-file", open && "active")} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>File ▾</button>
       {open && (
         <div className="menu-list" role="menu">
           {items.map((it, i) =>

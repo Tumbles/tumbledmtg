@@ -5,7 +5,7 @@ import { search } from "@tbld/search";
 import { CollapsibleSection } from "../components/decks/collapsible-section";
 import { LocalDecks } from "../components/decks/local-decks";
 import { getDb } from "@/db";
-import { findCard, getPool } from "@/lib/cards";
+import { findCard, getPool, isLandName } from "@/lib/cards";
 import { deckColors } from "@/lib/deck-colors";
 import { listMyDecks, listPublicDecks, type DeckSummary } from "@/lib/decks";
 import { currentUser } from "@/lib/session";
@@ -14,9 +14,9 @@ export const metadata: Metadata = { title: "Decks" };
 
 const BAR_COLORS = ["W", "U", "B", "R", "G"] as const;
 
-/** The deck's colours as a bar: each colour's share of the deck's coloured cards. */
+/** The deck's colours as a bar: each colour's share of the deck's coloured cards. Lands are left out: the pool lists the colours a land makes, which would colour a deck of colourless cards. */
 function ColorBar({ entries }: { entries: DeckSummary["entries"] }) {
-  const shares = deckColors(entries, (n) => findCard(n)?.colors);
+  const shares = deckColors(entries, (n) => (isLandName(n) ? [] : findCard(n)?.colors));
   const label = shares.some((x) => x > 0) ? BAR_COLORS.filter((_, i) => shares[i]! > 0).join("") : "Colourless";
   return (
     <span className="color-bar" role="img" aria-label={`Colours: ${label}`}>

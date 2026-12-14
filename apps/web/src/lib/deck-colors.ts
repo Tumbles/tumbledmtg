@@ -3,7 +3,7 @@ import type { StoredEntry } from "@tbld/rules";
 
 /**
  * How much of each colour a deck plays, as shares of 1 in WUBRG order (all 0 for a colourless deck). Each copy counts once
- * for every colour of its card, so a two-colour card counts for both. The maybeboard is left out.
+ * for every colour of its card, so a two-colour card counts for both. The maybeboard is left out; the caller decides whether lands count.
  */
 export function deckColors(entries: readonly StoredEntry[], colorsOf: (name: string) => readonly Color[] | undefined): number[] {
   const weight = COLORS.map(() => 0);

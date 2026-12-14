@@ -81,6 +81,8 @@ export function indexCard(card: SiteCard): IndexedCard {
 
 /** Can a deck whose colours are `query` cast this card? Hybrid symbols count as castable by either colour. */
 export function playableIn(c: IndexedCard, query: number): boolean {
+  // A land that makes every colour (five-colour land) works in any coloured deck.
+  if (c.isLand && bitCount(c.mask) >= 5 && query !== 0) return true;
   if (c.symbols.length === 0) return (c.mask & ~query) === 0;
   return c.symbols.every((opts) => opts.some((b) => (b & query) !== 0));
 }

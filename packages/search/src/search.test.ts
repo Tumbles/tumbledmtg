@@ -40,6 +40,7 @@ describe("terms", () => {
   it("tags and is:online", () => {
     expect(names("is:counterspell")).toEqual(["Test Counterspell"]);
     expect(names("tag:new")).toEqual(["Test Legend", "Test Giant"]);
+    expect(names("is:counterspe")).toEqual(["Test Counterspell"]);
     expect(search(index, "is:online").cards.every((c) => c.status === "implemented")).toBe(true);
     expect(names("-is:online t:creature")).toContain("Test Giant");
   });
@@ -133,5 +134,16 @@ describe("bad input", () => {
   it("unbalanced parentheses and quotes do not throw", () => {
     expect(() => search(index, '(t:elf or "unclosed')).not.toThrow();
     expect(() => search(index, "t:elf )")).not.toThrow();
+  });
+});
+
+describe("five-colour lands", () => {
+  const forest = cardsFileSchema.parse(fixture).cards.find((c) => c.typeLine.includes("Forest"))!;
+  const mk = (name: string, colors: string[]) => ({ ...forest, name, colors });
+  const idx = buildIndex([mk("Any Land", ["W", "U", "B", "R", "G"]), mk("Duo Land", ["W", "U"])]);
+  const n = (q: string) => search(idx, q).cards.map((c) => c.name);
+  it("are playable in every colour", () => {
+    expect(n("c<=g")).toEqual(["Any Land"]);
+    expect(n("c<=wu")).toEqual(["Duo Land", "Any Land"]);
   });
 });

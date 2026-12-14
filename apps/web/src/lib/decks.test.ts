@@ -68,6 +68,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("decks (needs TEST_DATABASE_URL)
     // The published copy never changes, whatever happens to the personal deck
     await d.saveDeck(db, "u1", id, input(2));
     expect((await d.getDeck(db, pub!.deckId, null))!.list.entries[0]!.count).toBe(3);
+    // Only a list published by hand keeps the maybeboard; an event's copy of the same deck has none
+    expect((await d.getDeck(db, pub!.deckId, null))!.list.entries.some((e) => e.section === "maybe")).toBe(true);
+    const [cur] = await db.select({ v: s.deck.currentVersionId }).from(s.deck).where(eq(s.deck.id, id));
+    const auto = await d.publishVersion(db, cur!.v!);
+    expect((await d.getDeck(db, auto.deckId, null))!.list.entries.some((e) => e.section === "maybe")).toBe(false);
+    expect((await d.publishVersion(db, cur!.v!)).deckId).toBe(auto.deckId);
     await expect(d.saveDeck(db, "u1", pub!.deckId, input(1))).rejects.toThrow(d.DeckLockedError);
     expect(await d.deleteDeck(db, "u1", pub!.deckId)).toBe(false);
     expect(await d.deleteDeck(db, "u2", id)).toBe(false);

@@ -96,29 +96,36 @@ export async function deleteDeck(db: Db, ownerId: string, id: string): Promise<b
   return rows.length > 0;
 }
 
+const withoutMaybe = (c: Record<string, string[]>) => Object.fromEntries(Object.entries(c).filter(([section]) => section !== "maybe"));
+
 /**
  * Publishes one version of a personal deck: a separate, locked copy in the public pool. Publishing the same version again returns the same list.
+ * Only a list published by hand (`maybeboard`) keeps the deck's maybeboard; event lists never have one.
  * A list that is already published is returned as it is. Matches and events then point at the published copy, so later edits to the personal deck never touch it.
  */
-export async function publishVersion(db: Conn, versionId: number, now = new Date()): Promise<{ deckId: string; versionId: number }> {
+export async function publishVersion(db: Conn, versionId: number, opts: { maybeboard?: boolean; now?: Date } = {}): Promise<{ deckId: string; versionId: number; created: boolean }> {
+  const now = opts.now ?? new Date();
   const [row] = await db.select({ d: deck, v: deckVersion }).from(deckVersion).innerJoin(deck, eq(deck.id, deckVersion.deckId)).where(eq(deckVersion.id, versionId));
   if (!row) throw new Error("Unknown deck version.");
-  if (row.d.published) return { deckId: row.d.id, versionId: row.v.id };
-  const [existing] = await db.select({ id: deck.id, cur: deck.currentVersionId }).from(deck).where(eq(deck.sourceVersionId, versionId));
-  if (existing?.cur) return { deckId: existing.id, versionId: existing.cur };
+  if (row.d.published) return { deckId: row.d.id, versionId: row.v.id, created: false };
+  // A version with no maybeboard is published once, whichever way it is published
+  const keep = Boolean(opts.maybeboard) && row.v.entries.some((e) => e.section === "maybe");
+  const where = and(eq(deck.sourceVersionId, versionId), eq(deck.withMaybe, keep));
+  const [existing] = await db.select({ id: deck.id, cur: deck.currentVersionId }).from(deck).where(where);
+  if (existing?.cur) return { deckId: existing.id, versionId: existing.cur, created: false };
   const id = newDeckId();
   // The unique index on the source version settles two publishes at once: the loser reads the winner's list.
   const [made] = await db.insert(deck).values({
     id, ownerId: row.d.ownerId, legacyOwnerId: row.d.legacyOwnerId, name: row.d.name, format: row.d.format, description: row.d.description,
-    visibility: "public", published: true, sourceDeckId: row.d.id, sourceVersionId: versionId, publishedAt: now,
+    visibility: "public", published: true, sourceDeckId: row.d.id, sourceVersionId: versionId, withMaybe: keep, publishedAt: now,
   }).onConflictDoNothing().returning({ id: deck.id });
   if (!made) {
-    const [won] = await db.select({ id: deck.id, cur: deck.currentVersionId }).from(deck).where(eq(deck.sourceVersionId, versionId));
-    return { deckId: won!.id, versionId: won!.cur! };
+    const [won] = await db.select({ id: deck.id, cur: deck.currentVersionId }).from(deck).where(where);
+    return { deckId: won!.id, versionId: won!.cur!, created: false };
   }
-  const [v] = await db.insert(deckVersion).values({ deckId: id, versionNo: 1, categories: row.v.categories, entries: row.v.entries, legal: row.v.legal }).returning({ id: deckVersion.id });
+  const [v] = await db.insert(deckVersion).values({ deckId: id, versionNo: 1, categories: keep ? row.v.categories : withoutMaybe(row.v.categories), entries: keep ? row.v.entries : row.v.entries.filter((e) => e.section !== "maybe"), legal: row.v.legal }).returning({ id: deckVersion.id });
   await db.update(deck).set({ currentVersionId: v!.id }).where(eq(deck.id, id));
-  return { deckId: id, versionId: v!.id };
+  return { deckId: id, versionId: v!.id, created: true };
 }
 
 /** Points a finished event's decks at published copies: the registered version (or run's version) and the matches played with it. */
@@ -153,9 +160,8 @@ export async function publishDeck(db: Db, ownerId: string, id: string): Promise<
   const [d] = await db.select().from(deck).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.published, false), isNull(deck.deletedAt)));
   if (!d?.currentVersionId) return null;
   return db.transaction(async (tx) => {
-    const [before] = await tx.select({ id: deck.id }).from(deck).where(eq(deck.sourceVersionId, d.currentVersionId!));
-    const r = await publishVersion(tx, d.currentVersionId!);
-    return { deckId: r.deckId, created: !before };
+    const r = await publishVersion(tx, d.currentVersionId!, { maybeboard: true });
+    return { deckId: r.deckId, created: r.created };
   });
 }
 

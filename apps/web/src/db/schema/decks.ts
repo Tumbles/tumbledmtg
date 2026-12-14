@@ -23,6 +23,8 @@ export const deck = pgTable(
     /** A list published from a personal deck: that deck, and the exact version copied. Null for old imported decklists. */
     sourceDeckId: text("source_deck_id"),
     sourceVersionId: integer("source_version_id"),
+    /** The list keeps its maybeboard. Only a list published by hand does; event lists never have one. */
+    withMaybe: boolean("with_maybe").notNull().default(false),
     publishedAt: timestamp("published_at", { withTimezone: true }),
     currentVersionId: integer("current_version_id"),
     /** Stars (1 to 4) mark a deck that did well in an event. Old decklists keep theirs. */
@@ -38,8 +40,8 @@ export const deck = pgTable(
     index("deck_owner").on(t.ownerId),
     index("deck_visibility").on(t.visibility, t.updatedAt),
     index("deck_source").on(t.sourceDeckId),
-    // A version is published once; publishing it again returns the same list.
-    uniqueIndex("deck_source_version").on(t.sourceVersionId).where(sql`${t.sourceVersionId} is not null`),
+    // A version is published once with its maybeboard and once without; publishing it again returns the same list.
+    uniqueIndex("deck_source_version").on(t.sourceVersionId, t.withMaybe).where(sql`${t.sourceVersionId} is not null`),
   ],
 );
 

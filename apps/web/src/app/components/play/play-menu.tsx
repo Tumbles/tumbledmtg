@@ -377,7 +377,7 @@ function Menu({ initial, signedIn }: { initial: PlayState; signedIn: boolean }) 
         <h1>Play TumbledMTG</h1>
         <span className="muted small">{s.online.length} online · {s.playing} {s.playing === 1 ? "game" : "games"} in progress</span>
         <span className="spacer" />
-        {s.me?.username && <Link className="small" href={`/players/${s.me.username}`}>Your matches</Link>}
+        {s.me?.username && <Link className="small" href={`/players/${s.me.username}`}>Your History</Link>}
       </div>
       {s.maintenance && <div className="maintenance-banner" role="alert"><b>Update in Progress</b><span>{s.maintenance}</span></div>}
       <Notices s={s} />

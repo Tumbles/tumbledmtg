@@ -60,6 +60,12 @@ const sameList = (a: DeckList, b: DeckList) =>
   JSON.stringify(Object.entries(a.categories).sort()) === JSON.stringify(Object.entries(b.categories).sort()) &&
   JSON.stringify(a.entries.map(entryKey)) === JSON.stringify(b.entries.map(entryKey));
 
+/** Saving a personal deck under a name the player already used replaces those decks (soft-deleted, so matches that used them stay intact). Published lists are never touched. */
+async function replaceSameName(tx: Conn, ownerId: string, name: string, keepId: string) {
+  await tx.update(deck).set({ deletedAt: new Date() })
+    .where(and(eq(deck.ownerId, ownerId), eq(deck.name, name), eq(deck.published, false), isNull(deck.deletedAt), ne(deck.id, keepId)));
+}
+
 export async function createDeck(db: Db, ownerId: string, input: DeckInput): Promise<string> {
   const id = newDeckId();
   const entries = await resolveEntries(db, input.list.entries);
@@ -67,6 +73,7 @@ export async function createDeck(db: Db, ownerId: string, input: DeckInput): Pro
     await tx.insert(deck).values({ id, ownerId, name: input.name, format: input.format, visibility: "private", description: input.description });
     const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo: 1, categories: input.list.categories, entries, legal: isLegal(input.format, input.list) }).returning({ id: deckVersion.id });
     await tx.update(deck).set({ currentVersionId: v!.id }).where(eq(deck.id, id));
+    await replaceSameName(tx, ownerId, input.name, id);
   });
   return id;
 }
@@ -79,7 +86,10 @@ export async function saveDeck(db: Db, ownerId: string, id: string, input: DeckI
   const [cur] = d.currentVersionId ? await db.select().from(deckVersion).where(eq(deckVersion.id, d.currentVersionId)) : [];
   const meta = { name: input.name, format: input.format, description: input.description, updatedAt: new Date() };
   if (cur && cur.legal === isLegal(input.format, input.list) && sameList(input.list, cur)) {
-    await db.update(deck).set(meta).where(eq(deck.id, id));
+    await db.transaction(async (tx) => {
+      await tx.update(deck).set(meta).where(eq(deck.id, id));
+      await replaceSameName(tx, ownerId, input.name, id);
+    });
     return { versionNo: cur.versionNo };
   }
   const entries = await resolveEntries(db, input.list.entries);
@@ -87,6 +97,7 @@ export async function saveDeck(db: Db, ownerId: string, id: string, input: DeckI
   await db.transaction(async (tx) => {
     const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo, categories: input.list.categories, entries, legal: isLegal(input.format, input.list) }).returning({ id: deckVersion.id });
     await tx.update(deck).set({ ...meta, currentVersionId: v!.id }).where(eq(deck.id, id));
+    await replaceSameName(tx, ownerId, input.name, id);
   });
   return { versionNo };
 }

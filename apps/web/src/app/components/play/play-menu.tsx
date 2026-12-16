@@ -66,25 +66,19 @@ function AiDialog({ onClose }: { onClose: () => void }) {
     await run("POST", "/api/play/ai", { deckId, aiDeckId: pickAi ? aiDeckId : "", bestOf });
   };
   return (
-    <Modal title="Play vs AI" onClose={onClose}>
+    <Modal title="Play vs TumbleBot" onClose={onClose}>
       <form className="play-dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <p className="muted">Standard · No clock</p>
         <div className="settings">
           <label>Games
-            <select value={bestOf} onChange={(e) => setBestOf(Number(e.target.value))}>
-              <option value={1}>Best of 1</option>
-              <option value={3}>Best of 3</option>
-            </select>
+            <button type="button" className="toggle-btn" onClick={() => setBestOf(bestOf === 1 ? 3 : 1)}>Best of {bestOf}</button>
           </label>
-          <label>AI&apos;s deck
-            <select value={pickAi ? "pick" : "random"} onChange={(e) => setPickAi(e.target.value === "pick")}>
-              <option value="random">Random public deck</option>
-              <option value="pick">Choose a deck</option>
-            </select>
+          <label>TumbleBot&apos;s Deck
+            <button type="button" className="toggle-btn" onClick={() => setPickAi(!pickAi)}>{pickAi ? "Choose a deck" : "Random public deck"}</button>
           </label>
         </div>
         <DeckChoice value={deckId} onChange={setDeckId} publicTab legend="Your deck" />
-        {pickAi && <DeckChoice value={aiDeckId} onChange={setAiDeckId} publicTab remember={false} name="aiDeck" legend="AI's deck" />}
+        {pickAi && <DeckChoice value={aiDeckId} onChange={setAiDeckId} publicTab remember={false} name="aiDeck" legend="TumbleBot's deck" />}
         {error && <p className="error">{error}</p>}
         <div className="actions">
           <button className="secondary" type="button" onClick={onClose}>Back</button>
@@ -125,10 +119,7 @@ function GameDialog({ spec, onClose }: { spec: Exclude<DialogSpec, { kind: "ai" 
         {settings && (
           <div className="settings">
             <label>Games
-              <select value={bestOf} onChange={(e) => { const b = Number(e.target.value); setBestOf(b); setClock(CLOCK_CHOICES[b]!.default); }}>
-                <option value={3}>Best of 3</option>
-                <option value={1}>Best of 1</option>
-              </select>
+              <button type="button" className="toggle-btn" onClick={() => { const b = bestOf === 3 ? 1 : 3; setBestOf(b); setClock(CLOCK_CHOICES[b]!.default); }}>Best of {bestOf}</button>
             </label>
             <label>Clock
               <select value={clock} onChange={(e) => setClock(e.target.value)}>
@@ -303,7 +294,7 @@ function QueueAlertToggle() {
 /** Play vs AI: a single big button, above the custom games. */
 function VsAi() {
   return (
-    <PlayButton spec={{ kind: "ai" }} className="big vs-ai-btn">Play vs AI</PlayButton>
+    <PlayButton spec={{ kind: "ai" }} className="big vs-ai-btn">Play vs TumbleBot</PlayButton>
   );
 }
 

@@ -169,6 +169,30 @@ describe("validate", () => {
   });
 });
 
+describe("copy limits written on a card", () => {
+  const bear = lookup("Test Bear")!;
+  const mk = (name: string, text: string): SiteCard => ({ ...bear, name, text });
+  const custom = new Map([["one", mk("One", "A deck may contain only one card named One.")], ["ten", mk("Ten", "A deck may contain up to ten cards named Ten.")], ["any", mk("Any", "A deck may contain any number of cards named Any.")]]);
+  const look = (n: string) => custom.get(n.toLowerCase()) ?? lookup(n);
+  const run = (name: string, n: number) => {
+    let s = emptyDeck("standard");
+    s = addCopy(s, "Test Forest", { section: "main", category: null }, art(0), 60);
+    s = addCopy(s, name, { section: "main", category: null }, undefined, n);
+    return validate(STANDARD, countedEntries(s), look).problems.filter((p) => p.kind === "rule");
+  };
+  it("only one: two copies are illegal and marked", () => {
+    expect(run("One", 1)).toEqual([]);
+    const p = run("One", 2);
+    expect(p).toHaveLength(1);
+    expect(p[0]!.cards).toEqual(["One"]);
+  });
+  it("up to ten and any number replace the format limit", () => {
+    expect(run("Ten", 10)).toEqual([]);
+    expect(run("Ten", 11)).toHaveLength(1);
+    expect(run("Any", 30)).toEqual([]);
+  });
+});
+
 describe("text import and export", () => {
   it("reads plain and Cockatrice lists, basic arts and unknown names", () => {
     const text = "4 Test Bear\n2x TBLD Test Bolt\nTest Forest 32\n// comment\n\nSB: 3 TBLD Test Elf\nMaybeboard\n1 Mystery";

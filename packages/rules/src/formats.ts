@@ -48,6 +48,18 @@ export interface CheckContext {
   lookup: (name: string) => SiteCard | undefined;
 }
 
+const WORD_NUMBERS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, fifteen: 15, twenty: 20 };
+
+/** A copy limit the card sets for itself ("A deck may contain only one card named …", "up to ten", "any number of"), or undefined. */
+export function cardCopyLimit(card: SiteCard | undefined): number | undefined {
+  const m = card?.text?.match(/A deck (?:may|can) (?:contain|have) (only one card|(?:up to|at most) (\w+) cards?|any number of cards?|no more than (\w+) cards?) named/i);
+  if (!m) return undefined;
+  if (/^only one/i.test(m[1]!)) return 1;
+  if (/^any number/i.test(m[1]!)) return Infinity;
+  const w = (m[2] ?? m[3] ?? "").toLowerCase();
+  return /^\d+$/.test(w) ? Number(w) : WORD_NUMBERS[w];
+}
+
 const isBasic = (c: SiteCard | undefined) => Boolean(c?.supertypes.includes("Basic"));
 
 export const STANDARD: FormatDef = {
@@ -139,6 +151,11 @@ export function validate(format: FormatDef, entries: readonly CountedEntry[], lo
     if (!isPlayableOnline(c)) offline.push(name);
     if (isBasic(c)) continue;
     const legendary = c.supertypes.includes("Legendary");
+    const own = cardCopyLimit(c);
+    if (own !== undefined) {
+      if (n > own) problems.push({ kind: "rule", text: `${n} copies of ${name}; its text limits a deck to ${own}.`, cards: [name] });
+      continue;
+    }
     const limit = legendary && format.legendaryLimit !== undefined ? format.legendaryLimit : format.copyLimit;
     if (n > limit) problems.push({ kind: "rule", text: `${n} copies of ${name}; the limit is ${limit}${legendary && format.legendaryLimit !== undefined ? " for a legendary card" : ""}.`, cards: [name] });
   }

@@ -19,7 +19,7 @@ export function PublishDeckButton({ id }: { id: string }) {
   return (
     <>
       <button type="button" className="secondary" disabled={busy} title="Adds a locked copy of this version to the public decklists" onClick={async () => {
-        if (!window.confirm("Publish this version? It becomes a public decklist that can never be edited or removed. Your own deck stays private and editable.")) return;
+        if (!window.confirm("Publish this version? It becomes a public decklist that can never be edited. You can delete it later unless it gets used in a match or event. Your own deck stays private and editable.")) return;
         setBusy(true);
         setError(null);
         const res = await fetch(`/api/decks/${id}/publish`, { method: "POST" });
@@ -36,12 +36,12 @@ export function PublishDeckButton({ id }: { id: string }) {
   );
 }
 
-export function DeleteDeckButton({ id }: { id: string }) {
+export function DeleteDeckButton({ id, published = false }: { id: string; published?: boolean }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   return (
     <button type="button" className="secondary" disabled={busy} onClick={async () => {
-      if (!window.confirm("Delete this deck?")) return;
+      if (!window.confirm(published ? "Delete this published decklist? Your own deck is not affected." : "Delete this deck?")) return;
       setBusy(true);
       const res = await fetch(`/api/decks/${id}`, { method: "DELETE" });
       if (res.ok) router.push("/decks");

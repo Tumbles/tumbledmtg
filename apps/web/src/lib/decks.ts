@@ -4,7 +4,7 @@ import { getFormat, validate, type AutosaveInput, type DeckInput, type DeckList,
 import type { SiteCard } from "@tbld/cards";
 import { functionalKey } from "@tbld/cards/versioning";
 import type { Db } from "@/db";
-import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, leagueRun, legacyUser, match, matchPlayer, tournament, tournamentPlayer, user } from "@/db/schema";
+import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, leagueRun, legacyUser, match, matchPlayer, openGame, tournament, tournamentPlayer, user } from "@/db/schema";
 import { findCard } from "./cards";
 
 export const AUTOSAVE_LIMIT = 50;
@@ -96,7 +96,37 @@ export async function deleteDeck(db: Db, ownerId: string, id: string): Promise<b
   return rows.length > 0;
 }
 
-const withoutMaybe = (c: Record<string, string[]>) => Object.fromEntries(Object.entries(c).filter(([section]) => section !== "maybe"));
+/** A list published by hand that nothing has used: no stars, not an old imported decklist, and no match, event, league run or open game pointing at it. */
+async function removableList(tx: Conn, ownerId: string, id: string, lock = false): Promise<boolean> {
+  const q = tx.select().from(deck).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.published, true), isNull(deck.deletedAt)));
+  const [d] = lock ? await q.for("update") : await q;
+  if (!d || d.stars > 0 || d.legacyId || !d.sourceVersionId) return false;
+  const versions = (await tx.select({ id: deckVersion.id }).from(deckVersion).where(eq(deckVersion.deckId, id))).map((v) => v.id);
+  const used = await Promise.all([
+    tx.select({ n: sql<number>`1` }).from(matchPlayer).where(or(eq(matchPlayer.deckId, id), versions.length ? inArray(matchPlayer.deckVersionId, versions) : undefined)).limit(1),
+    tx.select({ n: sql<number>`1` }).from(openGame).where(or(eq(openGame.hostDeckId, id), versions.length ? inArray(openGame.hostDeckVersionId, versions) : undefined)).limit(1),
+    tx.select({ n: sql<number>`1` }).from(leagueRun).where(or(eq(leagueRun.deckId, id), versions.length ? inArray(leagueRun.deckVersionId, versions) : undefined)).limit(1),
+    tx.select({ n: sql<number>`1` }).from(tournamentPlayer).where(or(eq(tournamentPlayer.deckId, id), versions.length ? inArray(tournamentPlayer.deckVersionId, versions) : undefined)).limit(1),
+  ]);
+  return !used.some((r) => r.length > 0);
+}
+
+/** Whether the owner may remove this published list (the page shows its Delete button only then). */
+export const canDeletePublishedList = (db: Db, ownerId: string, id: string) => removableList(db, ownerId, id);
+
+/**
+ * The owner removes a list they published by hand, for good (its versions go with it), so publishing the same version later makes a fresh one.
+ * False when the list isn't theirs or something has used it.
+ */
+export async function deletePublishedList(db: Db, ownerId: string, id: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    if (!(await removableList(tx, ownerId, id, true))) return false;
+    await tx.delete(deck).where(eq(deck.id, id));
+    return true;
+  });
+}
+
+const withoutMaybe =(c: Record<string, string[]>) => Object.fromEntries(Object.entries(c).filter(([section]) => section !== "maybe"));
 
 /**
  * Publishes one version of a personal deck: a separate, locked copy in the public pool. Publishing the same version again returns the same list.

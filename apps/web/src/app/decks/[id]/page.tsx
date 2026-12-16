@@ -10,7 +10,7 @@ import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
 import { cardPictureUrl, findCard } from "@/lib/cards";
-import { getDeck, publishedFrom, versionInfo, type VersionInfo } from "@/lib/decks";
+import { canDeletePublishedList, getDeck, publishedFrom, versionInfo, type VersionInfo } from "@/lib/decks";
 import { deckTrophies, monthLabel } from "@/lib/leagues";
 import { currentUser } from "@/lib/session";
 
@@ -39,6 +39,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const v = validate(format, countedEntries(state), findCard);
   const versions = await versionInfo(getDb(), d.list.entries).catch(() => new Map<number, VersionInfo>());
   const publications = me?.id === d.ownerId && !d.published ? await publishedFrom(getDb(), d.id).catch(() => []) : [];
+  const deletableList = d.published && me?.id === d.ownerId && (await canDeletePublishedList(getDb(), me.id, d.id).catch(() => false));
   const source = d.published && d.sourceDeckId && me?.id === d.ownerId ? await getDeck(getDb(), d.sourceDeckId, me.id).catch(() => null) : null;
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
@@ -74,6 +75,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         {me?.id === d.ownerId && !d.published && d.current && <PublishDeckButton id={d.id} />}
         <Link className="button secondary" href={`/build?from=${d.id}`}>Edit a Copy</Link>
         {me?.id === d.ownerId && !d.published && <DeleteDeckButton id={d.id} />}
+        {deletableList && <DeleteDeckButton id={d.id} published />}
         <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} />
       </div>
       <p className="muted">

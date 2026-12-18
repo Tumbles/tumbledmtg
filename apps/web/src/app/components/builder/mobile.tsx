@@ -311,15 +311,14 @@ export default function MobileBuilder(props: BuilderProps) {
           <button type="button" className="mb-btn" onClick={() => apply((s) => sortAll(s, compare))}>Sort</button>
           <span className="mb-grow" />
           <button type="button" className={cx("mb-btn mb-primary", dirty && signedIn && "dirty")} onClick={() => void save()}>Save</button>
-        </div>
-        <div className="mb-status">
-          <span className={cx("mb-state", dirty && signedIn && "dirty")}>{stateText || " "}</span>
           {validation && (
-            <button type="button" className={cx("mb-valid", problems.length ? "bad" : "ok")} onClick={() => setShowProblems((v) => !v)}>
-              {validation.counts.map(countLabel).join(" · ")}{problems.length > 0 && ` · ${problems.length} issue${problems.length > 1 ? "s" : ""} ▾`}
+            <button type="button" className={cx("mb-stack", problems.length ? "bad" : "ok")} onClick={() => setShowProblems((v) => !v)}>
+              {validation.counts.map((c) => <span key={countLabel(c)}>{countLabel(c)}</span>)}
+              <span>{problems.length ? `${problems.length} issue${problems.length > 1 ? "s" : ""} ▾` : "Legal"}</span>
             </button>
           )}
         </div>
+        {stateText && stateText !== "Unsaved changes" && stateText !== "Saved" && <div className="mb-status"><span className="mb-state">{stateText}</span></div>}
         {showProblems && problems.length > 0 && (
           <ul className="mb-problems">{problems.map((p) => <li key={p.text} className={p.kind === "online" ? "muted" : "error"}>{p.text}</li>)}</ul>
         )}

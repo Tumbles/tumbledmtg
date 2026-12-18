@@ -91,3 +91,7 @@ body:has(.mb) .bug-report { display: none; }
 .mb-home img { width: 100%; height: 100%; object-fit: contain; }
 .mb-exit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .mb-exit .mb-btn { min-height: 52px; }
+.mb-stack { flex: none; display: grid; gap: 0; background: none; border: 0; padding: 0 2px; color: var(--muted); font-size: 12px; line-height: 1.3; font-weight: 400; text-align: left; white-space: nowrap; }
+.mb-stack.ok { color: var(--ok); }
+.mb-stack.bad { color: #f0c674; }
+.mb-top .mb-btn { min-width: 40px; padding: 0 10px; }

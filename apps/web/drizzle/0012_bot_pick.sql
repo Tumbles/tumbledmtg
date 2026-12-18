@@ -1,0 +1,1 @@
+ALTER TABLE "deck" ADD COLUMN "bot_pick" boolean DEFAULT false NOT NULL;

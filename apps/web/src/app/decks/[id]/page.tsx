@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countedEntries, countLabel, exportDeckText, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
-import { CopyButtons, DeleteDeckButton, PublishDeckButton } from "../../components/decks/deck-actions";
+import { BotPickButton, CopyButtons, DeleteDeckButton, PublishDeckButton } from "../../components/decks/deck-actions";
 import { DeckStacks, landsLast, realBack, sectionGroups } from "../../components/decks/stacks";
 import { DeckViewToggle } from "../../components/decks/view-toggle";
 import { HoverArea } from "../../components/hover";
@@ -13,6 +13,7 @@ import { cardPictureUrl, findCard } from "@/lib/cards";
 import { canDeletePublishedList, getDeck, publishedFrom, versionInfo, type VersionInfo } from "@/lib/decks";
 import { deckTrophies, monthLabel } from "@/lib/leagues";
 import { currentUser } from "@/lib/session";
+import { isAdmin } from "@/lib/tournaments";
 
 type Params = Promise<{ id: string }>;
 type Search = Promise<{ v?: string }>;
@@ -41,6 +42,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const publications = me?.id === d.ownerId && !d.published ? await publishedFrom(getDb(), d.id).catch(() => []) : [];
   const deletableList = d.published && me?.id === d.ownerId && (await canDeletePublishedList(getDb(), me.id, d.id).catch(() => false));
   const source = d.published && d.sourceDeckId && me?.id === d.ownerId ? await getDeck(getDb(), d.sourceDeckId, me.id).catch(() => null) : null;
+  const admin = d.visibility === "public" && (await isAdmin(getDb(), me?.id).catch(() => false));
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
 
@@ -76,6 +78,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         <Link className="button secondary" href={`/build?from=${d.id}`}>Edit a Copy</Link>
         {me?.id === d.ownerId && !d.published && <DeleteDeckButton id={d.id} />}
         {deletableList && <DeleteDeckButton id={d.id} published />}
+        {admin && <BotPickButton id={d.id} on={d.botPick} />}
         <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} />
       </div>
       <p className="muted">

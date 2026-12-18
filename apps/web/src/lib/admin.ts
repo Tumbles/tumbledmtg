@@ -33,3 +33,11 @@ export async function setDeckStars(db: Db, adminId: string, ref: string, stars: 
   if (!d) throw new PlayError("No deck with that id or link.", 404);
   return d;
 }
+
+/** An admin puts a public deck on TumbleBot's choice list, or takes it off. */
+export async function setBotPick(db: Db, adminId: string, id: string, on: boolean): Promise<{ botPick: boolean }> {
+  if (!(await isAdmin(db, adminId))) throw new PlayError("Only admins can do that.", 403);
+  const [d] = await db.update(deck).set({ botPick: on }).where(eq(deck.id, id)).returning({ botPick: deck.botPick });
+  if (!d) throw new PlayError("No deck with that id.", 404);
+  return d;
+}

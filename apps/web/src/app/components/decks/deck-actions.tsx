@@ -49,3 +49,23 @@ export function DeleteDeckButton({ id, published = false }: { id: string; publis
     }}>Delete</button>
   );
 }
+
+/** Admins only: puts a deck on TumbleBot's choice list, or takes it off. */
+export function BotPickButton({ id, on }: { id: string; on: boolean }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <button type="button" className="secondary" disabled={busy} onClick={async () => {
+        setBusy(true);
+        setError(null);
+        const res = await fetch("/api/admin/bot-pick", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ deck: id, on: !on }) });
+        if (res.ok) router.refresh();
+        else setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't save.");
+        setBusy(false);
+      }}>{on ? "Remove from TumbleBot's list" : "Add to TumbleBot's list"}</button>
+      {error && <span className="error small">{error}</span>}
+    </>
+  );
+}

@@ -29,6 +29,8 @@ export const deck = pgTable(
     currentVersionId: integer("current_version_id"),
     /** Stars (1 to 4) mark a deck that did well in an event. Old decklists keep theirs. */
     stars: integer("stars").notNull().default(0),
+    /** An admin put this list on TumbleBot's choice list: the decks it picks from when it chooses. */
+    botPick: boolean("bot_pick").notNull().default(false),
     /** Firestore ID of an imported old-site decklist. */
     legacyId: text("legacy_id").unique(),
     /** Deleted decks are hidden, not removed: matches and registrations will point at their versions. */

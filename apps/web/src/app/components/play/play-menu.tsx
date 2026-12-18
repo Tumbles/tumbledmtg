@@ -60,10 +60,11 @@ function AiDialog({ onClose }: { onClose: () => void }) {
   const { run, error, busy } = useAction(true);
   const [deckId, setDeckId] = useState("");
   const [aiDeckId, setAiDeckId] = useState("");
-  const [pickAi, setPickAi] = useState(false);
+  const [aiMode, setAiMode] = useState<"bot" | "random" | "own">("bot");
+  const pickAi = aiMode === "own";
   const [bestOf, setBestOf] = useState(1);
   const submit = async () => {
-    await run("POST", "/api/play/ai", { deckId, aiDeckId: pickAi ? aiDeckId : "", bestOf });
+    await run("POST", "/api/play/ai", { deckId, aiDeckId: pickAi ? aiDeckId : "", aiMode, bestOf });
   };
   return (
     <Modal title="Play vs TumbleBot" onClose={onClose}>
@@ -74,7 +75,7 @@ function AiDialog({ onClose }: { onClose: () => void }) {
             <button type="button" className="toggle-btn" onClick={() => setBestOf(bestOf === 1 ? 3 : 1)}>Best of {bestOf}</button>
           </label>
           <label>TumbleBot&apos;s Deck
-            <button type="button" className="toggle-btn" onClick={() => setPickAi(!pickAi)}>{pickAi ? "Choose a deck" : "Random public deck"}</button>
+            <button type="button" className="toggle-btn" onClick={() => setAiMode(aiMode === "bot" ? "random" : aiMode === "random" ? "own" : "bot")}>{aiMode === "bot" ? "TumbleBot's choice" : aiMode === "random" ? "Random ★ deck" : "Your choice"}</button>
           </label>
         </div>
         <DeckChoice value={deckId} onChange={setDeckId} publicTab legend="Your deck" />
@@ -122,9 +123,7 @@ function GameDialog({ spec, onClose }: { spec: Exclude<DialogSpec, { kind: "ai" 
               <button type="button" className="toggle-btn" onClick={() => { const b = bestOf === 3 ? 1 : 3; setBestOf(b); setClock(CLOCK_CHOICES[b]!.default); }}>Best of {bestOf}</button>
             </label>
             <label>Clock
-              <select value={clock} onChange={(e) => setClock(e.target.value)}>
-                {CLOCK_CHOICES[bestOf]!.ids.map((id) => <option key={id} value={id}>{clockById(id)!.label}</option>)}
-              </select>
+              <button type="button" className="toggle-btn" onClick={() => { const ids = CLOCK_CHOICES[bestOf]!.ids; setClock(ids[(ids.indexOf(clock) + 1) % ids.length]!); }}>{clockById(clock)!.label}</button>
             </label>
             {spec.kind === "create" && <label>Password <input type="text" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="None" maxLength={100} /></label>}
           </div>

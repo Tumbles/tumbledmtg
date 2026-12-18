@@ -102,6 +102,24 @@ export async function saveDeck(db: Db, ownerId: string, id: string, input: DeckI
   return { versionNo };
 }
 
+/**
+ * Opening a personal deck in the deckbuilder: any card whose stored version is no longer its newest gets the newest.
+ * That is saved as a new deck version (older versions stay, since matches may point at them). No-op when nothing is outdated.
+ */
+export async function updateDeckCards(db: Db, ownerId: string, id: string): Promise<void> {
+  const [d] = await db.select().from(deck).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.published, false), isNull(deck.deletedAt)));
+  if (!d?.currentVersionId) return;
+  const [cur] = await db.select().from(deckVersion).where(eq(deckVersion.id, d.currentVersionId));
+  if (!cur) return;
+  const entries = await resolveEntries(db, cur.entries);
+  if (!entries.some((e, i) => typeof e.cardVersionId === "number" && typeof cur.entries[i]!.cardVersionId === "number" && e.cardVersionId !== cur.entries[i]!.cardVersionId)) return;
+  const list = { categories: cur.categories, entries };
+  await db.transaction(async (tx) => {
+    const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo: cur.versionNo + 1, categories: cur.categories, entries, legal: isLegal(d.format, list) }).returning({ id: deckVersion.id });
+    await tx.update(deck).set({ currentVersionId: v!.id }).where(eq(deck.id, id));
+  });
+}
+
 export async function deleteDeck(db: Db, ownerId: string, id: string): Promise<boolean> {
   const rows = await db.update(deck).set({ deletedAt: new Date() }).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.published, false), isNull(deck.deletedAt))).returning({ id: deck.id });
   return rows.length > 0;
@@ -232,6 +250,8 @@ export interface LoadedDeck {
   /** False when an older version was asked for. */
   current: boolean;
   updatedAt: Date;
+  /** On TumbleBot's choice list (set by admins). */
+  botPick: boolean;
   list: DeckList;
 }
 
@@ -259,7 +279,7 @@ export async function getDeck(db: Db, id: string, viewerId: string | null, versi
   const { d, v } = row;
   return {
     id: d.id, ownerId: d.ownerId, owner: row.owner, ownerUsername: row.ownerUsername, name: d.name, format: d.format, visibility: d.visibility, published: d.published, sourceDeckId: d.sourceDeckId, description: d.description,
-    versionNo: v.versionNo, current: v.id === d.currentVersionId, updatedAt: d.updatedAt, list: { categories: v.categories, entries: v.entries },
+    versionNo: v.versionNo, current: v.id === d.currentVersionId, updatedAt: d.updatedAt, botPick: d.botPick, list: { categories: v.categories, entries: v.entries },
   };
 }
 

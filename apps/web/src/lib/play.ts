@@ -280,7 +280,19 @@ export interface AiGameInput {
   deckId: string;
   /** The deck the AI plays: one of the player's decks or a public deck; empty for a random public deck. */
   aiDeckId?: string;
+  /** Without `aiDeckId`: "bot" picks from TumbleBot's choice list, anything else a random starred public deck. */
+  aiMode?: string;
   bestOf: number;
+}
+
+/** A random legal deck from TumbleBot's choice list. */
+async function botChoiceDeck(db: Db, userId: string, format: string): Promise<UsableDeck> {
+  const rows = await db.select({ id: deck.id, v: deckVersion }).from(deck).innerJoin(deckVersion, eq(deckVersion.id, deck.currentVersionId))
+    .where(and(eq(deck.botPick, true), eq(deck.visibility, "public"), eq(deck.format, format), isNull(deck.deletedAt)));
+  const ok = rows.filter((r) => { const v = validate(getFormat(format), r.v.entries, findCard); return v.legal && v.playableOnline; });
+  const pick = ok[Math.floor(Math.random() * ok.length)];
+  if (!pick) throw new PlayError("TumbleBot has no decks to choose from yet.");
+  return usableDeck(db, userId, pick.id, format, true);
 }
 
 /** A random public deck that can be played online, for the AI; only decks with 1+ stars when any exist. */
@@ -303,7 +315,7 @@ export async function startAiMatch(db: Db, userId: string, input: AiGameInput): 
   if (input.bestOf !== 1 && input.bestOf !== 3) throw new PlayError("Best of 1 or 3.");
   await assertFree(db, userId);
   const mine = await usableDeck(db, userId, input.deckId, format, true);
-  const ai = input.aiDeckId ? await usableDeck(db, userId, input.aiDeckId, format, true) : await randomPublicDeck(db, userId, format);
+  const ai = input.aiDeckId ? await usableDeck(db, userId, input.aiDeckId, format, true) : input.aiMode === "bot" ? await botChoiceDeck(db, userId, format) : await randomPublicDeck(db, userId, format);
   const id = newId();
   await db.transaction(async (tx) => {
     const [me] = await tx.select({ name: displayName }).from(user).where(eq(user.id, userId));

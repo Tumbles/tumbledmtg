@@ -22,8 +22,8 @@ export const clockById = (id: string) => CLOCKS.find((c) => c.id === id);
 
 /** The clocks custom games offer, by best of, and the default of each. */
 export const CLOCK_CHOICES: Record<number, { ids: readonly string[]; default: string }> = {
-  1: { ids: ["5", "10", "15", "none"], default: "10" },
-  3: { ids: ["15", "22", "30", "none"], default: "22" },
+  1: { ids: ["10", "15", "5", "none"], default: "10" },
+  3: { ids: ["22", "30", "15", "none"], default: "22" },
 };
 export const DEFAULT_BEST_OF = 3;
 

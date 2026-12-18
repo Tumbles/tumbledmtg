@@ -644,7 +644,6 @@ export default function MobileBuilder(props: BuilderProps) {
                 <button type="button" className="mb-artpic" onClick={() => addFromPool(c, a.picture ?? null)} aria-label={`Add ${c.name} ${a.no}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {src ? <img src={src} alt={`${c.name} ${a.no}`} loading="lazy" /> : <span className="mb-nopic">{c.name}</span>}
-                  <b className="mb-artno">{a.no}</b>
                   {n > 0 && <b className="mb-artcount">{n}</b>}
                 </button>
                 {n > 0 && <button type="button" className="mb-step mb-artminus" aria-label={`Remove ${c.name} ${a.no}`} onClick={() => removeArt(c, a.picture ?? null)}>−</button>}

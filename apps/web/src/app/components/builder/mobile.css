@@ -61,7 +61,7 @@
 .mb-artno, .mb-artcount { position: absolute; top: 6px; min-width: 30px; padding: 2px 8px; border-radius: 6px; font-size: 16px; text-align: center; }
 .mb-artno { left: 6px; background: #000c; color: #fff; }
 .mb-artcount { right: 6px; background: #2563eb; color: #fff; }
-.mb-artminus { position: absolute; right: 6px; bottom: 6px; background: #000d; color: #fff; }
+.mb-artminus { position: absolute; right: 6px; top: 44px; background: #000d; color: #fff; }
 .mb-back { position: fixed; inset: 0; z-index: 60; background: #0009; display: flex; align-items: flex-end; justify-content: center; }
 .mb-sheet { width: 100%; max-width: 640px; max-height: 88dvh; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
 .mb-sheet header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 16px; }

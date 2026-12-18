@@ -85,7 +85,7 @@ function AiDialog({ onClose }: { onClose: () => void }) {
             {aiMode !== "bot" && <span className="bot-note">TumbleBot pilots some decks better than others</span>}
           </label>
         </div>
-        <DeckChoice value={deckId} onChange={setDeckId} publicTab legend="Your deck" />
+        <DeckChoice value={deckId} onChange={setDeckId} publicTab />
         {pickAi && <DeckChoice value={aiDeckId} onChange={setAiDeckId} publicTab remember={false} name="aiDeck" legend="TumbleBot's deck" />}
         {error && <p className="error">{error}</p>}
         <div className="actions">

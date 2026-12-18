@@ -95,3 +95,6 @@ body:has(.mb) .bug-report { display: none; }
 .mb-stack.ok { color: var(--ok); }
 .mb-stack.bad { color: #f0c674; }
 .mb-top .mb-btn { min-width: 40px; padding: 0 10px; }
+.mb-top .mb-line { gap: 6px; }
+.mb-top .mb-btn { padding: 0 9px; }
+.mb-top .mb-btn.mb-primary { padding: 0 11px; }

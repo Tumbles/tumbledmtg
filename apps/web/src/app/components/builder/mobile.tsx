@@ -311,6 +311,7 @@ export default function MobileBuilder(props: BuilderProps) {
           <button type="button" className="mb-btn" onClick={() => apply((s) => sortAll(s, compare))}>Sort</button>
           <span className="mb-grow" />
           <button type="button" className={cx("mb-btn mb-primary", dirty && signedIn && "dirty")} onClick={() => void save()}>Save</button>
+          <button type="button" className="mb-btn" onClick={() => setDialog("load")}>Load</button>
           {validation && (
             <button type="button" className={cx("mb-stack", problems.length ? "bad" : "ok")} onClick={() => setShowProblems((v) => !v)}>
               {validation.counts.map((c) => <span key={countLabel(c)}>{countLabel(c)}</span>)}

@@ -98,3 +98,5 @@ body:has(.mb) .bug-report { display: none; }
 .mb-top .mb-line { gap: 6px; }
 .mb-top .mb-btn { padding: 0 9px; }
 .mb-top .mb-btn.mb-primary { padding: 0 11px; }
+.mb-btn.mb-save { border: 2px solid #93c572; }
+.mb-btn.mb-save.dirty { outline: 2px solid #f0c674; outline-offset: 1px; }

@@ -89,6 +89,21 @@ button.toggle-btn { display: block; background: var(--bg); color: var(--text); b
 .deck-table td.stars-cell { width: 1%; min-width: 5em; white-space: nowrap; text-align: right; padding-right: 8px; }
 .color-bar { display: flex; width: 50px; height: 15px; border-radius: 3px; overflow: hidden; background: var(--line); vertical-align: middle; }
 .color-bar > span { min-width: 0; }
+/* Browse decks on phones and tablets: each deck becomes a short card (colours, title, then who/format/date) */
+@media (max-width: 700px) {
+  .deck-rows, .deck-rows tbody { display: block; }
+  .deck-rows tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .deck-rows td { padding: 0; }
+  .deck-rows td:empty { display: none; }
+  .deck-rows td.bar-cell { order: 1; width: auto; padding: 0; }
+  .deck-rows td.stars-cell { order: 2; width: auto; min-width: 0; padding: 0; }
+  .deck-rows td:nth-child(3) { order: 3; flex: 1 1 calc(100% - 110px); min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .deck-rows td.legal-cell { order: 4; width: auto; }
+  .deck-rows td.muted { order: 5; font-size: 14px; }
+  .searchbar { flex-wrap: wrap; }
+  .searchbar input[type=search] { flex: 1 1 100%; }
+  .searchbar select { flex: 1 1 0; min-width: 0; }
+}
 .local-decks-btn { background: none; color: var(--muted); border: 0; font-weight: 400; padding: 0; text-decoration: underline; }
 .local-decks-btn:hover { color: var(--text); }
 .offer { display: flex; gap: 12px; align-items: center; padding-top: 10px; }

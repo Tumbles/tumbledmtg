@@ -28,7 +28,7 @@ function ColorBar({ entries }: { entries: DeckSummary["entries"] }) {
 /** Columns: stars (only old decklists have any so far), colour bar, title, creator (blank on your own decks), format (blank for Standard), date, and an ✕ when the deck isn't legal. */
 function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: boolean }) {
   return (
-    <table className="deck-table">
+    <table className="deck-table deck-rows">
       <tbody>
         {decks.map((d) => (
           <tr key={d.id}>

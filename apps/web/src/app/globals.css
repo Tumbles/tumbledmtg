@@ -302,3 +302,7 @@ button.secondary.btn-basics.active, button.secondary.btn-file.active { outline: 
 .queue-info { margin: 4px 0 0; }
 .queue-ghost { visibility: hidden; padding: 0 20px; margin: 4px 0 0; text-align: center; border: 1px solid transparent; pointer-events: none; }
 .queue-ghost .queue-info { margin: 0; }
+/* Phones and tablets: Play vs TumbleBot wears the League panel's background and border, with a pistachio label */
+@media (max-width: 700px) {
+  button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%); border: 1px solid #465945; border-radius: 12px; color: var(--accent); }
+}

@@ -304,3 +304,11 @@ button.secondary.btn-basics.active, button.secondary.btn-file.active { outline: 
 .queue-ghost .queue-info { margin: 0; }
 /* Play vs TumbleBot wears the League panel's background and border, with a pistachio label */
 button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%); border: 1px solid #465945; border-radius: 12px; color: var(--accent); }
+/* Deck pages on phones and tablets: title on its own row, bigger tap targets, stacks scroll sideways at a readable card size */
+@media (max-width: 700px) {
+  .deck-head h1 { flex-basis: 100%; font-size: 1.6rem; overflow-wrap: anywhere; }
+  .deck-head .button, .deck-head button { padding: 10px 14px; }
+  .view-toggle button { padding: 8px 18px; }
+  .decklist .line { padding: 5px 0; }
+  .stacks { grid-template-columns: repeat(4, 130px); overflow-x: auto; padding-bottom: 10px; }
+}

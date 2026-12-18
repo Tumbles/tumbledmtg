@@ -246,8 +246,8 @@ function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
     return () => clearInterval(t);
   }, [queued]);
   const infoKey = `tbld.play.info.${q.id}`;
-  const [showInfo, setShowInfo] = useState(true);
-  useEffect(() => { try { if (localStorage.getItem(infoKey) === "0") setShowInfo(false); } catch {} }, [infoKey]);
+  const [showInfo, setShowInfo] = useState(false);
+  useEffect(() => { try { if (localStorage.getItem(infoKey) === "1") setShowInfo(true); } catch {} }, [infoKey]);
   const toggleInfo = () => { setShowInfo((v) => { try { localStorage.setItem(infoKey, v ? "0" : "1"); } catch {} return !v; }); };
   const details = <p className="muted small queue-info">{gameLabel(q)} · <Link href={league ? "/league" : "/ladder"}>{league ? "Standings" : "Ladder"}</Link></p>;
   const label = `Play ${q.label} Game (${c.waiting + c.playing})`;

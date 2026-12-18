@@ -85,14 +85,16 @@ export async function saveDeck(db: Db, ownerId: string, id: string, input: DeckI
   if (d.published) throw new DeckLockedError();
   const [cur] = d.currentVersionId ? await db.select().from(deckVersion).where(eq(deckVersion.id, d.currentVersionId)) : [];
   const meta = { name: input.name, format: input.format, description: input.description, updatedAt: new Date() };
-  if (cur && cur.legal === isLegal(input.format, input.list) && sameList(input.list, cur)) {
+  const entries = await resolveEntries(db, input.list.entries);
+  // Cards whose stored version is no longer the newest count as a change, so saving brings them up to date.
+  const sameVersions = cur ? entries.every((e, i) => e.cardVersionId === (cur.entries[i]?.cardVersionId ?? null) || cur.entries[i]?.cardVersionId == null) : false;
+  if (cur && sameVersions && cur.legal === isLegal(input.format, input.list) && sameList(input.list, cur)) {
     await db.transaction(async (tx) => {
       await tx.update(deck).set(meta).where(eq(deck.id, id));
       await replaceSameName(tx, ownerId, input.name, id);
     });
     return { versionNo: cur.versionNo };
   }
-  const entries = await resolveEntries(db, input.list.entries);
   const versionNo = (cur?.versionNo ?? 0) + 1;
   await db.transaction(async (tx) => {
     const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo, categories: input.list.categories, entries, legal: isLegal(input.format, input.list) }).returning({ id: deckVersion.id });
@@ -100,24 +102,6 @@ export async function saveDeck(db: Db, ownerId: string, id: string, input: DeckI
     await replaceSameName(tx, ownerId, input.name, id);
   });
   return { versionNo };
-}
-
-/**
- * Opening a personal deck in the deckbuilder: any card whose stored version is no longer its newest gets the newest.
- * That is saved as a new deck version (older versions stay, since matches may point at them). No-op when nothing is outdated.
- */
-export async function updateDeckCards(db: Db, ownerId: string, id: string): Promise<void> {
-  const [d] = await db.select().from(deck).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.published, false), isNull(deck.deletedAt)));
-  if (!d?.currentVersionId) return;
-  const [cur] = await db.select().from(deckVersion).where(eq(deckVersion.id, d.currentVersionId));
-  if (!cur) return;
-  const entries = await resolveEntries(db, cur.entries);
-  if (!entries.some((e, i) => typeof e.cardVersionId === "number" && typeof cur.entries[i]!.cardVersionId === "number" && e.cardVersionId !== cur.entries[i]!.cardVersionId)) return;
-  const list = { categories: cur.categories, entries };
-  await db.transaction(async (tx) => {
-    const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo: cur.versionNo + 1, categories: cur.categories, entries, legal: isLegal(d.format, list) }).returning({ id: deckVersion.id });
-    await tx.update(deck).set({ currentVersionId: v!.id }).where(eq(deck.id, id));
-  });
 }
 
 export async function deleteDeck(db: Db, ownerId: string, id: string): Promise<boolean> {

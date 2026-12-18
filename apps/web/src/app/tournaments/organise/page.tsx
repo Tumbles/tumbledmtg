@@ -21,7 +21,7 @@ export default async function OrganisePage() {
       <h1>Organise tournaments</h1>
       <h2>Weekly tournaments</h2>
       {templates.length ? (
-        <table className="deck-table">
+        <table className="deck-table tour-list">
           <tbody>
             {templates.map((t) => (
               <tr key={t.id}>

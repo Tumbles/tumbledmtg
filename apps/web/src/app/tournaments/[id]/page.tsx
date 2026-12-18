@@ -107,7 +107,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
 
       <h2>Players <span className="muted">{active.length}</span></h2>
       {active.length ? (
-        <table className="deck-table">
+        <table className="deck-table tour-list">
           <thead><tr><th>{finished || legacy ? "Place" : ""}</th><th>Player</th><th>Deck</th><th>{finished || legacy ? "Stars" : ""}</th><th /></tr></thead>
           <tbody>
             {active.map((p) => (
@@ -131,7 +131,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
       {v.standings && v.rounds.some((r) => r.stage === "swiss") && (
         <>
           <h2>Standings</h2>
-          <table className="deck-table">
+          <table className="deck-table tour-scroll">
             <thead><tr><th>#</th><th>Player</th><th>Points</th><th>Record</th><th title="Opponents' match-win percentage">OMW</th><th title="Game-win percentage">GW</th><th title="Opponents' game-win percentage">OGW</th></tr></thead>
             <tbody>
               {v.standings.map((r, i) => (
@@ -149,7 +149,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
       {v.rounds.map((r) => (
         <section key={r.roundNo}>
           <h2>{roundTitle(r.stage, r.roundNo, stageFirst(r.stage), bracketTotal())}{r.stage === "cut" && <span className="muted small"> · top cut</span>}</h2>
-          <table className="deck-table">
+          <table className="deck-table tour-list">
             <tbody>
               {r.pairings.map((p) => <Pairing key={p.table} v={v} p={p} stage={r.stage} last={isFinalRound(r)} viewerId={user?.id ?? null} />)}
             </tbody>

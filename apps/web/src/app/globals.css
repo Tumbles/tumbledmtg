@@ -177,6 +177,18 @@ input[type=datetime-local], input[type=time], input[type=number], select { backg
 .bracket-slot { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
 .bracket-slot.win { font-weight: 700; }
 .bracket-match.third { margin-top: 16px; }
+/* Tournaments on phones and tablets: tables become stacked rows (or scroll sideways) instead of overflowing */
+@media (max-width: 700px) {
+  .tour-list, .tour-list tbody { display: block; }
+  .tour-list thead { display: none; }
+  .tour-list tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .tour-list td { padding: 0; }
+  .tour-list td:empty { display: none; }
+  .tour-list.first-wide td:first-child { flex-basis: 100%; font-weight: 600; }
+  .tour-list td.stars-cell { width: auto; min-width: 0; padding: 0; }
+  .tour-scroll { display: block; max-width: 100%; overflow-x: auto; white-space: nowrap; }
+  .bracket-col { min-width: 160px; }
+}
 /* Home page */
 .home-hero { padding: 8px 28px 28px; }
 .home-hero h1 { font-size: 34px; margin-bottom: 8px; }

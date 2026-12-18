@@ -502,11 +502,6 @@ export default function MobileBuilder(props: BuilderProps) {
       if (!sec || !cat) return null;
       return (
         <Sheet title="Category" onClose={close}>
-          <label className="mb-field">Name
-            <input type="text" defaultValue={cat.name} maxLength={60} autoFocus onFocus={(e) => e.currentTarget.select()}
-              onBlur={(e) => { const n = e.currentTarget.value.trim(); if (n && n !== cat.name) apply((s) => renameCategory(s, sheet.section, cat.id, n)); }}
-              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-          </label>
           <button type="button" className="mb-item" onClick={() => { setTarget({ section: sheet.section, category: cat.id }); setTab("add"); close(); }}>Add cards to this category</button>
           <button type="button" className="mb-item" disabled={idx === 0} onClick={() => apply((s) => moveCategory(s, sheet.section, cat.id, idx - 1))}>Move up</button>
           <button type="button" className="mb-item" disabled={idx === sec.categories.length - 1} onClick={() => apply((s) => moveCategory(s, sheet.section, cat.id, idx + 2))}>Move down</button>
@@ -516,6 +511,11 @@ export default function MobileBuilder(props: BuilderProps) {
             close();
           }}>Delete category (its cards stay, uncategorised)</button>
           <button type="button" className="mb-btn mb-primary mb-wide" onClick={close}>Done</button>
+          <label className="mb-field">Name
+            <input type="text" defaultValue={cat.name} maxLength={60} autoFocus onFocus={(e) => e.currentTarget.select()}
+              onBlur={(e) => { const n = e.currentTarget.value.trim(); if (n && n !== cat.name) apply((s) => renameCategory(s, sheet.section, cat.id, n)); }}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+          </label>
         </Sheet>
       );
     }

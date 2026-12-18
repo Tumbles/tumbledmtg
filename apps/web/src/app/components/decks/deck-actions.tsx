@@ -7,7 +7,7 @@ export function CopyButtons({ plain }: { plain: string }) {
   const copy = (k: string, text: string) => navigator.clipboard.writeText(text).then(() => setCopied(k));
   return (
     <>
-      <button type="button" className="secondary" onClick={() => copy("plain", plain)}>{copied === "plain" ? "Copied" : "Copy list"}</button>
+      <button type="button" className="secondary" onClick={() => copy("plain", plain)}>{copied === "plain" ? "Copied" : "Copy to clipboard"}</button>
     </>
   );
 }

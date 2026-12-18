@@ -312,3 +312,13 @@ button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%
   .decklist .line { padding: 5px 0; }
   .stacks { grid-template-columns: repeat(4, 130px); overflow-x: auto; padding-bottom: 10px; }
 }
+/* Deck page header: the details line sits under the title; on phones the buttons form a tidy two-column grid below it */
+.deck-details { flex-basis: 100%; margin: 4px 0 0; }
+@media (max-width: 700px) {
+  .deck-head { gap: 8px; }
+  .deck-head > * { order: 3; }
+  .deck-head > h1 { order: 1; }
+  .deck-head > .deck-details { order: 2; margin: 0 0 6px; }
+  .deck-head > .button, .deck-head > button { flex: 1 1 calc(50% - 4px); text-align: center; }
+  .deck-head > .error { flex-basis: 100%; }
+}

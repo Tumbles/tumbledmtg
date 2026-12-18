@@ -2,7 +2,7 @@ import { PlayerLink } from "../../components/avatar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { countedEntries, countLabel, exportDeckText, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
+import { countedEntries, exportDeckText, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
 import { BotPickButton, CopyButtons, DeleteDeckButton, PublishDeckButton } from "../../components/decks/deck-actions";
 import { DeckStacks, landsLast, realBack, sectionGroups } from "../../components/decks/stacks";
 import { DeckViewToggle } from "../../components/decks/view-toggle";
@@ -10,7 +10,7 @@ import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
 import { cardPictureUrl, findCard } from "@/lib/cards";
-import { canDeletePublishedList, getDeck, publishedFrom, versionInfo, type VersionInfo } from "@/lib/decks";
+import { canDeletePublishedList, getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
 import { deckTrophies, monthLabel } from "@/lib/leagues";
 import { currentUser } from "@/lib/session";
 import { isAdmin } from "@/lib/tournaments";
@@ -39,7 +39,6 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const state = fromList(d.list, d.format);
   const v = validate(format, countedEntries(state), findCard);
   const versions = await versionInfo(getDb(), d.list.entries).catch(() => new Map<number, VersionInfo>());
-  const publications = me?.id === d.ownerId && !d.published ? await publishedFrom(getDb(), d.id).catch(() => []) : [];
   const deletableList = d.published && me?.id === d.ownerId && (await canDeletePublishedList(getDb(), me.id, d.id).catch(() => false));
   const source = d.published && d.sourceDeckId && me?.id === d.ownerId ? await getDeck(getDb(), d.sourceDeckId, me.id).catch(() => null) : null;
   const admin = d.visibility === "public" && (await isAdmin(getDb(), me?.id).catch(() => false));
@@ -80,20 +79,19 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         {deletableList && <DeleteDeckButton id={d.id} published />}
         {admin && <BotPickButton id={d.id} on={d.botPick} />}
         <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} />
+        <p className="muted deck-details">
+          {format.name} · by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
+        </p>
       </div>
-      <p className="muted">
-        {format.name} · by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
-        {d.published ? " · published list, locked" : " · personal deck, private to you"}
-      </p>
-      {publications.length > 0 && <p className="small">Published: {publications.map((p, i) => <span key={p.id}>{i > 0 && ", "}<Link href={`/decks/${p.id}`}>version {p.versionNo}</Link> ({p.publishedAt.toLocaleDateString("en-US", { dateStyle: "medium" })})</span>)}</p>}
       {source && <p className="small">Published from your deck <Link href={`/decks/${source.id}`}>{source.name}</Link>.</p>}
       {trophies.length > 0 && <p>{"🏆"} 5–0 in the <Link href="/league">league</Link>: {trophies.map((t, i) => <span key={t}>{i > 0 && ", "}<Link href={`/league/${t}`}>{monthLabel(t)}</Link></span>)}</p>}
       {!d.current && <p className="banner">Version {d.versionNo}, as played in a match. <Link href={`/decks/${d.id}`}>Current version</Link></p>}
       {d.description && <p className="description">{d.description}</p>}
-      <p className="small">
-        <span className={v.legal ? "ok" : ""}>{v.counts.map(countLabel).join(" · ")}</span>
-        {v.problems.map((p) => <span key={p.text} className={p.kind === "online" ? "muted" : "error"}><br />{p.text}</span>)}
-      </p>
+      {v.problems.length > 0 && (
+        <p className="small">
+          {v.problems.map((p) => <span key={p.text} className={p.kind === "online" ? "muted" : "error"} style={{ display: "block" }}>{p.text}</span>)}
+        </p>
+      )}
       <DeckViewToggle
         list={<HoverArea>
         {format.sections.map((s) => {

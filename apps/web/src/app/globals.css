@@ -141,6 +141,8 @@ label.check { display: inline-flex; gap: 8px; align-items: center; color: var(--
 .online .who { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; }
 .play-dialog { display: grid; gap: 14px; }
 .play-dialog .settings { display: flex; gap: 12px; flex-wrap: wrap; }
+.play-dialog label.bot-deck { position: relative; }
+.play-dialog .bot-note { position: absolute; top: 100%; left: 0; margin-top: 2px; font-size: 11px; line-height: 1; color: var(--muted); white-space: nowrap; }
 .play-dialog .actions { display: flex; justify-content: flex-end; gap: 10px; }
 .deck-choice { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
 .deck-list { display: grid; gap: 4px; max-height: 260px; overflow: auto; }

@@ -74,8 +74,9 @@ function AiDialog({ onClose }: { onClose: () => void }) {
           <label>Games
             <button type="button" className="toggle-btn" onClick={() => setBestOf(bestOf === 1 ? 3 : 1)}>Best of {bestOf}</button>
           </label>
-          <label>TumbleBot&apos;s Deck
+          <label className="bot-deck">TumbleBot&apos;s Deck
             <button type="button" className="toggle-btn" onClick={() => setAiMode(aiMode === "bot" ? "random" : aiMode === "random" ? "own" : "bot")}>{aiMode === "bot" ? "TumbleBot's choice" : aiMode === "random" ? "Random ★ deck" : "Your choice"}</button>
+            {aiMode !== "bot" && <span className="bot-note">TumbleBot pilots some decks better than others</span>}
           </label>
         </div>
         <DeckChoice value={deckId} onChange={setDeckId} publicTab legend="Your deck" />

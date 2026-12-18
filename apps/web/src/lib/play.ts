@@ -285,11 +285,16 @@ export interface AiGameInput {
   bestOf: number;
 }
 
-/** A random legal deck from TumbleBot's choice list. */
-async function botChoiceDeck(db: Db, userId: string, format: string): Promise<UsableDeck> {
+/** The decks on TumbleBot's choice list that can be played online. */
+export async function botChoiceDecks(db: Db, format: string): Promise<{ id: string }[]> {
   const rows = await db.select({ id: deck.id, v: deckVersion }).from(deck).innerJoin(deckVersion, eq(deckVersion.id, deck.currentVersionId))
     .where(and(eq(deck.botPick, true), eq(deck.visibility, "public"), eq(deck.format, format), isNull(deck.deletedAt)));
-  const ok = rows.filter((r) => { const v = validate(getFormat(format), r.v.entries, findCard); return v.legal && v.playableOnline; });
+  return rows.filter((r) => { const v = validate(getFormat(format), r.v.entries, findCard); return v.legal && v.playableOnline; });
+}
+
+/** A random legal deck from TumbleBot's choice list. */
+async function botChoiceDeck(db: Db, userId: string, format: string): Promise<UsableDeck> {
+  const ok = await botChoiceDecks(db, format);
   const pick = ok[Math.floor(Math.random() * ok.length)];
   if (!pick) throw new PlayError("TumbleBot has no decks to choose from yet.");
   return usableDeck(db, userId, pick.id, format, true);

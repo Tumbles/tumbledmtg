@@ -62,6 +62,12 @@ function AiDialog({ onClose }: { onClose: () => void }) {
   const [aiDeckId, setAiDeckId] = useState("");
   const [aiMode, setAiMode] = useState<"bot" | "random" | "own">("bot");
   const pickAi = aiMode === "own";
+  const [botDecks, setBotDecks] = useState(true);
+  useEffect(() => {
+    fetch("/api/play/bot-decks").then((r) => r.json()).then((j: { available?: boolean }) => {
+      if (j.available === false) { setBotDecks(false); setAiMode((m) => (m === "bot" ? "random" : m)); }
+    }).catch(() => {});
+  }, []);
   const [bestOf, setBestOf] = useState(1);
   const submit = async () => {
     await run("POST", "/api/play/ai", { deckId, aiDeckId: pickAi ? aiDeckId : "", aiMode, bestOf });
@@ -75,7 +81,7 @@ function AiDialog({ onClose }: { onClose: () => void }) {
             <button type="button" className="toggle-btn" onClick={() => setBestOf(bestOf === 1 ? 3 : 1)}>Best of {bestOf}</button>
           </label>
           <label className="bot-deck">TumbleBot&apos;s Deck
-            <button type="button" className="toggle-btn" onClick={() => setAiMode(aiMode === "bot" ? "random" : aiMode === "random" ? "own" : "bot")}>{aiMode === "bot" ? "TumbleBot's choice" : aiMode === "random" ? "Random ★ deck" : "Your choice"}</button>
+            <button type="button" className="toggle-btn" onClick={() => setAiMode(aiMode === "bot" ? "random" : aiMode === "random" ? "own" : botDecks ? "bot" : "random")}>{aiMode === "bot" ? "TumbleBot's choice" : aiMode === "random" ? "Random ★ deck" : "Your choice"}</button>
             {aiMode !== "bot" && <span className="bot-note">TumbleBot pilots some decks better than others</span>}
           </label>
         </div>

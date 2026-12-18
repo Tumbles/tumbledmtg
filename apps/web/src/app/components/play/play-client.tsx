@@ -149,7 +149,7 @@ export function DeckChoice({ value, onChange, publicTab = false, remember = true
       {legend && <legend>{legend}</legend>}
       {publicTab ? (
         <div className="deck-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "on" : ""} onClick={() => setTab("mine")}>Your decks</button>
+          <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "on" : ""} onClick={() => setTab("mine")}>Saved decks</button>
           <button type="button" role="tab" aria-selected={tab === "pub"} className={tab === "pub" ? "on" : ""} onClick={() => setTab("pub")}>Public decks</button>
         </div>
       ) : !legend && <legend>Your deck</legend>}

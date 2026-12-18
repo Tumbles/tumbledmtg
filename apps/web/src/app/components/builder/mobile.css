@@ -1,0 +1,87 @@
+/* The touch deckbuilder. It covers the whole screen, site header included. */
+.mb { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-size: 16px; overscroll-behavior: contain; }
+.mb button, .mb select, .mb input { touch-action: manipulation; }
+.mb input[type=text], .mb input[type=search], .mb select { font-size: 16px; } /* 16px stops iOS zooming on focus */
+.mb-top { flex: none; padding: 8px 10px 6px; border-bottom: 1px solid var(--line); background: var(--panel); display: grid; gap: 6px; }
+.mb-line { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.mb-grow { flex: 1; }
+.mb-home { font-size: 24px; padding: 0 6px; line-height: 1; }
+.mb-name { flex: 1; min-width: 0; font-weight: 600; font-size: 18px !important; padding: 8px 10px !important; }
+.mb-btn { min-width: 44px; min-height: 44px; padding: 0 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font-size: 16px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+.mb-btn.on { outline: 2px solid var(--accent); }
+.mb-btn.mb-primary { background: var(--accent); color: #0d1511; border-color: var(--accent); }
+.mb-btn.mb-primary.dirty { outline: 2px solid #f0c674; outline-offset: 1px; }
+.mb-btn.mb-wide { width: 100%; margin-top: 12px; }
+.mb-btn:disabled { opacity: .4; }
+.mb-status { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 13px; min-height: 22px; }
+.mb-state { color: var(--muted); }
+.mb-state.dirty { color: #f0c674; }
+.mb-valid { background: none; border: 0; color: var(--muted); padding: 2px 0; font-size: 13px; font-weight: 400; text-align: right; }
+.mb-valid.ok { color: var(--ok); }
+.mb-valid.bad { color: #f0c674; }
+.mb-problems { margin: 0; padding: 0 0 0 18px; font-size: 13px; }
+.mb-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.mb-seg { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; position: sticky; top: 0; background: var(--bg); z-index: 2; border-bottom: 1px solid var(--line); }
+.mb-seg button { flex: none; min-height: 40px; padding: 0 14px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-radius: 20px; font-weight: 600; }
+.mb-seg button.on { color: #0d1511; background: var(--accent); border-color: var(--accent); }
+.mb-seg button span { opacity: .75; font-weight: 400; margin-left: 4px; }
+.mb-section { padding: 0 6px 24px; }
+.mb-cathead { display: flex; align-items: stretch; margin-top: 10px; border-bottom: 1px solid var(--line); }
+.mb-cathead.target { box-shadow: inset 3px 0 0 var(--accent); }
+.mb-cattoggle { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; min-height: 44px; background: none; color: var(--text); border: 0; padding: 0 6px; text-align: left; }
+.mb-arrow { color: var(--muted); width: 16px; }
+.mb-catname { flex: 1; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-catcount { font-weight: 700; }
+.mb-more { min-width: 48px; background: none; color: var(--muted); border: 0; font-size: 22px; }
+.mb-empty, .mb-hint { color: var(--muted); font-size: 13px; padding: 6px 8px; margin: 0; }
+.mb-row { display: flex; align-items: center; gap: 4px; min-height: 48px; }
+.mb-row.zero { opacity: .45; }
+.mb-row.bad .mb-rname { color: var(--danger); }
+.mb-rowmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 48px; background: none; color: var(--text); border: 0; padding: 0 4px; text-align: left; font-weight: 400; }
+.mb-n { width: 24px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+.mb-rname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-step { flex: none; width: 44px; height: 44px; padding: 0; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font-size: 24px; line-height: 1; font-weight: 400; display: inline-flex; align-items: center; justify-content: center; }
+.mb-step.big { width: 64px; height: 56px; font-size: 30px; }
+.mb-step:disabled { opacity: .3; }
+.mb-tabs { flex: none; display: flex; border-top: 1px solid var(--line); background: var(--panel); padding-bottom: env(safe-area-inset-bottom); }
+.mb-tabs button { flex: 1; min-height: 56px; background: none; color: var(--muted); border: 0; border-radius: 0; font-size: 15px; font-weight: 600; }
+.mb-tabs button.on { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+.mb-add { display: flex; flex-direction: column; height: 100%; padding: 8px 10px 0; gap: 8px; }
+.mb-field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.mb-field select, .mb-field input { width: 100%; padding: 10px; color: var(--text); }
+.mb-search { flex: 1; min-width: 0; min-height: 44px; }
+.mb-filters { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; max-height: 40vh; overflow-y: auto; }
+.mb-filters .chip { min-height: 38px; padding: 0 12px; }
+.mb-results { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 12px; }
+.mb-basics { display: flex; flex-direction: column; }
+.mb-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 4px 10px 20px; }
+.mb-art { position: relative; }
+.mb-artpic { display: block; width: 100%; position: relative; padding: 0; background: none; border: 0; border-radius: 8px; }
+.mb-artpic img, .mb-nopic { width: 100%; aspect-ratio: 5 / 7; object-fit: contain; background: var(--panel); border-radius: 8px; display: grid; place-items: center; }
+.mb-artno, .mb-artcount { position: absolute; top: 6px; min-width: 30px; padding: 2px 8px; border-radius: 6px; font-size: 16px; text-align: center; }
+.mb-artno { left: 6px; background: #000c; color: #fff; }
+.mb-artcount { right: 6px; background: #2563eb; color: #fff; }
+.mb-artminus { position: absolute; right: 6px; bottom: 6px; background: #000d; color: #fff; }
+.mb-back { position: fixed; inset: 0; z-index: 60; background: #0009; display: flex; align-items: flex-end; justify-content: center; }
+.mb-sheet { width: 100%; max-width: 640px; max-height: 88dvh; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 14px 14px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+.mb-sheet header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 16px; }
+.mb-sheet h2 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mb-sheetbody { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 20px; display: grid; gap: 8px; align-content: start; }
+.mb-pics { display: flex; gap: 8px; justify-content: center; }
+.mb-pics img { max-width: 48%; max-height: 38dvh; object-fit: contain; border-radius: 8px; }
+.mb-stepper { display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 17px; }
+.mb-artline { display: flex; align-items: center; gap: 8px; }
+.mb-artline span { flex: 1; }
+.mb-h { margin: 8px 0 0; }
+.mb-movehead { font-size: 13px; color: var(--muted); margin: 6px 0 4px; }
+.mb-moves { display: flex; flex-wrap: wrap; gap: 6px; }
+.mb-moves .mb-movehead { width: 100%; margin-bottom: 0; }
+.mb-chip { min-height: 40px; padding: 0 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 20px; font-weight: 400; }
+.mb-chip:disabled { opacity: .35; }
+.mb-item { display: block; width: 100%; min-height: 48px; text-align: left; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0 14px; font-weight: 400; line-height: 48px; }
+.mb-item:hover { text-decoration: none; }
+.mb-item:disabled { opacity: .35; }
+.mb-item.danger { color: var(--danger); }
+.mb .modal-back { z-index: 70; }
+.mb .modal { width: min(640px, calc(100vw - 16px)); max-height: 92dvh; }
+.mb .modal input[type=file] { max-width: 100%; }

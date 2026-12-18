@@ -12,6 +12,7 @@ import { buildIndex, defaultCompare } from "@tbld/search";
 import { hideHover, HoverPreview } from "../hover";
 import { dnd, PoolPanel, SectionView, type Ctx, type Hovered, type LoadedPool, type Payload } from "./lists";
 import { addLocalAutosave, localAutosaves, localDecks, newLocalId, putLocalDeck, removeLocalDeck, type LocalAutosave } from "./local";
+import { switchBuilder } from "./local";
 import "./builder.css";
 
 export interface StartDeck {
@@ -36,7 +37,7 @@ export interface BuilderProps {
   open: OpenRequest;
 }
 
-interface Meta {
+export interface Meta {
   name: string;
   visibility: Visibility;
   description: string;
@@ -49,14 +50,14 @@ interface History {
 
 type Dialog = null | "import" | "export" | "load" | "autosaves" | "signin" | "description";
 
-const MAX_HISTORY = 2000;
-const AUTOSAVE_MS = 30_000;
-const snap = (m: Meta, s: DeckState) => JSON.stringify({ ...m, format: s.format, list: toList(s) });
+export const MAX_HISTORY = 2000;
+export const AUTOSAVE_MS = 30_000;
+export const snap = (m: Meta, s: DeckState) => JSON.stringify({ ...m, format: s.format, list: toList(s) });
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
-const json = { "Content-Type": "application/json" };
+export const json = { "Content-Type": "application/json" };
 
 /** Starting state: the deck from the server, or a deck or autosave kept in this browser. */
-function initial(props: BuilderProps) {
+export function initial(props: BuilderProps) {
   let start = props.start;
   let localId: string | null = null;
   const auto = props.open.localAutosave ? localAutosaves().find((a) => a.id === props.open.localAutosave) : undefined;
@@ -72,7 +73,7 @@ function initial(props: BuilderProps) {
   return { hist: { states, i: states.length - 1 }, meta: auto ? { ...meta, name: auto.name } : meta, savedSnap: snap(meta, base), localId };
 }
 
-function usePool(): LoadedPool | null {
+export function usePool(): LoadedPool | null {
   const [pool, setPool] = useState<LoadedPool | null>(null);
   useEffect(() => {
     let live = true;
@@ -485,6 +486,7 @@ export default function Builder(props: BuilderProps) {
               "-",
               { label: "Import…", run: () => setDialog("import") },
               { label: "Export…", run: () => setDialog("export") },
+              { label: "Switch to mobile deckbuilder", run: () => switchBuilder("mobile") },
               { label: "Autosaves…", run: () => setDialog("autosaves") },
             ]} />
             <button type="button" className="secondary icon-btn" title="Undo (Ctrl+Z)" aria-label="Undo" onClick={undo} disabled={hist.i === 0}>
@@ -606,7 +608,7 @@ function FileMenu({ items }: { items: ("-" | { label: string; hint?: string; run
   );
 }
 
-function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
@@ -692,7 +694,7 @@ function BasicsWindow({ cards, pic, startDrag, endDrag, onAdd, onRemove, copies,
   );
 }
 
-function ImportDialog({ onClose, onImport }: { onClose: () => void; onImport: (text: string, replace: boolean) => string[] }) {
+export function ImportDialog({ onClose, onImport }: { onClose: () => void; onImport: (text: string, replace: boolean) => string[] }) {
   const [text, setText] = useState("");
   const [unknown, setUnknown] = useState<string[] | null>(null);
   const run = (replace: boolean) => {
@@ -717,7 +719,7 @@ function ImportDialog({ onClose, onImport }: { onClose: () => void; onImport: (t
   );
 }
 
-function ExportDialog({ list, format, lookup, name, onClose }: { list: DeckList; format: string; lookup: (n: string) => SiteCard | undefined; name: string; onClose: () => void }) {
+export function ExportDialog({ list, format, lookup, name, onClose }: { list: DeckList; format: string; lookup: (n: string) => SiteCard | undefined; name: string; onClose: () => void }) {
   const f = getFormat(format);
   const texts = { plain: exportDeckText(list, f, lookup, "plain") };
   const [copied, setCopied] = useState<string | null>(null);
@@ -738,9 +740,9 @@ function ExportDialog({ list, format, lookup, name, onClose }: { list: DeckList;
   );
 }
 
-type AutosaveItem = { id: number; deckId: string | null; name: string; format: string; createdAt: string } | LocalAutosave;
+export type AutosaveItem = { id: number; deckId: string | null; name: string; format: string; createdAt: string } | LocalAutosave;
 
-function AutosavesDialog({ signedIn, onClose, onOpen }: { signedIn: boolean; onClose: () => void; onOpen: (a: AutosaveItem) => void }) {
+export function AutosavesDialog({ signedIn, onClose, onOpen }: { signedIn: boolean; onClose: () => void; onOpen: (a: AutosaveItem) => void }) {
   const [items, setItems] = useState<AutosaveItem[] | null>(null);
   useEffect(() => {
     if (!signedIn) {
@@ -772,7 +774,7 @@ function AutosavesDialog({ signedIn, onClose, onOpen }: { signedIn: boolean; onC
 type LoadItem = { id: string; name: string; format: string; at: string };
 
 /** Opens one of the user's decks (or, for a visitor, one kept in this browser) in the builder. The server lists them most recently changed or played first. */
-function LoadDialog({ signedIn, onClose }: { signedIn: boolean; onClose: () => void }) {
+export function LoadDialog({ signedIn, onClose }: { signedIn: boolean; onClose: () => void }) {
   const [items, setItems] = useState<LoadItem[] | null>(null);
   const [filter, setFilter] = useState("");
   useEffect(() => {
@@ -804,7 +806,7 @@ function LoadDialog({ signedIn, onClose }: { signedIn: boolean; onClose: () => v
   );
 }
 
-function SignInDialog({ onClose }: { onClose: () => void }) {
+export function SignInDialog({ onClose }: { onClose: () => void }) {
   const next = encodeURIComponent(window.location.pathname + window.location.search);
   return (
     <Modal title="Save this deck" onClose={onClose}>

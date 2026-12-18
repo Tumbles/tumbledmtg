@@ -7,7 +7,7 @@ import { hideHover, showHover } from "../hover";
 import { Mana } from "../mana";
 
 /** Back face picture of a card that really has one (a double-faced card); adventures and other single-faced cards give null. */
-function realBackSha(c: SiteCard): string | null {
+export function realBackSha(c: SiteCard): string | null {
   const b = c.backFace;
   return c.layout === "double-faced" && b?.picture && b.picture !== c.picture ? b.picture : null;
 }
@@ -66,7 +66,7 @@ const half = (e: DragEvent) => {
   return e.clientY > r.top + r.height / 2;
 };
 
-function artName(card: SiteCard | undefined, art: string | null | undefined): string {
+export function artName(card: SiteCard | undefined, art: string | null | undefined): string {
   const i = card?.basicVersions?.findIndex((v) => v.picture === art) ?? -1;
   return i >= 0 ? artLabel(card!.basicVersions![i]!.pictureFile, i) : "";
 }
@@ -113,7 +113,7 @@ function FilterButton({ label, active, children }: { label: string; active: bool
   );
 }
 
-function Chips<T extends string | number>({ options, value, onChange, render }: { options: readonly T[]; value: T[]; onChange: (v: T[]) => void; render?: (o: T) => ReactNode }) {
+export function Chips<T extends string | number>({ options, value, onChange, render }: { options: readonly T[]; value: T[]; onChange: (v: T[]) => void; render?: (o: T) => ReactNode }) {
   return (
     <div className="chips">
       {options.map((o) => (
@@ -125,8 +125,8 @@ function Chips<T extends string | number>({ options, value, onChange, render }: 
   );
 }
 
-const COLOURS = ["W", "U", "B", "R", "G", "C"] as const;
-const MVS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+export const COLOURS = ["W", "U", "B", "R", "G", "C"] as const;
+export const MVS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
 
 export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | null; counts: Map<string, number> }) {
   const [q, setQ] = useState("");

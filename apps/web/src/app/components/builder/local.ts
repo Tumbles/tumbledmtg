@@ -48,3 +48,19 @@ export const putLocalDeck = (d: LocalDeck) => write(DECKS, [d, ...localDecks().f
 export const removeLocalDeck = (id: string) => write(DECKS, localDecks().filter((x) => x.id !== id));
 export const localAutosaves = () => read<LocalAutosave>(AUTOSAVES);
 export const addLocalAutosave = (a: LocalAutosave) => write(AUTOSAVES, [a, ...localAutosaves()].slice(0, LOCAL_AUTOSAVE_LIMIT));
+
+/** Which deckbuilder this browser uses: "mobile" or "desktop". Unset means touch screens get the mobile one. */
+const PREF_KEY = "tbld-builder";
+export function builderPref(): "mobile" | "desktop" {
+  try {
+    const p = localStorage.getItem(PREF_KEY);
+    if (p === "mobile" || p === "desktop") return p;
+  } catch {}
+  return window.matchMedia("(pointer: coarse)").matches ? "mobile" : "desktop";
+}
+export function switchBuilder(to: "mobile" | "desktop") {
+  try {
+    localStorage.setItem(PREF_KEY, to);
+  } catch {}
+  window.location.reload();
+}

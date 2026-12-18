@@ -1,6 +1,5 @@
 .builder { position: fixed; inset: 53px 0 0 0; display: flex; background: var(--bg); font-size: 14px; z-index: 1; }
 .builder-loading { padding: 24px; }
-.builder.sorting .db-center .db-marker, .builder.sorting .db-aside .db-marker, .builder.sorting .deck-lists .db-line { cursor: cell; }
 .db-pool { width: 330px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 10px; border-right: 1px solid var(--line); min-height: 0; }
 .db-pool .filters { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .db-pool .filters button.secondary { padding: 4px 10px; font-size: 13px; }

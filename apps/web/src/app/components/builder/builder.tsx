@@ -5,7 +5,7 @@ import { pictureUrl, type SiteCard } from "@tbld/cards";
 import {
   addCategory, addCopy, artLabel, changeFormat, countedEntries, countLabel, deckCounts, defaultArt, deleteCategory, emptyDeck,
   exportDeckText, findById, findByName, FORMATS, fromList, getFormat, isBasicLand, moveCategory, moveRow, parseDeckText,
-  lowerCopy, removeCopy, renameCategory, sectionTotal, sortAll, sortGroup, toList, validate, type DeckList, type DeckState, type Place,
+  lowerCopy, removeCopy, renameCategory, sectionTotal, sortAll, toList, validate, type DeckList, type DeckState, type Place,
   type Visibility,
 } from "@tbld/rules";
 import { buildIndex, defaultCompare } from "@tbld/search";
@@ -103,7 +103,6 @@ export default function Builder(props: BuilderProps) {
   const [savedSnap, setSavedSnap] = useState(init.savedSnap);
   const [status, setStatus] = useState<string | null>(null);
   const [selected, setSelected] = useState<Ctx["selected"]>(null);
-  const [sortMode, setSortMode] = useState(false);
   const [dropAt, setDropAtState] = useState<Place | null>(null);
   const [catDrop, setCatDropState] = useState<Ctx["catDrop"]>(null);
   const dropRef = useRef<Place | null>(null);
@@ -243,10 +242,9 @@ export default function Builder(props: BuilderProps) {
   };
 
   const ctx: Ctx = {
-    deck, lookup, pic: (sha) => pictureUrl(pictureBase, sha), marked: validation?.marked ?? new Set(), selected, sortMode, dropAt, catDrop,
+    deck, lookup, pic: (sha) => pictureUrl(pictureBase, sha), marked: validation?.marked ?? new Set(), selected, dropAt, catDrop,
     editing, expanded, collapsed,
     select: (section, category) => setSelected((c) => (c?.section === section && c.category === category ? null : { section, category })),
-    sortGroup: (section, category) => apply((s) => sortGroup(s, section, category, compare)),
     addToRow, removeFromRow, lowerRow, addFromPool: (c) => addFromPool(c), removeByName, setDropAt, setCatDrop, drop, startDrag, endDrag,
     setHovered: (h) => (hovered.current = h),
     toggleExpand: (id) => setExpanded((s) => {
@@ -407,7 +405,6 @@ export default function Builder(props: BuilderProps) {
     setSavedSnap(snap(m, fresh));
     lastAuto.current = snap(m, fresh);
     setSelected(null);
-    setSortMode(false);
     setEditing(null);
     setExpanded(new Set());
     setStatus(null);
@@ -455,13 +452,6 @@ export default function Builder(props: BuilderProps) {
     return () => window.removeEventListener("keydown", k);
   }, []);
 
-  useEffect(() => {
-    if (!sortMode) return;
-    const off = (e: MouseEvent) => !(e.target as HTMLElement).closest(".deck-lists, .sort-btn") && setSortMode(false);
-    window.addEventListener("mousedown", off);
-    return () => window.removeEventListener("mousedown", off);
-  }, [sortMode]);
-
   // ----- render -----
 
   const stateText = status ?? (signedIn ? (dirty ? "Unsaved changes" : deckId ? "Saved" : "") : "Kept in this browser · sign in to save");
@@ -469,7 +459,7 @@ export default function Builder(props: BuilderProps) {
   const asideSections = format.sections.filter((s) => s.place === "aside");
 
   return (
-    <div className={cx("builder", sortMode && "sorting")}>
+    <div className={"builder"}>
       <PoolPanel ctx={ctx} pool={pool} counts={counts} />
       <div className="db-main">
         <div className="db-header">
@@ -503,8 +493,7 @@ export default function Builder(props: BuilderProps) {
             <button type="button" className="secondary icon-btn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo" onClick={redo} disabled={hist.i === hist.states.length - 1}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3 14 6.5 10.5 10" /><path d="M13.5 6.5H6a3.5 3.5 0 0 0 0 7h4" /></svg>
             </button>
-            <button type="button" className={cx("secondary sort-btn", sortMode && "active")} title="Click, then click a category to sort it. Double-click to sort the whole deck."
-              onClick={() => setSortMode((m) => !m)} onDoubleClick={() => { apply((s) => sortAll(s, compare)); setSortMode(false); }}>Sort</button>
+            <button type="button" className="secondary" title="Sort every category" onClick={() => apply((s) => sortAll(s, compare))}>Sort</button>
             <button type="button" className="secondary" disabled title="Coming later">Analysis</button>
           </div>
           {validation && (

@@ -35,14 +35,12 @@ export interface Ctx {
   pic: (sha: string | null | undefined) => string | null;
   marked: Set<string>;
   selected: { section: string; category: string } | null;
-  sortMode: boolean;
   dropAt: Place | null;
   catDrop: { section: string; index: number } | null;
   editing: string | null;
   expanded: Set<string>;
   collapsed: Record<string, boolean>;
   select(section: string, category: string): void;
-  sortGroup(section: string, category: string | null): void;
   addToRow(section: string, rowId: string, art?: string | null): void;
   removeFromRow(section: string, rowId: string, art?: string | null): void;
   lowerRow(section: string, rowId: string, art?: string | null): void;
@@ -250,7 +248,6 @@ function RowView({ ctx, section, category, row, index, isLast }: { ctx: Ctx; sec
         e.preventDefault();
         ctx.lowerRow(section, row.id, art);
       }}
-      onClick={() => ctx.sortMode && ctx.sortGroup(section, category)}
       onMouseMove={(e) => {
         ctx.setHovered({ kind: "row", section, rowId: row.id, art });
         showHover({ src: ctx.pic(art ?? (basic ? highestArt(row) : card?.picture)), src2: art || basic ? null : ctx.pic(card ? realBackSha(card) : null), name: row.name, x: e.clientX, y: e.clientY });
@@ -330,7 +327,7 @@ function CategoryView({ ctx, section, cat, index }: { ctx: Ctx; section: string;
           e.stopPropagation();
           ctx.drop();
         }}
-        onClick={() => (ctx.sortMode ? ctx.sortGroup(section, cat.id) : ctx.select(section, cat.id))}
+        onClick={() => ctx.select(section, cat.id)}
       >
         <span className="count">{count}</span>
         {editing ? (

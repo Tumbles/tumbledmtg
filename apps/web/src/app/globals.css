@@ -292,5 +292,7 @@ button.secondary.btn-basics.active, button.secondary.btn-file.active { outline: 
   .nav-links { display: flex; order: 3; flex: 1 1 100%; margin: 0 -16px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); }
   .nav-links::-webkit-scrollbar { display: none; }
   .nav-links a { padding: 11px 12px; }
+  .nav-links a { position: relative; }
+  .nav-links a:not(:first-of-type)::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--line); }
   .nav-links .nav-sep { display: none; }
 }

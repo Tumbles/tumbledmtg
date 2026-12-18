@@ -464,17 +464,24 @@ export default function MobileBuilder(props: BuilderProps) {
     );
   }
 
-  function cardImages({ card, art }: { card: SiteCard | undefined; art?: string | null }) {
+  /** The card's picture, with `between` (the copy buttons) under the front face and above the back face of a double-faced card. */
+  function cardImages({ card, art, between }: { card: SiteCard | undefined; art?: string | null; between: ReactNode }) {
     const front = pic(art ?? card?.picture);
     const back = card && !art ? pic(realBackSha(card)) : null;
-    if (!front) return <div className="mb-nopic">{card?.name ?? "No picture"}</div>;
     return (
-      <div className="mb-pics">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={front} alt={card?.name ?? ""} />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {back && <img src={back} alt={`${card?.name ?? ""} (back)`} />}
-      </div>
+      <>
+        <div className="mb-pics">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {front ? <img src={front} alt={card?.name ?? ""} /> : <div className="mb-nopic">{card?.name ?? "No picture"}</div>}
+        </div>
+        {between}
+        {back && (
+          <div className="mb-pics">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={back} alt={`${card?.name ?? ""} (back)`} />
+          </div>
+        )}
+      </>
     );
   }
 
@@ -486,12 +493,13 @@ export default function MobileBuilder(props: BuilderProps) {
       const n = counts.get(sheet.name.toLowerCase()) ?? 0;
       return (
         <Sheet title={sheet.name} onClose={close}>
-          {cardImages({ card })}
-          <div className="mb-stepper">
-            <button type="button" className="mb-step big" onClick={() => removeByName(sheet.name)} disabled={n === 0}>−</button>
-            <span>{n} in deck</span>
-            <button type="button" className="mb-step big" onClick={() => card && addFromPool(card)}>+</button>
-          </div>
+          {cardImages({ card, between: (
+            <div className="mb-stepper">
+              <button type="button" className="mb-step big" onClick={() => removeByName(sheet.name)} disabled={n === 0}>−</button>
+              <span>{n} in deck</span>
+              <button type="button" className="mb-step big" onClick={() => card && addFromPool(card)}>+</button>
+            </div>
+          ) })}
         </Sheet>
       );
     }
@@ -525,12 +533,13 @@ export default function MobileBuilder(props: BuilderProps) {
     const card = lookup(row.name);
     return (
       <Sheet title={row.name} onClose={close}>
-        {cardImages({ card })}
-        <div className="mb-stepper">
-          <button type="button" className="mb-step big" onClick={() => removeFromRow(sheet.section, row.id)}>−</button>
-          <span>{row.count} in deck</span>
-          <button type="button" className="mb-step big" onClick={() => addToRow(sheet.section, row.id)}>+</button>
-        </div>
+        {cardImages({ card, between: (
+          <div className="mb-stepper">
+            <button type="button" className="mb-step big" onClick={() => removeFromRow(sheet.section, row.id)}>−</button>
+            <span>{row.count} in deck</span>
+            <button type="button" className="mb-step big" onClick={() => addToRow(sheet.section, row.id)}>+</button>
+          </div>
+        ) })}
         {row.arts && row.arts.length > 0 && (
           <div className="mb-arts">
             {row.arts.map((a) => (

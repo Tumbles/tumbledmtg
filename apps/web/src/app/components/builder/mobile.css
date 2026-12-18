@@ -68,7 +68,7 @@
 .mb-sheet h2 { margin: 0; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mb-sheetbody { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 20px; display: grid; gap: 8px; align-content: start; }
 .mb-pics { display: grid; gap: 10px; justify-items: center; }
-.mb-pics img { width: 100%; max-width: 420px; height: auto; border-radius: 12px; }
+.mb-pics img { width: 100%; max-width: 300px; height: auto; border-radius: 12px; }
 .mb-stepper { display: flex; align-items: center; justify-content: center; gap: 18px; font-size: 17px; }
 .mb-artline { display: flex; align-items: center; gap: 8px; }
 .mb-artline span { flex: 1; }

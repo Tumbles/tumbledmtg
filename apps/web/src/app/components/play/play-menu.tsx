@@ -245,11 +245,16 @@ function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, [queued]);
+  const infoKey = `tbld.play.info.${q.id}`;
+  const [showInfo, setShowInfo] = useState(true);
+  useEffect(() => { try { if (localStorage.getItem(infoKey) === "0") setShowInfo(false); } catch {} }, [infoKey]);
+  const toggleInfo = () => { setShowInfo((v) => { try { localStorage.setItem(infoKey, v ? "0" : "1"); } catch {} return !v; }); };
+  const details = <p className="muted small queue-info">{gameLabel(q)} · <Link href={league ? "/league" : "/ladder"}>{league ? "Standings" : "Ladder"}</Link></p>;
   const label = `Play ${q.label} Game (${c.waiting + c.playing})`;
   return (
+    <div className="queue-slot">
     <section className="panel hero" data-queue={q.id}>
       <h2>{q.label}</h2>
-      <p className="muted">{gameLabel(q)} · <Link href={league ? "/league" : "/ladder"}>{league ? "Standings" : "Ladder"}</Link></p>
       {myRunInfo && <RunNotice run={myRunInfo} />}
       {q.rated && s.me && (
         <p className="small">{rank?.rating != null ? <>Your rating: <b>{rank.rating}</b>{rank.place != null && <> · Rank <b>#{rank.place}</b></>}</> : <span className="muted">Unrated — play a ranked game to get a rating.</span>}</p>
@@ -273,7 +278,11 @@ function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
           <p className="small muted">Leagues haven&apos;t started yet.</p>
         </>
       )}
+      <button type="button" className="link small queue-toggle" aria-expanded={showInfo} onClick={toggleInfo}>{showInfo ? "Hide details ▴" : "Details ▾"}</button>
+      {showInfo && details}
     </section>
+    {!showInfo && <div className="queue-ghost" aria-hidden>{details}</div>}
+    </div>
   );
 }
 
@@ -346,7 +355,9 @@ function Tournaments({ s, signedIn }: { s: PlayState; signedIn: boolean }) {
           <div>
             <Link href={`/tournaments/${t.id}`}><b>{t.name}</b></Link>
             <div className="small muted">
-              {t.status === "running" ? "In progress" : t.status === "waiting" ? "Waiting for players" : <LocalTime iso={t.startsAt} />} · {STRUCTURE_LABELS[t.structure] ?? t.structure} · {t.players} {t.players === 1 ? "player" : "players"}
+              {t.status === "running" ? "In progress" : t.status === "waiting" ? "Waiting for players" : <LocalTime iso={t.startsAt} />}</div>
+            <div className="small muted">
+              {STRUCTURE_LABELS[t.structure] ?? t.structure} · {t.players} {t.players === 1 ? "player" : "players"}
               {t.me?.registered && " · you're in"}
             </div>
           </div>

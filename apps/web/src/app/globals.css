@@ -296,3 +296,9 @@ button.secondary.btn-basics.active, button.secondary.btn-file.active { outline: 
   .nav-links a:not(:first-of-type)::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--line); }
   .nav-links .nav-sep { display: none; }
 }
+/* Play menu queues: the settings line sits under the play button and can be collapsed. The panel shrinks, and a hidden copy of the line keeps the space so nothing below moves. */
+.queue-slot { min-width: 0; }
+.queue-toggle { display: block; margin: 10px auto 0; padding: 4px 8px; color: var(--muted); }
+.queue-info { margin: 4px 0 0; }
+.queue-ghost { visibility: hidden; padding: 0 20px; margin: 4px 0 0; text-align: center; border: 1px solid transparent; pointer-events: none; }
+.queue-ghost .queue-info { margin: 0; }

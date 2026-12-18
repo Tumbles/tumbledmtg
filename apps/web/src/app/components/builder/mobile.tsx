@@ -438,7 +438,7 @@ export default function MobileBuilder(props: BuilderProps) {
           {mustWarn && <p className="mb-hint">You have unsaved changes. They will be lost.</p>}
           <div className="mb-exit">
             <button type="button" className="mb-btn mb-primary" onClick={() => setDialog(null)}>Stay</button>
-            <button type="button" className="mb-btn" onClick={() => { leaving.current = true; window.location.href = "/"; }}>Exit</button>
+            <button type="button" className="mb-btn" onClick={() => { leaving.current = true; window.location.href = "/play"; }}>Exit</button>
           </div>
         </Sheet>
       )}

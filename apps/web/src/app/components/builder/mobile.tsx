@@ -465,13 +465,13 @@ export default function MobileBuilder(props: BuilderProps) {
     const back = card && !art ? pic(realBackSha(card)) : null;
     return (
       <>
-        <div className="mb-pics">
+        <div className="mb-pics" onClick={() => setSheet(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {front ? <img src={front} alt={card?.name ?? ""} /> : <div className="mb-nopic">{card?.name ?? "No picture"}</div>}
         </div>
         {between}
         {back && (
-          <div className="mb-pics">
+          <div className="mb-pics" onClick={() => setSheet(null)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={back} alt={`${card?.name ?? ""} (back)`} />
           </div>

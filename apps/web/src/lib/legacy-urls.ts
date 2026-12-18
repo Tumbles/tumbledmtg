@@ -29,7 +29,7 @@ export function legacyRedirect(pathname: string): string | null {
 
   const fixed: Record<string, string> = {
     "/standardrules": "/rules/standard",
-    "/duplexrules": "/rules/duplex",
+    "/duplexrules": "/rules/standard",
     "/advancedsearch": "/search/syntax",
     "/signup": "/sign-up",
     "/settings": "/account",

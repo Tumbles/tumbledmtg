@@ -27,7 +27,7 @@ async function load(id: string, v?: string) {
 export async function generateMetadata({ params, searchParams }: { params: Params; searchParams: Search }): Promise<Metadata> {
   const { d } = await load((await params).id, (await searchParams).v);
   if (!d) return { title: "Deck not found" };
-  return { title: d.name, description: `${getFormat(d.format).name} deck by ${d.owner}`, robots: d.visibility === "public" ? undefined : { index: false } };
+  return { title: d.name, description: `Deck by ${d.owner}`, robots: d.visibility === "public" ? undefined : { index: false } };
 }
 
 const month = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });

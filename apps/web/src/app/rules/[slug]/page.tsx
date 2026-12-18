@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { marked } from "marked";
 import { notFound } from "next/navigation";
 
-const SLUGS = ["standard", "duplex"] as const;
+const SLUGS = ["standard"] as const;
 const dir = () => process.env.RULES_DIR ?? path.join(process.cwd(), "../../content/rules");
 
 export function generateStaticParams() {

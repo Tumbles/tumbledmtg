@@ -20,9 +20,6 @@ export default async function LadderPage({ searchParams }: { searchParams: Promi
         <span className="spacer" />
         <Link className="small" href="/play">Play</Link>
       </div>
-      <nav className="deck-tabs" aria-label="Format">
-        {PLAY_FORMATS.map((id) => <Link key={id} href={`/ladder?format=${id}`} className={id === format ? "on" : ""}>{getFormat(id).name}</Link>)}
-      </nav>
       <p className="muted small">
         Players with a rated match (ranked queue or tournament) in the last {LADDER_DAYS} days. A new player starts at 800, and the rating drops while a player is away.
       </p>

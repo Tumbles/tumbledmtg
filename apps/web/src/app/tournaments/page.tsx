@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 function Rows({ rows, past }: { rows: ScheduleRow[]; past?: boolean }) {
   return (
     <table className="deck-table tour-list first-wide">
-      <thead><tr><th>Tournament</th><th>{past ? "Date" : "Starts"}</th><th>Format</th><th>Players</th><th>{past ? "Winner" : "Status"}</th></tr></thead>
+      <thead><tr><th>Tournament</th><th>{past ? "Date" : "Starts"}</th><th>Type</th><th>Players</th><th>{past ? "Winner" : "Status"}</th></tr></thead>
       <tbody>
         {rows.map((r) => (
           <tr key={r.id}>

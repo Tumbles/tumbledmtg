@@ -76,7 +76,7 @@ export function TournamentForm({ initial, editId, weekly, onDone }: { initial?: 
         {swiss && <label>Swiss rounds <input type="number" min={1} max={15} value={f.swissRounds} onChange={(e) => set("swissRounds", e.target.value === "" ? "" : Number(e.target.value))} placeholder="By players" /></label>}
         <label>Starts <input type="datetime-local" value={f.startsAt} onChange={(e) => set("startsAt", e.target.value)} required /></label>
       </div>
-      <p className="small muted">Standard, best of 3. Times are in your own time zone. Check-in opens 30 minutes before the start.</p>
+      <p className="small muted">Best of 3. Times are in your own time zone. Check-in opens 30 minutes before the start.</p>
       {error && <p className="error">{error}</p>}
       <div className="actions"><button disabled={busy}>{editId ? "Save" : "Create tournament"}</button></div>
     </form>

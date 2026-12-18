@@ -377,11 +377,6 @@ export default function MobileBuilder(props: BuilderProps) {
       {sheetView()}
       {dialog === "menu" && (
         <Sheet title="Menu" onClose={() => setDialog(null)}>
-          <label className="mb-field">Format
-            <select value={deck.format} onChange={(e) => { const f = e.target.value; apply((s) => changeFormat(s, f)); setSectionId(getFormat(f).defaultSection); setTarget(null); }}>
-              {Object.values(FORMATS).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
-          </label>
           {([
             ["New deck", () => newDeck()],
             ["Save", () => void save()],

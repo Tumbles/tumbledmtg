@@ -14,7 +14,7 @@ export function MatchHistoryTable({ history }: { history: HistoryRow[] }) {
           <td className="muted">{h.createdAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</td>
           <td>vs <PlayerLink username={h.opponentUsername} name={h.opponent} /></td>
           <td>
-            {getFormat(h.format).name} · Bo{h.bestOf}
+            Bo{h.bestOf}
             {h.tournamentName ? <> · <Link href={`/tournaments/${h.tournamentId}`}>{h.tournamentName}</Link>{h.challongeUrl && <> (<a href={h.challongeUrl} rel="noopener">Challonge</a>)</>}</> : h.source === "league" ? " · League" : h.source === "queue" ? " · Ranked" : ""}
           </td>
           <td>

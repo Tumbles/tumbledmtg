@@ -45,11 +45,6 @@ export default async function PlayerPage({ params }: { params: Params }) {
     <>
       <div className="profile-head"><Avatar username={u.username} size={72} /><h1>{u.name}</h1></div>
       <p className="muted">Joined {u.createdAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</p>
-      {ratings.map((r) => (
-        <p key={r.format}>
-          {getFormat(r.format).name}: {r.rating === null ? <span className="muted">Not on the ladder</span> : <><b>{r.rating}</b> <span className="muted">· place {r.place} on the <Link href={`/ladder?format=${r.format}`}>ladder</Link></span></>}
-        </p>
-      ))}
       {me?.id !== u.id && (
         <PlayShell signedIn={Boolean(me)} discord={Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET)} next={`/players/${u.username}`}>
           <PlayButton spec={{ kind: "challenge", username: u.username!, name: u.name }}>Challenge</PlayButton>
@@ -112,7 +107,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
         </>
       )}
       <h2>Public decks</h2>
-      {decks.length ? <ul>{decks.map((d) => <li key={d.id}><Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">· {getFormat(d.format).name}</span></li>)}</ul> : <p className="muted">None.</p>}
+      {decks.length ? <ul>{decks.map((d) => <li key={d.id}><Link href={`/decks/${d.id}`}>{d.name}</Link></li>)}</ul> : <p className="muted">None.</p>}
     </>
   );
 }

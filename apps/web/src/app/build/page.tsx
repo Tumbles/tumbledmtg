@@ -17,7 +17,7 @@ const copyList = (l: DeckList): DeckList => ({ categories: l.categories, entries
 export default async function BuildPage({ searchParams }: { searchParams: Search }) {
   const sp = await searchParams;
   const me = await currentUser();
-  let start: StartDeck = { id: null, name: "", format: sp.format === "duplex" ? "duplex" : "standard", visibility: "private", description: "", list: null };
+  let start: StartDeck = { id: null, name: "", format: "standard", visibility: "private", description: "", list: null };
   if (sp.from) {
     const d = await getDeck(getDb(), sp.from, me?.id ?? null).catch(() => null);
     if (d) start = { ...start, name: `Copy of ${d.name}`, format: d.format, description: d.description, list: copyList(d.list) };

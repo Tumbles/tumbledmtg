@@ -467,9 +467,6 @@ export default function Builder(props: BuilderProps) {
           <div className="line">
             <input className="deck-name" value={meta.name} placeholder="Untitled deck" maxLength={100} aria-label="Deck name"
               onChange={(e) => setMeta({ ...meta, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-            <select value={deck.format} aria-label="Format" onChange={(e) => { const f = e.target.value; apply((s) => changeFormat(s, f)); setSelected(null); }}>
-              {Object.values(FORMATS).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
             <button type="button" className="link" onClick={() => setDialog("description")}>Description</button>
             <span className={cx("state", dirty && signedIn && "dirty")}>{stateText}</span>
             {deckId && <Link href={`/decks/${deckId}`} className="small">Deck page</Link>}

@@ -82,7 +82,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
       {live && <AutoRefresh />}
       <h1>{t.name}</h1>
       <p className="muted">
-        {getFormat(t.format).name} · {legacy ? `Challonge (${t.legacy?.type ?? "bracket"})` : `${STRUCTURE_LABELS[t.structure] ?? t.structure}${t.structure === "swiss" && t.topCut ? ` with a top ${t.topCut}` : ""} · Best of 3`} ·{" "}
+        {legacy ? `Challonge (${t.legacy?.type ?? "bracket"})` : `${STRUCTURE_LABELS[t.structure] ?? t.structure}${t.structure === "swiss" && t.topCut ? ` with a top ${t.topCut}` : ""} · Best of 3`} ·{" "}
         <LocalTime iso={t.startsAt.toISOString()} long /> · {STATUS_LABELS[t.status]}
         {t.kind === "weekly" && " · weekly"}
       </p>

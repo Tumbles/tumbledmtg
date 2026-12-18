@@ -41,7 +41,7 @@ export default async function MatchPage({ params }: { params: Params }) {
     <>
       <h1>{title(m)}</h1>
       <p className="muted">
-        {getFormat(m.format).name} · Best of {m.bestOf} · {clockById(m.clock)?.label ?? m.clock} · {SOURCE_LABELS[m.source] ?? m.source}
+        Best of {m.bestOf} · {clockById(m.clock)?.label ?? m.clock} · {SOURCE_LABELS[m.source] ?? m.source}
         {m.rated && " · rated"} · {m.createdAt.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
       </p>
       {m.tournamentId && (

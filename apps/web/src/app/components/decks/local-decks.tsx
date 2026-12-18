@@ -44,7 +44,7 @@ export function LocalDecks() {
                 {decks.map((d) => (
                   <tr key={d.id}>
                     <td><Link href={`/build?local=${d.id}`}>{d.name || "Untitled deck"}</Link></td>
-                    <td className="muted">{getFormat(d.format).name}</td>
+                    <td className="muted"></td>
                     <td className="muted">{new Date(d.updatedAt).toLocaleDateString()}</td>
                     <td>
                       {data?.user && <button type="button" className="link" onClick={async () => { await saveToAccount(d); refresh(); window.location.reload(); }}>Save to my account</button>}{" "}

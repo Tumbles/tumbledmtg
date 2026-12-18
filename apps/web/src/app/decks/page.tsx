@@ -36,7 +36,7 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
             <td className="bar-cell"><ColorBar entries={d.entries} /></td>
             <td><Link href={`/decks/${d.id}`}>{d.name}</Link></td>
             {showOwner ? <td className="muted">{d.owner}</td> : <td />}
-            <td className="muted">{d.format === "standard" ? "" : getFormat(d.format).name}</td>
+            <td className="muted"></td>
             <td className="muted">{d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</td>
             <td className="legal-cell">{d.legal ? null : <span className="error" title="Not legal in its format" aria-label="Not legal in its format">✕</span>}</td>
           </tr>
@@ -73,10 +73,6 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
       <h2>Published decklists</h2>
       <form className="searchbar" action="/decks" method="get" role="search">
         <input type="search" name="q" defaultValue={q} placeholder="Decks that play a card, e.g. t:dragon" aria-label="Search decks by card" />
-        <select name="format" defaultValue={format} aria-label="Format">
-          <option value="">All formats</option>
-          {Object.values(FORMATS).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-        </select>
         <button type="submit">Search</button>
       </form>
       {r?.warnings.map((w) => <p key={w} className="error">{w}</p>)}

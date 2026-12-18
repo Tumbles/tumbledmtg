@@ -10,9 +10,8 @@ import { LocalTime } from "../tournaments/local-time";
 import { TournamentButton } from "../tournaments/tournament-buttons";
 import { ALERT_KEY, call, DeckChoice, Modal, SignInGate, useGated, usePlayState } from "./play-client";
 
-const FORMAT_NAMES: Record<string, string> = { standard: "Standard", duplex: "Duplex" };
 export const gameLabel = (g: { format: string; bestOf: number; clock: string }) =>
-  `${FORMAT_NAMES[g.format] ?? g.format} · Best of ${g.bestOf} · ${clockById(g.clock)?.label ?? g.clock}`;
+  `Best of ${g.bestOf} · ${clockById(g.clock)?.label ?? g.clock}`;
 
 /** The sign-in popup for play buttons outside the play menu (profiles, share links). */
 export function PlayShell({ signedIn, discord, next, children }: { signedIn: boolean; discord: boolean; next: string; children: ReactNode }) {
@@ -75,7 +74,7 @@ function AiDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Play vs TumbleBot" onClose={onClose}>
       <form className="play-dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <p className="muted">Standard · No clock</p>
+        <p className="muted">No clock</p>
         <div className="settings">
           <label>Games
             <button type="button" className="toggle-btn" onClick={() => setBestOf(bestOf === 1 ? 3 : 1)}>Best of {bestOf}</button>

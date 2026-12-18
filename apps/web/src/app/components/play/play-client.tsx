@@ -140,7 +140,7 @@ export function DeckChoice({ value, onChange, publicTab = false, remember = true
     if (pick) onChange(pick.id);
   }, [decks, value, onChange]);
   if (!decks) return <p className="muted">Loading your decks…</p>;
-  if (!decks.mine.length && !(publicTab && decks.pub.length)) return <p>You have no saved Standard decks. <a href="/build">Build one</a> to play.</p>;
+  if (!decks.mine.length && !(publicTab && decks.pub.length)) return <p>You have no saved decks. <a href="/build">Build one</a> to play.</p>;
   const shown = tab === "pub" ? decks.pub : decks.mine;
   const q = filter.trim().toLowerCase();
   const list = q ? shown.filter((d) => d.name.toLowerCase().includes(q) || (tab === "pub" && d.owner?.toLowerCase().includes(q))) : shown;

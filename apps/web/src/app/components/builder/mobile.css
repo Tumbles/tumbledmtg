@@ -85,3 +85,5 @@
 .mb .modal-back { z-index: 70; }
 .mb .modal { width: min(640px, calc(100vw - 16px)); max-height: 92dvh; }
 .mb .modal input[type=file] { max-width: 100%; }
+/* the floating bug button would cover the Basics tab */
+body:has(.mb) .bug-report { display: none; }

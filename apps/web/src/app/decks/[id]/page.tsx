@@ -80,7 +80,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         {admin && <BotPickButton id={d.id} on={d.botPick} />}
         <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} />
         <p className="muted deck-details">
-          by <PlayerLink username={d.ownerUsername} name={d.owner} /> · {format.name} · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
+          by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
         </p>
       </div>
       {source && <p className="small">Published from your deck <Link href={`/decks/${source.id}`}>{source.name}</Link>.</p>}

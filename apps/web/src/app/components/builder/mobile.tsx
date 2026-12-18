@@ -552,10 +552,9 @@ export default function MobileBuilder(props: BuilderProps) {
           </div>
         )}
         <h4 className="mb-h">Move to</h4>
-        <p className="mb-hint">Another board moves one copy.</p>
         {format.sections.map((s) => (
           <div key={s.id} className="mb-moves">
-            <div className="mb-movehead">{s.label}</div>
+            <div className="mb-movehead">{s.label}{s.id !== sheet.section && " (moves 1 copy)"}</div>
             {[{ id: null as string | null, name: "No category" }, ...(deck.sections[s.id]?.categories ?? [])].map((c) => (
               <button key={c.id ?? "none"} type="button" className="mb-chip" disabled={s.id === sheet.section && c.id === loc.category}
                 onClick={() => { apply((st) => moveRow(st, sheet.section, row.id, { section: s.id, category: c.id })); if (s.id !== sheet.section) setSectionId(s.id); close(); }}>

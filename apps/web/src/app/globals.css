@@ -13,7 +13,7 @@ a:hover { text-decoration: underline; }
 main.container { padding-top: 24px; padding-bottom: 64px; }
 .site-header { background: var(--panel); border-bottom: 1px solid var(--line); }
 .nav { display: flex; gap: 20px; align-items: center; height: 76px; font-size: 1.05rem; }
-.nav > a { white-space: nowrap; flex: none; }
+.nav a { white-space: nowrap; flex: none; }
 @media (max-width: 1150px) { .nav { gap: 14px; font-size: 1rem; } }
 @font-face { font-family: Beleren; font-weight: 700; font-display: swap; src: url(/fonts/beleren-bold.ttf) format("truetype"); }
 .brand { font-family: Beleren, system-ui, sans-serif; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 4px; font-size: 1.3rem; }
@@ -280,3 +280,17 @@ button.secondary.btn-basics.active, button.secondary.btn-file.active { outline: 
 .tagmenu ul { position: absolute; left: 0; z-index: 20; margin: 4px 0 0; padding: 4px; list-style: none; max-height: 60vh; overflow-y: auto; min-width: 160px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .tagmenu li button { width: 100%; text-align: left; background: none; border: 0; color: var(--text); padding: 5px 8px; }
 .tagmenu li button:hover { background: var(--line); }
+/* Site header: the links sit in a wrapper that is transparent on desktop */
+.nav-links { display: contents; }
+/* Phones and tablets: logo and account on one row, the links on a swipeable row below, all with big tap targets */
+@media (max-width: 700px) {
+  .nav { height: auto; gap: 0 10px; padding-top: 4px; padding-bottom: 0; font-size: 1rem; }
+  .brand { order: 1; font-size: 1.1rem; padding: 2px 0; }
+  .brand-logo { height: 34px; }
+  .nav > .spacer { display: none; }
+  .nav > :last-child { order: 2; margin-left: auto; padding: 8px 0 8px 8px; }
+  .nav-links { display: flex; order: 3; flex: 1 1 100%; margin: 0 -16px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-links a { padding: 11px 12px; }
+  .nav-links .nav-sep { display: none; }
+}

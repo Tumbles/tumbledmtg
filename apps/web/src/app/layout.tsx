@@ -20,6 +20,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <header className="site-header">
           <nav className="container nav">
             <Link href="/" className="brand"><img src="/logo.svg" alt="" className="brand-logo" />TumbledMTG</Link>
+            <div className="nav-links">
             <span className="nav-sep" aria-hidden />
             <Link href="/search">Browse Cards</Link>
             <Link href="/decks">Browse Decks</Link>
@@ -29,6 +30,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <span className="nav-sep" aria-hidden />
             <Link href="/rules/standard">Info/Rules</Link>
             <Link href="/tournaments">Tournaments</Link>
+            </div>
             <span className="spacer" />
             <UserMenu />
           </nav>

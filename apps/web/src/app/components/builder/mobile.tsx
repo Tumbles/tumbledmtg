@@ -19,7 +19,7 @@ import "./builder.css";
 import "./mobile.css";
 
 type Tab = "deck" | "add" | "basics";
-type Dialog = null | "import" | "export" | "load" | "autosaves" | "signin" | "description" | "menu";
+type Dialog = null | "import" | "export" | "load" | "autosaves" | "signin" | "description" | "menu" | "exit";
 type Sheet = null | { kind: "row"; section: string; rowId: string } | { kind: "pool"; name: string } | { kind: "cat"; section: string; catId: string };
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -260,10 +260,12 @@ export default function MobileBuilder(props: BuilderProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const leaving = useRef(false);
   const mustWarn = signedIn && (dirty || (!deckId && hasCards));
   useEffect(() => {
     if (!mustWarn) return;
     const onUnload = (e: BeforeUnloadEvent) => {
+      if (leaving.current) return;
       e.preventDefault();
       e.returnValue = "";
     };
@@ -298,7 +300,7 @@ export default function MobileBuilder(props: BuilderProps) {
     <div className="mb">
       <header className="mb-top">
         <div className="mb-line">
-          <Link href="/" className="mb-home" aria-label="Home">⌂</Link>
+          <button type="button" className="mb-home" aria-label="Exit deckbuilder" onClick={() => setDialog("exit")}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src="/logo.svg" alt="TumbledMTG" /></button>
           <input className="mb-name" value={meta.name} placeholder="Untitled deck" maxLength={100} aria-label="Deck name"
             onChange={(e) => setMeta({ ...meta, name: e.target.value })} onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
           <button type="button" className="mb-btn" onClick={() => setDialog("menu")} aria-label="Menu">☰</button>
@@ -430,6 +432,15 @@ export default function MobileBuilder(props: BuilderProps) {
         <Modal title="Description" onClose={() => setDialog(null)}>
           <textarea rows={10} value={meta.description} maxLength={5000} onChange={(e) => setMeta({ ...meta, description: e.target.value })} autoFocus />
         </Modal>
+      )}
+      {dialog === "exit" && (
+        <Sheet title="Exit deckbuilder?" onClose={() => setDialog(null)}>
+          {mustWarn && <p className="mb-hint">You have unsaved changes. They will be lost.</p>}
+          <div className="mb-exit">
+            <button type="button" className="mb-btn mb-primary" onClick={() => setDialog(null)}>Stay</button>
+            <button type="button" className="mb-btn" onClick={() => { leaving.current = true; window.location.href = "/"; }}>Exit</button>
+          </div>
+        </Sheet>
       )}
       {dialog === "signin" && <SignInDialog onClose={() => setDialog(null)} />}
     </div>

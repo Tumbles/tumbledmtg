@@ -5,7 +5,7 @@
 .mb-top { flex: none; padding: 8px 10px 6px; border-bottom: 1px solid var(--line); background: var(--panel); display: grid; gap: 6px; }
 .mb-line { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .mb-grow { flex: 1; }
-.mb-home { font-size: 24px; padding: 0 6px; line-height: 1; }
+
 .mb-name { flex: 1; min-width: 0; font-weight: 600; font-size: 18px !important; padding: 8px 10px !important; }
 .mb-btn { min-width: 44px; min-height: 44px; padding: 0 14px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font-size: 16px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
 .mb-btn.on { outline: 2px solid var(--accent); }
@@ -87,3 +87,7 @@
 .mb .modal input[type=file] { max-width: 100%; }
 /* the floating bug button would cover the Basics tab */
 body:has(.mb) .bug-report { display: none; }
+.mb-home { flex: none; width: 44px; height: 44px; padding: 4px; background: none; border: 0; }
+.mb-home img { width: 100%; height: 100%; object-fit: contain; }
+.mb-exit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mb-exit .mb-btn { min-height: 52px; }

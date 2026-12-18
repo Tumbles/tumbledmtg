@@ -23,7 +23,7 @@
 .mb-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .mb-seg { display: flex; gap: 6px; overflow-x: auto; padding: 8px 10px; position: sticky; top: 0; background: var(--bg); z-index: 2; border-bottom: 1px solid var(--line); }
 .mb-seg button { flex: none; min-height: 40px; padding: 0 14px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-radius: 20px; font-weight: 600; }
-.mb-seg button.on { color: #0d1511; background: var(--accent); border-color: var(--accent); }
+.mb-seg button.on { color: var(--text); background: var(--panel); border: 2px solid #93c572; }
 .mb-seg button span { opacity: .75; font-weight: 400; margin-left: 4px; }
 .mb-section { padding: 0 6px 24px; }
 .mb-cathead { display: flex; align-items: stretch; margin-top: 10px; border-bottom: 1px solid var(--line); }

@@ -19,7 +19,7 @@ export function PublishDeckButton({ id }: { id: string }) {
   return (
     <>
       <button type="button" className="secondary" disabled={busy} title="Adds a locked copy of this version to the public decklists" onClick={async () => {
-        if (!window.confirm("Publish this version? It becomes a public decklist that can never be edited. You can delete it later unless it gets used in a match or event. Your own deck stays private and editable.")) return;
+        if (!window.confirm("Publish this version? It becomes a public decklist that can never be edited. You can delete it later unless it gets used in a league run or tournament. Your own deck stays private and editable.")) return;
         setBusy(true);
         setError(null);
         const res = await fetch(`/api/decks/${id}/publish`, { method: "POST" });

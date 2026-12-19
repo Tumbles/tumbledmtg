@@ -50,7 +50,7 @@
 .mb-field { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 .mb-field select, .mb-field input { width: 100%; padding: 10px; color: var(--text); }
 .mb-search { flex: 1; min-width: 0; min-height: 44px; }
-.mb-filters { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; max-height: 40vh; overflow-y: auto; }
+.mb-filters { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; max-height: 55vh; overflow-y: auto; }
 .mb-filters .chip { min-height: 38px; padding: 0 12px; }
 .mb-results { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 12px; }
 .mb-basics { display: flex; flex-direction: column; }
@@ -100,5 +100,5 @@ body:has(.mb) .bug-report { display: none; }
 .mb-top .mb-btn.mb-primary { padding: 0 11px; }
 .mb-btn.mb-save { border: 2px solid #93c572; }
 .mb-btn.mb-save.dirty { outline: 2px solid #f0c674; outline-offset: 1px; }
-.mb-filters .mb-tags { max-height: 30vh; overflow-y: auto; }
+.mb-filters .mb-tags { flex: none; }
 .mb-filters > .mb-btn { justify-self: start; }

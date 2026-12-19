@@ -67,6 +67,8 @@ button.icon:hover { color: var(--text); }
 button.active, button.secondary.active { outline: 2px solid var(--accent); }
 .mana { display: inline-flex; gap: 2px; vertical-align: middle; }
 .hover-pic { position: fixed; z-index: 100; pointer-events: none; }
+/* On touch screens the picture is a popup: tapping it closes it. */
+@media (pointer: coarse) { .hover-pic { pointer-events: auto; } }
 /* Portrait cards come out 250 x 349, landscape (split) cards 349 x 250: the longer side is 349 either way */
 .hover-pic img { display: block; width: auto; height: auto; max-width: 349px; max-height: 349px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px #0009; }
 .hover-pic .nopic { width: 250px; aspect-ratio: 5 / 7; border-radius: 12px; display: grid; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px #0009; }

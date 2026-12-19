@@ -45,7 +45,7 @@ export function HoverPreview() {
   const two = Boolean(h.src2);
   const left2 = two ? (h.x + 24 + W * 2 + 8 > window.innerWidth ? Math.max(8, h.x - 24 - W * 2 - 8) : h.x + 24) : left;
   return (
-    <div className="hover-pic" style={{ left: left2, top, display: two ? "flex" : undefined, gap: two ? 8 : undefined }}>
+    <div className="hover-pic" onClick={hideHover} style={{ left: left2, top, display: two ? "flex" : undefined, gap: two ? 8 : undefined }}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {h.src ? <img src={h.src} alt={h.name} onLoad={(e) => setLandscape({ src: h.src!, yes: e.currentTarget.naturalWidth > e.currentTarget.naturalHeight })} /> : <div className="nopic">{h.name}</div>}
       {/* eslint-disable-next-line @next/next/no-img-element */}

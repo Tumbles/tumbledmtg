@@ -4,7 +4,7 @@ import { getFormat, validate, type AutosaveInput, type DeckInput, type DeckList,
 import type { SiteCard } from "@tbld/cards";
 import { functionalKey } from "@tbld/cards/versioning";
 import type { Db } from "@/db";
-import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, leagueRun, legacyUser, match, matchPlayer, tournament, tournamentPlayer, user } from "@/db/schema";
+import { basicArt, card, cardAlias, cardVersion, deck, deckAutosave, deckVersion, leagueRun, legacyUser, match, matchPlayer, openGame, queueEntry, tournament, tournamentPlayer, user } from "@/db/schema";
 import { findCard } from "./cards";
 
 export const AUTOSAVE_LIMIT = 50;
@@ -132,6 +132,11 @@ export const canDeletePublishedList = (db: Db, ownerId: string, id: string) => r
 export async function deletePublishedList(db: Db, ownerId: string, id: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     if (!(await removableList(tx, ownerId, id, true))) return false;
+    // Matches played with the list stay, without a deck link; a game or queue entry still waiting on it goes
+    const versions = (await tx.select({ id: deckVersion.id }).from(deckVersion).where(eq(deckVersion.deckId, id))).map((v) => v.id);
+    await tx.update(matchPlayer).set({ deckId: null, deckVersionId: null }).where(or(eq(matchPlayer.deckId, id), versions.length ? inArray(matchPlayer.deckVersionId, versions) : undefined));
+    await tx.delete(openGame).where(or(eq(openGame.hostDeckId, id), versions.length ? inArray(openGame.hostDeckVersionId, versions) : undefined));
+    await tx.delete(queueEntry).where(or(eq(queueEntry.deckId, id), versions.length ? inArray(queueEntry.deckVersionId, versions) : undefined));
     await tx.delete(deck).where(eq(deck.id, id));
     return true;
   });

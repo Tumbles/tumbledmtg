@@ -318,7 +318,6 @@ export default function Builder(props: BuilderProps) {
       setDialog("signin");
       return;
     }
-    if (!window.confirm("Publish this deck? A locked copy of this version joins the public decklists and can never be edited or removed. Your own deck stays private and editable.")) return;
     const id = await save();
     if (!id) return;
     setStatus("Publishing…");

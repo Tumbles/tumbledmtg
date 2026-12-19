@@ -88,6 +88,20 @@ export default function MobileBuilder(props: BuilderProps) {
     }
     return [...n].sort((a, b) => b[1] - a[1]).map(([t]) => t);
   }, [pool]);
+  // Same order as the search page's Tags menu: NEW, ADDED, CHANGED, content tags, then tags that are also card types.
+  const [tagsOpen, setTagsOpen] = useState(false);
+  const tags = useMemo(() => {
+    if (!pool) return [];
+    const { entries, allTags } = pool.index;
+    const first = ["new", "added", "changed"];
+    const typeWords = new Set(entries.flatMap((e) => e.typeLc.split(/[^\p{L}]+/u).filter(Boolean)));
+    const rest = [...allTags].filter((t) => !first.includes(t)).sort();
+    return [...first.filter((t) => allTags.has(t)), ...rest.filter((t) => !typeWords.has(t)), ...rest.filter((t) => typeWords.has(t))];
+  }, [pool]);
+  const addTag = (t: string) => {
+    setQ((cur) => `${cur.trimEnd()} is:${t}`.trimStart());
+    setTagsOpen(false);
+  };
   const basics = useMemo(() => {
     const order = ["Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"];
     const rank = (n: string) => { const i = order.findIndex((o) => n.endsWith(o)); return i < 0 ? order.length : i; };
@@ -590,6 +604,13 @@ export default function MobileBuilder(props: BuilderProps) {
             <Chips options={typeOptions} value={f.types} onChange={(types) => setF({ ...f, types })} />
             <b>Mana value</b>
             <Chips options={MVS} value={f.mvs} onChange={(mvs) => setF({ ...f, mvs })} render={(v) => (v >= 7 ? "7+" : v)} />
+            <b>Tags</b>
+            <button type="button" className={cx("mb-btn", tagsOpen && "on")} onClick={() => setTagsOpen((o) => !o)}>Tags ▾</button>
+            {tagsOpen && (
+              <div className="chips mb-tags">
+                {tags.map((t) => <button key={t} type="button" className="chip" onClick={() => addTag(t)}>{t.toUpperCase()}</button>)}
+              </div>
+            )}
             {active && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear filters</button>}
           </div>
         )}

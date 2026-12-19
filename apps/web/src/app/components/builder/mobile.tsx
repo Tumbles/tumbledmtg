@@ -584,7 +584,7 @@ export default function MobileBuilder(props: BuilderProps) {
       <div className="mb-add">
         <label className="mb-field">Adding to
           <select value={target ? `${target.section}|${target.category}` : ""} onChange={(e) => { const [section, category] = e.target.value.split("|"); setTarget(section ? { section: section!, category: category! } : null); }}>
-            <option value="">Automatic (Lands, Stuff or main deck)</option>
+            <option value="">Automatic</option>
             {places.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
           </select>
         </label>

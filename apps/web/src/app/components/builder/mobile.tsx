@@ -37,7 +37,7 @@ export default function MobileBuilder(props: BuilderProps) {
   const [status, setStatus] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("deck");
   const [sectionId, setSectionId] = useState(format.defaultSection);
-  const [target, setTarget] = useState<{ section: string; category: string } | null>(null);
+  const [target, setTarget] = useState<{ section: string; category: string | null } | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [folded, setFolded] = useState<Set<string>>(() => new Set());
@@ -121,8 +121,9 @@ export default function MobileBuilder(props: BuilderProps) {
 
   /** Where a card added from search goes: the chosen category, else the main deck (lands: its Lands category; otherwise Stuff if there is one). */
   const destIn = (s: DeckState, card: SiteCard | undefined, useTarget = true): Place => {
-    if (useTarget && target && s.sections[target.section]?.categories.some((c) => c.id === target.category)) {
-      return { section: target.section, category: target.category };
+    if (useTarget && target && s.sections[target.section]) {
+      if (target.category === null) return { section: target.section, category: null };
+      if (s.sections[target.section]!.categories.some((c) => c.id === target.category)) return { section: target.section, category: target.category };
     }
     const f = getFormat(s.format);
     if (card?.types.includes("Land")) {
@@ -583,8 +584,9 @@ export default function MobileBuilder(props: BuilderProps) {
     return (
       <div className="mb-add">
         <label className="mb-field">Adding to
-          <select value={target ? `${target.section}|${target.category}` : ""} onChange={(e) => { const [section, category] = e.target.value.split("|"); setTarget(section ? { section: section!, category: category! } : null); }}>
-            <option value="">Automatic</option>
+          <select value={target ? `${target.section}|${target.category ?? ""}` : ""} onChange={(e) => { const [section, category] = e.target.value.split("|"); setTarget(section ? { section: section!, category: category || null } : null); }}>
+            <option value="">Mainboard</option>
+            {format.sections.filter((s) => s.id !== format.defaultSection).map((s) => <option key={s.id} value={`${s.id}|`}>{s.label}</option>)}
             {places.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
           </select>
         </label>

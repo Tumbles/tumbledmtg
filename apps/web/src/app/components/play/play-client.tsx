@@ -40,6 +40,13 @@ export function usePlayState(initial: PlayState | null = null, enabled = true, s
 }
 
 export const ALERT_KEY = "tbld.queueAlerts";
+/** Whether this queue's "notify me" box is ticked (falls back to the old single setting until a box is touched). */
+export function queueAlertOn(queueId: string): boolean {
+  try {
+    const own = localStorage.getItem(`${ALERT_KEY}.${queueId}`);
+    return (own ?? localStorage.getItem(ALERT_KEY)) === "1" && Notification.permission === "granted";
+  } catch { return false; }
+}
 
 export async function call(method: string, url: string, body?: unknown): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
   const res = await fetch(url, { method, headers: body ? { "content-type": "application/json" } : undefined, body: body ? JSON.stringify(body) : undefined });

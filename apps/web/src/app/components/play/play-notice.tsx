@@ -7,7 +7,7 @@ import { QUEUES } from "@/lib/play-config";
 import { CHECK_IN_MS } from "@/lib/tournament-config";
 import { useNow } from "../tournaments/local-time";
 import { TournamentButton } from "../tournaments/tournament-buttons";
-import { ALERT_KEY, usePlayState } from "./play-client";
+import { queueAlertOn, usePlayState } from "./play-client";
 
 /**
  * For signed-in users on every page: keeps them online, tells them about a ready match or a
@@ -25,10 +25,8 @@ export function PlayNotice() {
     const before = seen.current;
     seen.current = Object.fromEntries(Object.entries(s.queues).map(([id, q]) => [id, q.waiting]));
     if (!before || s.me.queue || s.me.match) return;
-    let on = false;
-    try { on = localStorage.getItem(ALERT_KEY) === "1" && Notification.permission === "granted"; } catch {}
-    if (!on) return;
     for (const q of QUEUES) {
+      if (!queueAlertOn(q.id)) continue;
       if (q.source === "league" && !s.me.leagueRun) continue; // league alerts are for players with a run in progress
       if ((s.queues[q.id]?.waiting ?? 0) > (before[q.id] ?? 0)) new Notification(`Someone is looking for a ${q.label.toLowerCase()} game`, { body: "Play from the play menu.", tag: q.id });
     }

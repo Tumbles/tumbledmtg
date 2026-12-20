@@ -300,8 +300,12 @@ button.secondary.btn-basics.active, button.secondary.btn-file.active { outline: 
 }
 /* Play menu queues: the settings line sits under the play button and can be collapsed. The panel shrinks, and a hidden copy of the line keeps the space so nothing below moves. */
 .queue-slot { min-width: 0; }
-.queue-toggle { display: block; margin: 10px auto 0; padding: 4px 8px; color: var(--muted); }
+button.link.queue-toggle { display: block; margin: 10px auto 0; padding: 4px 8px; color: var(--muted); }
 .queue-info { margin: 4px 0 0; }
+.queue-info p { margin: 0; }
+.queue-notify { margin-top: 6px; }
+.queue-rating { margin: 0 0 6px; line-height: 1.2; }
+input[type="checkbox"] { accent-color: var(--accent); }
 .queue-ghost { visibility: hidden; padding: 0 20px; margin: 4px 0 0; text-align: center; border: 1px solid transparent; pointer-events: none; }
 .queue-ghost .queue-info { margin: 0; }
 /* Play vs TumbleBot wears the League panel's background and border, with a pistachio label */

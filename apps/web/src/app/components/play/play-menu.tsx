@@ -8,7 +8,7 @@ import { CLOCK_CHOICES, clockById, DEFAULT_BEST_OF, PLAY_FORMATS, QUEUES, type Q
 import { STRUCTURE_LABELS } from "@/lib/tournament-config";
 import { LocalTime } from "../tournaments/local-time";
 import { TournamentButton } from "../tournaments/tournament-buttons";
-import { ALERT_KEY, call, DeckChoice, Modal, SignInGate, useGated, usePlayState } from "./play-client";
+import { ALERT_KEY, queueAlertOn, call, DeckChoice, Modal, SignInGate, useGated, usePlayState } from "./play-client";
 
 export const gameLabel = (g: { format: string; bestOf: number; clock: string }) =>
   `Best of ${g.bestOf} · ${clockById(g.clock)?.label ?? g.clock}`;
@@ -248,16 +248,16 @@ function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
   const [showInfo, setShowInfo] = useState(false);
   useEffect(() => { try { if (localStorage.getItem(infoKey) === "1") setShowInfo(true); } catch {} }, [infoKey]);
   const toggleInfo = () => { setShowInfo((v) => { try { localStorage.setItem(infoKey, v ? "0" : "1"); } catch {} return !v; }); };
-  const details = <p className="muted small queue-info">{gameLabel(q)} · <Link href={league ? "/league" : "/ladder"}>{league ? "Standings" : "Ladder"}</Link></p>;
+  const details = <div className="queue-info"><p className="muted small">{gameLabel(q)} · <Link href={league ? "/league" : "/ladder"}>{league ? "Standings" : "Ladder"}</Link></p><QueueAlertCheck queueId={q.id} /></div>;
   const label = `Play ${q.label} Game (${c.waiting + c.playing})`;
   return (
     <div className="queue-slot">
     <section className="panel hero" data-queue={q.id}>
       <h2>{q.label}</h2>
       {myRunInfo && <RunNotice run={myRunInfo} />}
-      {q.rated && s.me && (
-        <p className="small">{rank?.rating != null ? <>Your rating: <b>{rank.rating}</b>{rank.place != null && <> · Rank <b>#{rank.place}</b></>}</> : <span className="muted">Unrated — play a ranked game to get a rating.</span>}</p>
-      )}
+      {q.rated ? (
+        <p className="small queue-rating">{s.me ? (rank?.rating != null ? <>Your rating: <b>{rank.rating}</b>{rank.place != null && <> · Rank <b>#{rank.place}</b></>}</> : <span className="muted">Unrated — play a ranked game to get a rating.</span>) : <>&nbsp;</>}</p>
+      ) : !myRunInfo && <p className="small queue-rating" aria-hidden style={{ visibility: "hidden" }}>&nbsp;</p>}
       {queued ? (
         <div className="searching">
           <span className="pulse" aria-hidden />
@@ -285,22 +285,22 @@ function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
   );
 }
 
-function QueueAlertToggle() {
+function QueueAlertCheck({ queueId }: { queueId: string }) {
   const [on, setOn] = useState(false);
   const [supported, setSupported] = useState(false);
   useEffect(() => {
     setSupported(typeof Notification !== "undefined");
-    try { setOn(localStorage.getItem(ALERT_KEY) === "1" && Notification.permission === "granted"); } catch {}
-  }, []);
+    setOn(queueAlertOn(queueId));
+  }, [queueId]);
   const toggle = async (want: boolean) => {
     if (want && (await Notification.requestPermission()) !== "granted") return;
-    try { localStorage.setItem(ALERT_KEY, want ? "1" : "0"); } catch {}
+    try { localStorage.setItem(`${ALERT_KEY}.${queueId}`, want ? "1" : "0"); } catch {}
     setOn(want);
   };
   if (!supported) return null;
   return (
-    <label className="check small">
-      <input type="checkbox" checked={on} onChange={(e) => void toggle(e.target.checked)} /> Notify me when someone is waiting for a ranked or league game
+    <label className="check small queue-notify">
+      <input type="checkbox" checked={on} onChange={(e) => void toggle(e.target.checked)} /> Notify me when someone is waiting
     </label>
   );
 }
@@ -400,7 +400,6 @@ function Menu({ initial, signedIn }: { initial: PlayState; signedIn: boolean }) 
       <div className="play-grid">
         <div className="col main">
           <div className="queues">{QUEUES.map((q) => <QueuePanel key={q.id} q={q} s={s} />)}</div>
-          <QueueAlertToggle />
           <Tournaments s={s} signedIn={Boolean(s.me)} />
         </div>
         <div className="col side"><VsAi /><CustomGames s={s} /><Online s={s} /></div>

@@ -2,7 +2,24 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { call, Modal } from "../play/play-client";
-import { WEEKDAYS } from "@/lib/tournament-config";
+import { BOT_FILL_LABELS, BOT_FILLS, BOT_MAX, WEEKDAYS } from "@/lib/tournament-config";
+
+/** The collapsible TumbleBot settings of a tournament or weekly template. It starts collapsed. */
+function BotSettings({ min, fill, onMin, onFill }: { min: number; fill: string; onMin: (n: number) => void; onFill: (f: string) => void }) {
+  return (
+    <details className="bot-settings">
+      <summary>TumbleBot Settings</summary>
+      <div className="settings">
+        <label>Minimum TumbleBots
+          <input type="number" min={0} max={BOT_MAX} step={1} value={min} onChange={(e) => onMin(Math.max(0, Math.min(BOT_MAX, Math.floor(Number(e.target.value)) || 0)))} />
+        </label>
+        <label>Add TumbleBots so that the number of players is:
+          <button type="button" className="toggle-btn" onClick={() => onFill(BOT_FILLS[(BOT_FILLS.indexOf(fill as (typeof BOT_FILLS)[number]) + 1) % BOT_FILLS.length]!)}>{BOT_FILL_LABELS[fill] ?? fill}</button>
+        </label>
+      </div>
+    </details>
+  );
+}
 
 export interface FormInitial {
   name: string;
@@ -12,6 +29,8 @@ export interface FormInitial {
   topCut: number;
   swissRounds: number | null;
   startsAt: string;
+  botMin: number;
+  botFill: string;
 }
 
 /** `<input type=datetime-local>` takes the viewer's local time. */
@@ -27,6 +46,7 @@ export function TournamentForm({ initial, editId, weekly, onDone }: { initial?: 
   const [f, setF] = useState({
     name: initial?.name ?? "", description: initial?.description ?? "", structure: initial?.structure ?? "single_elim", seeding: initial?.seeding ?? "random",
     topCut: initial?.topCut ?? 0, swissRounds: initial?.swissRounds ?? ("" as number | ""), startsAt: initial ? toLocalInput(initial.startsAt) : "",
+    botMin: initial?.botMin ?? 0, botFill: initial?.botFill ?? "none",
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,6 +96,7 @@ export function TournamentForm({ initial, editId, weekly, onDone }: { initial?: 
         {swiss && <label>Swiss rounds <input type="number" min={1} max={15} value={f.swissRounds} onChange={(e) => set("swissRounds", e.target.value === "" ? "" : Number(e.target.value))} placeholder="By players" /></label>}
         <label>Starts <input type="datetime-local" value={f.startsAt} onChange={(e) => set("startsAt", e.target.value)} required /></label>
       </div>
+      <BotSettings min={f.botMin} fill={f.botFill} onMin={(n) => set("botMin", n)} onFill={(v) => set("botFill", v)} />
       <p className="small muted">Best of 3. Times are in your own time zone. Check-in opens 30 minutes before the start.</p>
       {error && <p className="error">{error}</p>}
       <div className="actions"><button disabled={busy}>{editId ? "Save" : "Create tournament"}</button></div>
@@ -100,12 +121,14 @@ export interface TemplateRow {
   weekday: number;
   time: string;
   active: boolean;
+  botMin: number;
+  botFill: string;
 }
 
 /** Creates a weekly template, or changes one. */
 export function TemplateForm({ initial, onDone }: { initial?: TemplateRow; onDone?: () => void }) {
   const router = useRouter();
-  const [f, setF] = useState({ name: initial?.name ?? "TumbledMTG Weekly", description: initial?.description ?? "", weekday: initial?.weekday ?? 5, time: initial?.time ?? "18:00" });
+  const [f, setF] = useState({ name: initial?.name ?? "TumbledMTG Weekly", description: initial?.description ?? "", weekday: initial?.weekday ?? 5, time: initial?.time ?? "18:00", botMin: initial?.botMin ?? 0, botFill: initial?.botFill ?? "none" });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const save = async (extra: Record<string, unknown> = {}) => {
@@ -127,6 +150,7 @@ export function TemplateForm({ initial, onDone }: { initial?: TemplateRow; onDon
         </label>
         <label>Time (Vancouver) <input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} required /></label>
       </div>
+      <BotSettings min={f.botMin} fill={f.botFill} onMin={(n) => setF({ ...f, botMin: n })} onFill={(v) => setF({ ...f, botFill: v })} />
       <p className="small muted">Single elimination, best of 3, random seeding. Each tournament opens for registration 7 days before its start.</p>
       {error && <p className="error">{error}</p>}
       <div className="actions">

@@ -106,7 +106,10 @@ export async function assertFree(db: Conn, userId: string) {
 }
 
 export interface Seat {
-  userId: string;
+  /** Null for a TumbleBot entrant of a tournament, which has no account. */
+  userId: string | null;
+  /** A TumbleBot's name in the match. */
+  botName?: string;
   deck: UsableDeck;
   /** League matches: the run played. */
   runId?: string;
@@ -126,13 +129,13 @@ export interface MatchSpec {
 export async function recordMatch(tx: Tx, spec: MatchSpec, seats: Seat[]): Promise<string> {
   assertNotPaused();
   const id = newId();
-  const ids = seats.map((s) => s.userId);
+  const ids = seats.flatMap((s) => (s.userId ? [s.userId] : []));
   const names = new Map((await tx.select({ id: user.id, name: displayName }).from(user).where(inArray(user.id, ids))).map((r) => [r.id, r.name]));
   await tx.insert(match).values({
     id, format: spec.format, bestOf: spec.bestOf, clock: spec.clock, source: spec.source, queue: spec.queue ?? null, rated: spec.rated ?? false, status: "starting",
     tournamentId: spec.tournament?.id ?? null, roundNo: spec.tournament?.round ?? null, tableNo: spec.tournament?.table ?? null,
   });
-  await tx.insert(matchPlayer).values(seats.map((s, i) => ({ matchId: id, seat: i + 1, userId: s.userId, name: names.get(s.userId) ?? "?", deckId: s.deck.deckId, deckVersionId: s.deck.versionId, leagueRunId: s.runId ?? null })));
+  await tx.insert(matchPlayer).values(seats.map((s, i) => ({ matchId: id, seat: i + 1, userId: s.userId, name: s.botName ?? names.get(s.userId ?? "") ?? "?", deckId: s.deck.deckId, deckVersionId: s.deck.versionId, leagueRunId: s.runId ?? null })));
   await tx.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.status, "open"), inArray(openGame.hostId, ids)));
   await tx.delete(queueEntry).where(inArray(queueEntry.userId, ids));
   return id;
@@ -162,7 +165,7 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
     await gameServer().createMatch({
       matchId: id, format: m.format, bestOf: m.bestOf, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
       readySeconds: m.source === "tournament" ? READY_SECONDS : null, sideboardSeconds: m.bestOf > 1 ? SIDEBOARD_SECONDS : null,
-      players: players.map((p) => m.source === "ai" && p.userId === null
+      players: players.map((p) => (m.source === "ai" || m.source === "tournament") && p.userId === null
         ? { seat: p.seat, ai: true, name: p.name, deck: gameDeck(m.format, p.entries), avatar: `${siteUrl()}${BOT_AVATAR}` }
         : { seat: p.seat, userId: p.userId!, name: p.name, deck: gameDeck(m.format, p.entries), avatar: gameAvatar(p) }),
       eventsUrl: eventsUrl(), returnUrl: `${siteUrl()}/matches/${id}`,
@@ -286,10 +289,10 @@ export interface AiGameInput {
 }
 
 /** The decks on TumbleBot's choice list that can be played online. */
-export async function botChoiceDecks(db: Db, format: string): Promise<{ id: string }[]> {
+export async function botChoiceDecks(db: Conn, format: string): Promise<{ id: string; versionId: number }[]> {
   const rows = await db.select({ id: deck.id, v: deckVersion }).from(deck).innerJoin(deckVersion, eq(deckVersion.id, deck.currentVersionId))
     .where(and(eq(deck.botPick, true), eq(deck.visibility, "public"), eq(deck.format, format), isNull(deck.deletedAt)));
-  return rows.filter((r) => { const v = validate(getFormat(format), r.v.entries, findCard); return v.legal && v.playableOnline; });
+  return rows.filter((r) => { const v = validate(getFormat(format), r.v.entries, findCard); return v.legal && v.playableOnline; }).map((r) => ({ id: r.id, versionId: r.v.id }));
 }
 
 /** A random legal deck from TumbleBot's choice list. */

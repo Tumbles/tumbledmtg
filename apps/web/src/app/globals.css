@@ -328,3 +328,7 @@ button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%
   .deck-head > .button, .deck-head > button { flex: 1 1 calc(50% - 4px); text-align: center; }
   .deck-head > .error { flex-basis: 100%; }
 }
+/* Tournament forms: the TumbleBot settings fold away */
+.bot-settings { margin: 8px 0; }
+.bot-settings > summary { cursor: pointer; color: var(--muted); }
+.bot-settings .settings { margin-top: 8px; }

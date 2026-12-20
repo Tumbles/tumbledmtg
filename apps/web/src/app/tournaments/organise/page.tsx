@@ -28,7 +28,7 @@ export default async function OrganisePage() {
                 <td>{t.name}</td>
                 <td className="muted">{WEEKDAYS[t.weekday]}s at {t.time} Vancouver time</td>
                 <td className="muted">{t.active ? "" : "Stopped"}</td>
-                <td><EditTemplate t={{ id: t.id, name: t.name, description: t.description, weekday: t.weekday, time: t.time, active: t.active }} /></td>
+                <td><EditTemplate t={{ id: t.id, name: t.name, description: t.description, weekday: t.weekday, time: t.time, active: t.active, botMin: t.botMin, botFill: t.botFill }} /></td>
               </tr>
             ))}
           </tbody>

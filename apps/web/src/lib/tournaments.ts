@@ -7,12 +7,12 @@ import { deck, deckVersion, legacyUser, match, matchGame, matchPlayer, tournamen
 import { gameServer } from "./game-server";
 import * as P from "./pairing";
 import { maintenance } from "./maintenance";
-import { displayName, PlayError, recordMatch, sendMatch, usableDeck, type Tx } from "./play";
+import { botChoiceDecks, displayName, PlayError, recordMatch, sendMatch, usableDeck, type Seat, type Tx } from "./play";
 import { playChanged } from "./play-bus";
 import { PLAY_FORMATS } from "./play-config";
 import { rateMatch, ratingsFor } from "./ratings";
 import {
-  CHECK_IN_MS, MIN_PLAYERS, NEXT_ROUND_MS, REMOVE_MISSING_MS, swissRoundsFor, TOURNAMENT_BEST_OF, TOURNAMENT_CLOCK, TOURNAMENT_TZ,
+  BOT_FILLS, BOT_MAX, botsNeeded, CHECK_IN_MS, MIN_PLAYERS, NEXT_ROUND_MS, REMOVE_MISSING_MS, swissRoundsFor, TOURNAMENT_BEST_OF, TOURNAMENT_CLOCK, TOURNAMENT_TZ,
   VOTE_AFTER_MS, WEEKLY_LEAD_MS,
 } from "./tournament-config";
 
@@ -25,6 +25,9 @@ import {
 type Conn = Db | Tx;
 type T = typeof tournament.$inferSelect;
 type TP = typeof tournamentPlayer.$inferSelect;
+
+/** What the pairings call a player: the user's id, or "bot:<entry id>" for a TumbleBot. */
+const keyOf = (p: Pick<TP, "userId" | "bot" | "id">): string | null => p.userId ?? (p.bot ? `bot:${p.id}` : null);
 
 const newId = () => randomBytes(9).toString("base64url");
 const LIVE = ["upcoming", "waiting", "running"];
@@ -121,6 +124,9 @@ export interface TournamentInput {
   topCut: number;
   swissRounds: number | null;
   startsAt: Date;
+  /** TumbleBot settings; none by default. */
+  botMin?: number;
+  botFill?: string;
 }
 
 const text = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -131,6 +137,7 @@ export function tournamentInput(b: Record<string, unknown>): TournamentInput {
     name: text(b.name), description: text(b.description, 4000), format: text(b.format) || "standard", structure: text(b.structure),
     seeding: text(b.seeding) || "random", topCut: Number(b.topCut) || 0,
     swissRounds: b.swissRounds === null || b.swissRounds === "" || b.swissRounds === undefined ? null : Number(b.swissRounds), startsAt: new Date(text(b.startsAt)),
+    botMin: Number(b.botMin) || 0, botFill: text(b.botFill) || "none",
   };
 }
 
@@ -142,6 +149,13 @@ function checkInput(i: TournamentInput) {
   if (![0, 4, 8].includes(i.topCut) || (i.structure !== "swiss" && i.topCut)) throw new PlayError("A top cut is none, 4 or 8, and only for Swiss.");
   if (i.swissRounds !== null && (!Number.isInteger(i.swissRounds) || i.swissRounds < 1 || i.swissRounds > 15)) throw new PlayError("Swiss rounds: 1 to 15.");
   if (Number.isNaN(i.startsAt.getTime())) throw new PlayError("Choose a start time.");
+  checkBots(i);
+}
+
+function checkBots(i: { botMin?: number; botFill?: string }) {
+  const min = i.botMin ?? 0;
+  if (!Number.isInteger(min) || min < 0 || min > BOT_MAX) throw new PlayError(`Minimum TumbleBots: 0 to ${BOT_MAX}.`);
+  if (!(BOT_FILLS as readonly string[]).includes(i.botFill ?? "none")) throw new PlayError("Unknown TumbleBot setting.");
 }
 
 export async function createTournament(db: Db, actorId: string, input: TournamentInput, now = Date.now()): Promise<string> {
@@ -152,6 +166,7 @@ export async function createTournament(db: Db, actorId: string, input: Tournamen
   await db.insert(tournament).values({
     id, kind: "planned", name: input.name.trim(), description: input.description, format: input.format, structure: input.structure, seeding: input.seeding,
     topCut: input.structure === "swiss" ? input.topCut : 0, swissRounds: input.structure === "swiss" ? input.swissRounds : null, startsAt: input.startsAt, createdBy: actorId,
+    botMin: input.botMin, botFill: input.botFill,
   });
   playChanged();
   return id;
@@ -164,8 +179,8 @@ export async function editTournament(db: Db, actorId: string, id: string, input:
   if (t.status !== "upcoming") throw new PlayError("A tournament can only be edited until it starts.", 409);
   checkInput(t.kind === "weekly" ? { ...input, structure: "single_elim", seeding: "random", topCut: 0, swissRounds: null } : input);
   await db.update(tournament).set(t.kind === "weekly"
-    ? { name: input.name.trim(), description: input.description, startsAt: input.startsAt }
-    : { name: input.name.trim(), description: input.description, format: input.format, structure: input.structure, seeding: input.seeding, topCut: input.structure === "swiss" ? input.topCut : 0, swissRounds: input.structure === "swiss" ? input.swissRounds : null, startsAt: input.startsAt })
+    ? { name: input.name.trim(), description: input.description, startsAt: input.startsAt, botMin: input.botMin, botFill: input.botFill }
+    : { botMin: input.botMin, botFill: input.botFill, name: input.name.trim(), description: input.description, format: input.format, structure: input.structure, seeding: input.seeding, topCut: input.structure === "swiss" ? input.topCut : 0, swissRounds: input.structure === "swiss" ? input.swissRounds : null, startsAt: input.startsAt })
     .where(eq(tournament.id, id));
   playChanged();
 }
@@ -187,6 +202,8 @@ export interface TemplateInput {
   format: string;
   weekday: number;
   time: string;
+  botMin?: number;
+  botFill?: string;
 }
 
 function checkTemplate(i: TemplateInput) {
@@ -194,12 +211,13 @@ function checkTemplate(i: TemplateInput) {
   if (!(PLAY_FORMATS as readonly string[]).includes(i.format)) throw new PlayError("That format can't be played online yet.");
   if (!Number.isInteger(i.weekday) || i.weekday < 0 || i.weekday > 6) throw new PlayError("Choose a day of the week.");
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(i.time)) throw new PlayError("Time as HH:MM.");
+  checkBots(i);
 }
 
 export async function saveTemplate(db: Db, actorId: string, id: string | null, input: TemplateInput & { active?: boolean }, now = Date.now()): Promise<string> {
   await assertOrganiser(db, actorId);
   checkTemplate(input);
-  const values = { name: input.name.trim(), description: input.description, format: input.format, weekday: input.weekday, time: input.time, active: input.active ?? true };
+  const values = { name: input.name.trim(), description: input.description, format: input.format, weekday: input.weekday, time: input.time, active: input.active ?? true, botMin: input.botMin, botFill: input.botFill };
   const tid = id ?? newId();
   if (id) await db.update(tournamentTemplate).set(values).where(eq(tournamentTemplate.id, id));
   else await db.insert(tournamentTemplate).values({ id: tid, ...values, createdBy: actorId });
@@ -220,7 +238,7 @@ export async function createWeekly(db: Conn, now = Date.now()): Promise<boolean>
     for (const startsAt of weeklyStarts(tpl.weekday, tpl.time, now, now + WEEKLY_LEAD_MS)) {
       const r = await db.insert(tournament).values({
         id: newId(), kind: "weekly", name: tpl.name, description: tpl.description, format: tpl.format, structure: "single_elim", seeding: "random",
-        startsAt, templateId: tpl.id, createdBy: tpl.createdBy,
+        startsAt, templateId: tpl.id, createdBy: tpl.createdBy, botMin: tpl.botMin, botFill: tpl.botFill,
       }).onConflictDoNothing().returning({ id: tournament.id });
       added ||= r.length > 0;
     }
@@ -265,7 +283,8 @@ export async function setResult(db: Db, actorId: string, id: string, matchId: st
   const [{ last }] = (await db.select({ last: sql<number>`max(${tournamentRound.roundNo})::int` }).from(tournamentRound).where(eq(tournamentRound.tournamentId, id))) as [{ last: number }];
   if (m.roundNo !== last) throw new PlayError("The next round has been paired: this result can't change now.", 409);
   const seats = await db.select().from(matchPlayer).where(eq(matchPlayer.matchId, matchId));
-  const win = seats.find((s) => s.userId === winnerId);
+  const bots = new Map((await db.select().from(tournamentPlayer).where(and(eq(tournamentPlayer.tournamentId, id), eq(tournamentPlayer.bot, true)))).map((p) => [p.name, keyOf(p)]));
+  const win = seats.find((s) => (s.userId ?? bots.get(s.name)) === winnerId);
   if (!win) throw new PlayError("The winner must be one of the match's players.");
   const wasLive = ACTIVE_MATCH.includes(m.status);
   await db.transaction(async (tx) => {
@@ -391,15 +410,18 @@ async function loadState(db: Conn, id: string): Promise<State> {
   const games = ids.length ? await db.select({ matchId: matchGame.matchId, reason: matchGame.reason }).from(matchGame).where(inArray(matchGame.matchId, ids)) : [];
   const pairings: P.Pairing[] = [];
   const matches: MatchInfo[] = [];
+  const botKeys = new Map(players.filter((p) => p.bot).map((p) => [p.name, keyOf(p)!]));
+  const keyOfSeat = (s: { userId: string | null; name: string }) => s.userId ?? botKeys.get(s.name) ?? null;
   for (const m of ms) {
     const s1 = seats.find((s) => s.matchId === m.id && s.seat === 1);
     const s2 = seats.find((s) => s.matchId === m.id && s.seat === 2);
-    if (!s1?.userId || !s2?.userId) continue;
-    const winner = m.status === "finished" && m.winnerSeat ? (m.winnerSeat === 1 ? s1.userId : s2.userId) : null;
+    const k1 = s1 && keyOfSeat(s1), k2 = s2 && keyOfSeat(s2);
+    if (!s1 || !s2 || !k1 || !k2) continue;
+    const winner = m.status === "finished" && m.winnerSeat ? (m.winnerSeat === 1 ? k1 : k2) : null;
     const reasons = games.filter((g) => g.matchId === m.id).map((g) => g.reason);
-    const noShows = m.endReason === "abandoned" ? [s1.userId, s2.userId]
-      : m.endReason === "disconnect" && winner && reasons.every((r) => r === "disconnect") ? [winner === s1.userId ? s2.userId : s1.userId] : [];
-    pairings.push({ round: m.roundNo!, table: m.tableNo!, a: s1.userId, b: s2.userId, winner, done: isDone(m), gamesA: s1.gamesWon, gamesB: s2.gamesWon });
+    const noShows = m.endReason === "abandoned" ? [k1, k2]
+      : m.endReason === "disconnect" && winner && reasons.every((r) => r === "disconnect") ? [winner === k1 ? k2 : k1] : [];
+    pairings.push({ round: m.roundNo!, table: m.tableNo!, a: k1, b: k2, winner, done: isDone(m), gamesA: s1.gamesWon, gamesB: s2.gamesWon });
     matches.push({ id: m.id, round: m.roundNo!, table: m.tableNo!, status: m.status, endReason: m.endReason, finishedAt: m.finishedAt, noShows });
   }
   for (const r of rounds) for (const b of r.byes) pairings.push({ round: r.roundNo, table: b.table, a: b.userId, b: null, winner: b.userId, done: true, gamesA: 0, gamesB: 0 });
@@ -408,9 +430,9 @@ async function loadState(db: Conn, id: string): Promise<State> {
 }
 
 /** The players who started, in seed order. */
-const seededKeys = (st: State) => st.players.filter((p) => p.seed !== null && p.userId).sort((a, b) => a.seed! - b.seed!).map((p) => p.userId!);
-const removedKeys = (st: State) => new Set(st.players.filter((p) => p.removedAt && p.userId).map((p) => p.userId!));
-const droppedKeys = (st: State) => new Set(st.players.filter((p) => (p.droppedAt || p.removedAt) && p.userId).map((p) => p.userId!));
+const seededKeys = (st: State) => st.players.filter((p) => p.seed !== null && keyOf(p)).sort((a, b) => a.seed! - b.seed!).map((p) => keyOf(p)!);
+const removedKeys = (st: State) => new Set(st.players.filter((p) => p.removedAt && keyOf(p)).map((p) => keyOf(p)!));
+const droppedKeys = (st: State) => new Set(st.players.filter((p) => (p.droppedAt || p.removedAt) && keyOf(p)).map((p) => keyOf(p)!));
 const roundPairings = (st: State, stage: string) => {
   const rounds = st.rounds.filter((r) => r.stage === stage).map((r) => r.roundNo);
   return rounds.map((n) => st.pairings.filter((p) => p.round === n));
@@ -466,8 +488,15 @@ async function maybeStart(tx: Tx, t: T, now: number, created: string[], rng: P.R
     await tx.update(tournament).set({ status: "waiting" }).where(eq(tournament.id, t.id));
     return true;
   }
-  if (checked.length < MIN_PLAYERS) {
+  // TumbleBots join the players who checked in: at least the organiser's minimum, and enough to make the field the size asked for
+  const botCount = checked.length ? botsNeeded(checked.length, t.botMin, t.botFill) : 0;
+  if (checked.length < 1 || checked.length + botCount < MIN_PLAYERS) {
     await tx.update(tournament).set({ status: "cancelled", cancelReason: `Fewer than ${MIN_PLAYERS} players checked in.`, finishedAt: new Date(now) }).where(eq(tournament.id, t.id));
+    return true;
+  }
+  const botDecks = botCount ? await botChoiceDecks(tx, t.format) : [];
+  if (botCount && !botDecks.length) {
+    await tx.update(tournament).set({ status: "cancelled", cancelReason: "TumbleBot has no decks to choose from yet.", finishedAt: new Date(now) }).where(eq(tournament.id, t.id));
     return true;
   }
   // Random seeding, or by shown rating (highest first), with unrated players last and ties in random order
@@ -478,9 +507,22 @@ async function maybeStart(tx: Tx, t: T, now: number, created: string[], rng: P.R
     seeded = seeded.map((p, i) => ({ p, i })).sort((a, b) => (of(a.p) === of(b.p) ? 0 : of(b.p) - of(a.p)) || a.i - b.i).map((x) => x.p);
   }
   for (const [i, p] of seeded.entries()) await tx.update(tournamentPlayer).set({ seed: i + 1 }).where(eq(tournamentPlayer.id, p.id));
-  const structure = t.kind === "weekly" && seeded.length === 3 ? "round_robin" : t.structure;
+  // Every TumbleBot is seeded below every human. Decklists are dealt from TumbleBot's choice list so that repeats are as even as possible.
+  const dealt: typeof botDecks = [];
+  while (dealt.length < botCount) dealt.push(...P.shuffle(botDecks, rng));
+  const botRows: TP[] = [];
+  for (let i = 0; i < botCount; i++) {
+    const d = dealt[i]!;
+    const [row] = await tx.insert(tournamentPlayer).values({
+      tournamentId: t.id, userId: null, name: botCount === 1 ? "TumbleBot" : `TumbleBot ${i + 1}`, bot: true, deckId: d.id, deckVersionId: d.versionId,
+      checkedInAt: new Date(now), seed: seeded.length + i + 1,
+    }).returning();
+    botRows.push(row!);
+  }
+  const everyone = [...seeded, ...botRows];
+  const structure = t.kind === "weekly" && everyone.length === 3 ? "round_robin" : t.structure;
   await tx.update(tournament).set({ status: "running", structure, startedAt: new Date(now) }).where(eq(tournament.id, t.id));
-  const keys = seeded.map((p) => p.userId!);
+  const keys = everyone.map((p) => keyOf(p)!);
   const first = structure === "single_elim" ? { stage: "bracket", pairs: P.bracketRound1(keys) }
     : structure === "round_robin" ? { stage: "round_robin", pairs: roundRobinRound(keys, 0, new Set()) }
     : { stage: "swiss", pairs: P.swissPair(P.swissStandings(keys, []).sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key)), [], true, rng) };
@@ -552,17 +594,25 @@ async function maybeNextRound(tx: Tx, t: T, now: number, created: string[], rng:
 
 async function pairRound(tx: Tx, t: T, roundNo: number, stage: string, pairs: P.NewPairing[], created: string[]) {
   await tx.insert(tournamentRound).values({ tournamentId: t.id, roundNo, stage, byes: pairs.filter((p) => !p.b).map((p) => ({ table: p.table, userId: p.a })) });
-  const players = await tx.select({ userId: tournamentPlayer.userId, deckId: tournamentPlayer.deckId, versionId: tournamentPlayer.deckVersionId, entries: deckVersion.entries })
+  const players = await tx.select({ id: tournamentPlayer.id, userId: tournamentPlayer.userId, bot: tournamentPlayer.bot, name: tournamentPlayer.name, deckId: tournamentPlayer.deckId, versionId: tournamentPlayer.deckVersionId, entries: deckVersion.entries })
     .from(tournamentPlayer).innerJoin(deckVersion, eq(deckVersion.id, tournamentPlayer.deckVersionId)).where(eq(tournamentPlayer.tournamentId, t.id));
-  const seat = (userId: string) => {
-    const p = players.find((x) => x.userId === userId)!;
-    return { userId, deck: { deckId: p.deckId!, versionId: p.versionId!, entries: p.entries } };
+  const seat = (key: string): Seat => {
+    const p = players.find((x) => keyOf(x) === key)!;
+    return { userId: p.userId, botName: p.bot ? p.name : undefined, deck: { deckId: p.deckId!, versionId: p.versionId!, entries: p.entries } };
   };
   for (const p of pairs) {
     if (!p.b) continue;
-    created.push(await recordMatch(tx, {
-      format: t.format, bestOf: TOURNAMENT_BEST_OF, clock: TOURNAMENT_CLOCK, source: "tournament", rated: true, tournament: { id: t.id, round: roundNo, table: p.table },
-    }, [seat(p.a), seat(p.b)]));
+    const seats = [seat(p.a), seat(p.b)];
+    const bots = seats.filter((s) => !s.userId).length;
+    // Matches with a TumbleBot are never rated. The game server needs a person, so two TumbleBots don't play: their match is decided by a coin flip.
+    const id = await recordMatch(tx, {
+      format: t.format, bestOf: TOURNAMENT_BEST_OF, clock: TOURNAMENT_CLOCK, source: "tournament", rated: bots === 0, tournament: { id: t.id, round: roundNo, table: p.table },
+    }, seats);
+    if (bots < 2) { created.push(id); continue; }
+    const win = Math.random() < 0.5 ? 1 : 2;
+    const loserGames = Math.random() < 0.5 ? 0 : 1;
+    await tx.update(match).set({ status: "finished", winnerSeat: win, endReason: "bots", startedAt: new Date(), finishedAt: new Date() }).where(eq(match.id, id));
+    for (const s of [1, 2]) await tx.update(matchPlayer).set({ gamesWon: s === win ? 2 : loserGames, result: s === win ? "win" : "loss" }).where(and(eq(matchPlayer.matchId, id), eq(matchPlayer.seat, s)));
   }
 }
 
@@ -583,16 +633,20 @@ function places(t: T, st: State): Map<string, [number, number]> {
 async function finish(tx: Tx, t: T, st: State, now: number) {
   const keys = seededKeys(st);
   const placed = places(t, st);
+  // For stars, all the TumbleBots together count as half an entrant
+  const humans = st.players.filter((p) => p.userId && p.seed !== null).length;
+  const entrants = humans + (st.players.some((p) => p.bot) ? 0.5 : 0);
   for (const p of st.players) {
-    if (!p.userId || p.seed === null) continue;
-    const [lo, hi] = placed.get(p.userId) ?? [keys.length, keys.length];
-    const stars = P.starsFor(keys.length, lo, hi, P.matchWinsOf(p.userId, st.pairings));
+    const key = keyOf(p);
+    if (!key || p.seed === null) continue;
+    const [lo, hi] = placed.get(key) ?? [keys.length, keys.length];
+    const stars = p.bot ? null : P.starsFor(entrants, lo, hi, P.matchWinsOf(key, st.pairings));
     await tx.update(tournamentPlayer).set({ placeLow: lo, placeHigh: hi, stars }).where(eq(tournamentPlayer.id, p.id));
   }
   await tx.update(tournament).set({ status: "finished", finishedAt: t.finishedAt ?? new Date(now) }).where(eq(tournament.id, t.id));
   // Every deck that played is published; the tournament's decklists, matches and stars then point at the published copies.
   await publishTournamentDecks(tx, t.id, st.players.filter((p) => p.userId && p.seed !== null).map((p) => p.id));
-  const after = await tx.select({ deckId: tournamentPlayer.deckId }).from(tournamentPlayer).where(eq(tournamentPlayer.tournamentId, t.id));
+  const after = await tx.select({ deckId: tournamentPlayer.deckId }).from(tournamentPlayer).where(and(eq(tournamentPlayer.tournamentId, t.id), eq(tournamentPlayer.bot, false)));
   await updateDeckStars(tx, after.map((p) => p.deckId).filter((d): d is string => Boolean(d)));
 }
 
@@ -602,7 +656,7 @@ async function updateDeckStars(db: Conn, deckIds: string[]) {
     await db.execute(sql`
       update deck set stars = case when legacy_id is null then s.best else greatest(deck.stars, s.best) end
       from (select coalesce(max(coalesce(tp.stars_override, tp.stars)), 0) as best from tournament_player tp
-            join tournament t on t.id = tp.tournament_id where tp.deck_id = ${id} and t.status = 'finished' and t.kind <> 'legacy') s
+            join tournament t on t.id = tp.tournament_id where tp.deck_id = ${id} and not tp.bot and t.status = 'finished' and t.kind <> 'legacy') s
       where deck.id = ${id}`);
   }
 }
@@ -715,7 +769,7 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
     const x = extra.find((e) => e.id === p.id);
     const showDeck = p.deckId && x?.deckName && (locked || p.userId === viewerId);
     return {
-      id: p.id, userId: p.userId, name: p.name, username: x?.username ?? null, deck: showDeck ? { id: p.deckId!, name: x.deckName!, versionNo: x.versionNo ?? 1 } : null,
+      id: p.id, userId: keyOf(p), name: p.name, username: x?.username ?? null, deck: showDeck ? { id: p.deckId!, name: x.deckName!, versionNo: x.versionNo ?? 1 } : null,
       checkedIn: Boolean(p.checkedInAt), voted: Boolean(p.votedAt), removed: Boolean(p.removedAt), dropped: Boolean(p.droppedAt), seed: p.seed,
       placeLow: p.placeLow, placeHigh: p.placeHigh, stars: p.starsOverride ?? p.stars,
     };
@@ -731,7 +785,7 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
     }),
   }));
   const keys = seededKeys(st);
-  const nameOf = (k: string) => st.players.find((p) => p.userId === k)?.name ?? "?";
+  const nameOf = (k: string) => st.players.find((p) => keyOf(p) === k)?.name ?? "?";
   const standings = t.structure === "swiss" && keys.length
     ? P.swissStandings(keys, roundPairings(st, "swiss").flat(), droppedKeys(st)).map((r) => ({ ...r, name: nameOf(r.key) })) : null;
   const bracketRounds = t.structure === "single_elim" ? P.bracketRounds(keys.length) : t.structure === "swiss" ? Math.log2(Math.max(1, cutSize(t.topCut, keys.length))) : 0;

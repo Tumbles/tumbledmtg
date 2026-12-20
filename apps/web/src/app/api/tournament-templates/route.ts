@@ -7,7 +7,7 @@ export async function POST(req: Request) {
   return playAction(async (db, me) => ({
     id: await saveTemplate(db, me, str(b.id) || null, {
       name: str(b.name), description: typeof b.description === "string" ? b.description.slice(0, 4000) : "", format: str(b.format) || "standard",
-      weekday: Number(b.weekday), time: str(b.time), active: b.active !== false,
+      weekday: Number(b.weekday), time: str(b.time), active: b.active !== false, botMin: Number(b.botMin) || 0, botFill: str(b.botFill) || "none",
     }),
   }));
 }

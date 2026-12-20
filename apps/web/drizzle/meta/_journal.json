@@ -92,6 +92,13 @@
       "when": 1797576707983,
       "tag": "0012_bot_pick",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797725549751,
+      "tag": "0013_tumblebot_settings",
+      "breakpoints": true
     }
   ]
 }

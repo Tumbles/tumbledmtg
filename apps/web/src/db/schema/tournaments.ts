@@ -14,6 +14,10 @@ export const tournamentTemplate = pgTable("tournament_template", {
   /** "HH:MM" in TOURNAMENT_TZ. */
   time: text("time").notNull(),
   active: boolean("active").notNull().default(true),
+  /** TumbleBot settings (lib/tournament-config.ts): at least this many TumbleBots… */
+  botMin: integer("bot_min").notNull().default(0),
+  /** …and enough to make the number of players none (no rule), even, a multiple of four or a power of 2. */
+  botFill: text("bot_fill").notNull().default("none"),
   createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
@@ -42,6 +46,8 @@ export const tournament = pgTable(
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     status: text("status").notNull().default("upcoming"),
     cancelReason: text("cancel_reason"),
+    botMin: integer("bot_min").notNull().default(0),
+    botFill: text("bot_fill").notNull().default("none"),
     templateId: text("template_id").references(() => tournamentTemplate.id, { onDelete: "set null" }),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     startedAt: timestamp("started_at", { withTimezone: true }),
@@ -67,6 +73,8 @@ export const tournamentPlayer = pgTable(
     legacyUserId: text("legacy_user_id").references(() => legacyUser.id),
     deckId: text("deck_id").references(() => deck.id),
     deckVersionId: integer("deck_version_id").references(() => deckVersion.id),
+    /** A TumbleBot entrant, added when the tournament starts (no user; its deck comes from TumbleBot's choice list). */
+    bot: boolean("bot").notNull().default(false),
     registeredAt: timestamp("registered_at", { withTimezone: true }).notNull().defaultNow(),
     checkedInAt: timestamp("checked_in_at", { withTimezone: true }),
     votedAt: timestamp("voted_at", { withTimezone: true }),

@@ -37,3 +37,17 @@ export function placeLabel(low: number | null, high: number | null): string {
   const ord = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th");
   return high && high !== low ? `${ord(low)}–${ord(high)}` : ord(low);
 }
+
+/** TumbleBot settings: "Add TumbleBots so that the number of players is…" */
+export const BOT_FILLS = ["none", "even", "mult4", "pow2"] as const;
+export const BOT_FILL_LABELS: Record<string, string> = { none: "N/A", even: "Even", mult4: "A multiple of four", pow2: "A power of 2" };
+/** The most TumbleBots an organiser can ask for. */
+export const BOT_MAX = 64;
+
+/** How many TumbleBots join `humans` players: at least `min`, and the fewest more that make the field fit `fill`. */
+export function botsNeeded(humans: number, min: number, fill: string): number {
+  const ok = (n: number) => fill === "even" ? n % 2 === 0 : fill === "mult4" ? n % 4 === 0 : fill === "pow2" ? n >= 1 && (n & (n - 1)) === 0 : true;
+  let bots = Math.max(0, min);
+  while (!ok(humans + bots)) bots++;
+  return bots;
+}

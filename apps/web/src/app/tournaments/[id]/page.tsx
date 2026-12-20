@@ -100,7 +100,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
       />
       {v.organiser && !legacy && live && (
         <p className="organiser-bar">
-          {t.status === "upcoming" && <EditTournament id={t.id} weekly={t.kind === "weekly"} initial={{ name: t.name, description: t.description, structure: t.structure, seeding: t.seeding, topCut: t.topCut, swissRounds: t.swissRounds, startsAt: t.startsAt.toISOString() }} />}
+          {t.status === "upcoming" && <EditTournament id={t.id} weekly={t.kind === "weekly"} initial={{ name: t.name, description: t.description, structure: t.structure, seeding: t.seeding, topCut: t.topCut, swissRounds: t.swissRounds, startsAt: t.startsAt.toISOString(), botMin: t.botMin, botFill: t.botFill }} />}
           <CancelTournament id={t.id} />
         </p>
       )}

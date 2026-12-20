@@ -84,9 +84,9 @@ export default async function DeckPage({ params, searchParams }: { params: Param
           by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
         </p>
       </div>
-      {eventUse && (
+      {eventUse?.byEvent && (
         <p className="small">
-          {eventUse.byEvent ? "Published by " : "Played in "}
+          {"Published by "}
           {eventUse.kind === "tournament"
             ? <>the tournament <Link href={`/tournaments/${eventUse.id}`}>{eventUse.name}</Link></>
             : <>the <Link href={`/league/${eventUse.month}`}>{monthLabel(eventUse.month)} league</Link></>}.

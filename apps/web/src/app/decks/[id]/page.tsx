@@ -10,7 +10,7 @@ import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
 import { cardPictureUrl, findCard } from "@/lib/cards";
-import { canDeletePublishedList, getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
+import { canDeletePublishedList, deckEventUse, getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
 import { deckTrophies, monthLabel } from "@/lib/leagues";
 import { currentUser } from "@/lib/session";
 import { isAdmin } from "@/lib/tournaments";
@@ -41,6 +41,8 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const versions = await versionInfo(getDb(), d.list.entries).catch(() => new Map<number, VersionInfo>());
   const deletableList = d.published && me?.id === d.ownerId && (await canDeletePublishedList(getDb(), me.id, d.id).catch(() => false));
   const source = d.published && d.sourceDeckId && me?.id === d.ownerId ? await getDeck(getDb(), d.sourceDeckId, me.id).catch(() => null) : null;
+  const eventUse = d.published ? await deckEventUse(getDb(), d.id).catch(() => null) : null;
+  const byEvent = Boolean(eventUse) && !d.withMaybe;
   const admin = d.visibility === "public" && (await isAdmin(getDb(), me?.id).catch(() => false));
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
@@ -83,7 +85,15 @@ export default async function DeckPage({ params, searchParams }: { params: Param
           by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
         </p>
       </div>
-      {source && <p className="small">Published from your deck <Link href={`/decks/${source.id}`}>{source.name}</Link>.</p>}
+      {eventUse && (
+        <p className="small">
+          {byEvent ? "Published by " : "Played in "}
+          {eventUse.kind === "tournament"
+            ? <>the tournament <Link href={`/tournaments/${eventUse.id}`}>{eventUse.name}</Link></>
+            : <>the <Link href={`/league/${eventUse.month}`}>{monthLabel(eventUse.month)} league</Link></>}.
+        </p>
+      )}
+      {source &&<p className="small">Published from your deck <Link href={`/decks/${source.id}`}>{source.name}</Link>.</p>}
       {trophies.length > 0 && <p>{"🏆"} 5–0 in the <Link href="/league">league</Link>: {trophies.map((t, i) => <span key={t}>{i > 0 && ", "}<Link href={`/league/${t}`}>{monthLabel(t)}</Link></span>)}</p>}
       {!d.current && <p className="banner">Version {d.versionNo}, as played in a match. <Link href={`/decks/${d.id}`}>Current version</Link></p>}
       {d.description && <p className="description">{d.description}</p>}

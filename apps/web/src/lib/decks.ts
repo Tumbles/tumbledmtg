@@ -218,6 +218,17 @@ export async function publishedFrom(db: Conn, deckId: string): Promise<{ id: str
   return rows.map((r) => ({ id: r.id, versionNo: r.versionNo, publishedAt: r.publishedAt! }));
 }
 
+export type DeckEventUse = { kind: "tournament"; id: string; name: string } | { kind: "league"; month: string };
+
+/** The tournament or league month a published list was published by and played in; null for a list nobody has used in an event. */
+export async function deckEventUse(db: Db, deckId: string): Promise<DeckEventUse | null> {
+  const [t] = await db.select({ id: tournament.id, name: tournament.name }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
+    .where(eq(tournamentPlayer.deckId, deckId)).orderBy(desc(tournament.startsAt)).limit(1);
+  if (t) return { kind: "tournament", id: t.id, name: t.name };
+  const [run] = await db.select({ month: leagueRun.month }).from(leagueRun).where(eq(leagueRun.deckId, deckId)).limit(1);
+  return run ? { kind: "league", month: run.month } : null;
+}
+
 export interface LoadedDeck {
   id: string;
   /** Null for an old-site deck whose author hasn't claimed their account. */
@@ -230,6 +241,8 @@ export interface LoadedDeck {
   visibility: string;
   /** A published list: locked, public. */
   published: boolean;
+  /** A published list that kept its maybeboard, which only a list published by hand does. */
+  withMaybe: boolean;
   /** The personal deck a list was published from. */
   sourceDeckId: string | null;
   description: string;
@@ -265,7 +278,7 @@ export async function getDeck(db: Db, id: string, viewerId: string | null, versi
   if (row.d.visibility === "private" && (!viewerId || row.d.ownerId !== viewerId) && !(await decklistPublished(db, row.v.id))) return null;
   const { d, v } = row;
   return {
-    id: d.id, ownerId: d.ownerId, owner: row.owner, ownerUsername: row.ownerUsername, name: d.name, format: d.format, visibility: d.visibility, published: d.published, sourceDeckId: d.sourceDeckId, description: d.description,
+    id: d.id, ownerId: d.ownerId, owner: row.owner, ownerUsername: row.ownerUsername, name: d.name, format: d.format, visibility: d.visibility, published: d.published, withMaybe: d.withMaybe, sourceDeckId: d.sourceDeckId, description: d.description,
     versionNo: v.versionNo, current: v.id === d.currentVersionId, updatedAt: d.updatedAt, botPick: d.botPick, list: { categories: v.categories, entries: v.entries },
   };
 }

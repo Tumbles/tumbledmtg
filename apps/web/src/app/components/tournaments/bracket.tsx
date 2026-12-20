@@ -35,13 +35,14 @@ export function Bracket({ v }: { v: TournamentView }) {
         const third = r && i === total ? r.pairings.find((p) => p.table === 2) : undefined;
         const count = r ? pairings.length : Math.max(1, Math.round(tables0 / 2 ** (i - 1)));
         return (
-          <div className="bracket-col" key={i}>
+          <div className={`bracket-col${i < total ? " has-next" : ""}${i > 1 ? " has-prev" : ""}`} key={i}>
             <h3>{title(i, total)}</h3>
             <div className="bracket-matches">
               {Array.from({ length: count }, (_, n) => {
                 const p = pairings[n];
                 return (
-                  <div className="bracket-match" key={n}>
+                  <div className={`bracket-cell${n % 2 === 0 ? (n + 1 < count ? " pair-top" : "") : " pair-bottom"}`} key={n}>
+                  <div className="bracket-match">
                     {p ? (
                       <>
                         {slot(p.a, p, p.gamesA)}
@@ -51,6 +52,7 @@ export function Bracket({ v }: { v: TournamentView }) {
                     ) : (
                       <><div className="bracket-slot muted">To be decided</div><div className="bracket-slot muted">To be decided</div></>
                     )}
+                  </div>
                   </div>
                 );
               })}

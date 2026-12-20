@@ -191,7 +191,14 @@ input[type=datetime-local], input[type=time], input[type=number], select { backg
 .bracket { display: flex; gap: 28px; overflow-x: auto; padding: 8px 0 16px; }
 .bracket-col { min-width: 190px; display: flex; flex-direction: column; }
 .bracket-col h3 { margin: 0 0 8px; font-size: 0.9rem; }
-.bracket-matches { display: flex; flex-direction: column; justify-content: space-around; flex: 1; gap: 12px; }
+.bracket-matches { display: flex; flex-direction: column; flex: 1; }
+.bracket-cell { flex: 1; display: flex; align-items: center; position: relative; padding: 6px 0; }
+.bracket-cell > .bracket-match { flex: 1; }
+.has-next .bracket-cell::after { content: ""; position: absolute; right: -14px; top: 50%; width: 14px; border-top: 1px solid var(--muted); }
+.has-prev .bracket-cell::before { content: ""; position: absolute; left: -14px; top: 50%; width: 14px; border-top: 1px solid var(--muted); }
+.has-next .bracket-cell.pair-top::after, .has-next .bracket-cell.pair-bottom::after { width: 14px; border-right: 1px solid var(--muted); }
+.has-next .bracket-cell.pair-top::after { height: 50%; }
+.has-next .bracket-cell.pair-bottom::after { top: 0; height: 50%; border-top: 0; border-bottom: 1px solid var(--muted); }
 .bracket-match { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
 .bracket-slot { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
 .bracket-slot.win { font-weight: 700; }

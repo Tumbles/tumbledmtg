@@ -37,7 +37,7 @@ export function RegisterDialog({ id, change, onClose }: { id: string; change?: b
     <Modal title={change ? "Change your deck" : "Register"} onClose={onClose}>
       <form className="play-dialog" onSubmit={(e) => { e.preventDefault(); void run("register", { deckId }).then((ok) => ok && onClose()); }}>
         <DeckChoice value={deckId} onChange={setDeckId} />
-        <p className="small muted">The deck&apos;s newest version is registered. You can change the deck, or register a newer version, until the first match is created. Decklists become public then.</p>
+        <p className="small muted">The deck&apos;s newest version is registered. You can change the deck, or register a newer version, until the first match is created. Decklists stay hidden from other players until the tournament ends.</p>
         {error && <p className="error">{error}</p>}
         <div className="actions">
           <button className="secondary" type="button" onClick={onClose}>Back</button>

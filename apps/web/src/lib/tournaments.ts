@@ -759,10 +759,11 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
     .from(tournamentPlayer).leftJoin(user, eq(user.id, tournamentPlayer.userId)).leftJoin(deck, eq(deck.id, tournamentPlayer.deckId))
     .leftJoin(deckVersion, eq(deckVersion.id, tournamentPlayer.deckVersionId)).leftJoin(legacyUser, eq(legacyUser.id, tournamentPlayer.legacyUserId))
     .where(eq(tournamentPlayer.tournamentId, id));
-  const locked = t.status === "running" || t.status === "finished";
+  // Other players' decklists stay hidden until the tournament is over, so nobody can scout an opponent.
+  const locked = t.status === "finished" || t.kind === "legacy";
   const players: PlayerView[] = st.players.map((p) => {
     const x = extra.find((e) => e.id === p.id);
-    const showDeck = p.deckId && x?.deckName && (locked || p.userId === viewerId);
+    const showDeck = p.deckId && x?.deckName && (locked || (viewerId !== null && p.userId === viewerId));
     return {
       id: p.id, userId: keyOf(p), name: p.name, username: x?.username ?? null, deck: showDeck ? { id: p.deckId!, name: x.deckName!, versionNo: x.versionNo ?? 1 } : null,
       checkedIn: Boolean(p.checkedInAt), voted: Boolean(p.votedAt), removed: Boolean(p.removedAt), dropped: Boolean(p.droppedAt), seed: p.seed,

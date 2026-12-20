@@ -571,7 +571,7 @@ export interface MatchView {
 
 export async function getMatch(db: Db, id: string): Promise<MatchView | null> {
   const [row] = await db
-    .select({ m: match, tournamentName: tournament.name, legacy: tournament.legacy })
+    .select({ m: match, tournamentName: tournament.name, legacy: tournament.legacy, tournamentStatus: tournament.status })
     .from(match)
     .leftJoin(tournament, eq(tournament.id, match.tournamentId))
     .where(eq(match.id, id));
@@ -596,7 +596,7 @@ export async function getMatch(db: Db, id: string): Promise<MatchView | null> {
     ...m,
     tournamentName: row.tournamentName,
     challongeUrl: row.legacy?.challongeUrl ?? null,
-    players: players.map(({ deckDeleted, runStatus, ...p }) => ({ ...p, deckVisibility: !p.deckId ? "none" : deckDeleted ? "deleted" : p.deckVisibility ?? "private", runEnded: runStatus === "ended" })),
+    players: players.map(({ deckDeleted, runStatus, ...p }) => ({ ...p, deckVisibility: !p.deckId ? "none" : deckDeleted ? "deleted" : p.deckVisibility ?? "private", runEnded: runStatus === "ended" || row.tournamentStatus === "finished" })),
     games: games.map((g) => ({ gameNo: g.gameNo, winnerSeat: g.winnerSeat, reason: g.reason, log: g.log })),
   };
 }

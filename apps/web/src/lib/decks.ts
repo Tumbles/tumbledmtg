@@ -245,7 +245,7 @@ export interface LoadedDeck {
 /** A version whose decklist is public whatever the deck's visibility: registered in a tournament that has started, or played in a league run that has ended. */
 async function decklistPublished(db: Db, versionId: number): Promise<boolean> {
   const [r] = await db.select({ id: tournamentPlayer.id }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
-    .where(and(eq(tournamentPlayer.deckVersionId, versionId), inArray(tournament.status, ["running", "finished"]))).limit(1);
+    .where(and(eq(tournamentPlayer.deckVersionId, versionId), eq(tournament.status, "finished"))).limit(1);
   if (r) return true;
   const [run] = await db.select({ id: leagueRun.id }).from(leagueRun).where(and(eq(leagueRun.deckVersionId, versionId), eq(leagueRun.status, "ended"))).limit(1);
   return Boolean(run);

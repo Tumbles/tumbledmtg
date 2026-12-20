@@ -113,7 +113,7 @@ button.toggle-btn { display: block; background: var(--bg); color: var(--text); b
 .deck-head h1 { margin: 0; }
 .description { white-space: pre-line; max-width: 760px; }
 .banner { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
-.play-notice { position: fixed; right: 16px; bottom: 16px; z-index: 50; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 14px; box-shadow: 0 8px 24px #0009; display: flex; gap: 10px; align-items: center; max-width: calc(100vw - 32px); flex-wrap: wrap; }
+.play-notice { position: fixed; right: 16px; bottom: 56px; z-index: 50; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 14px; box-shadow: 0 8px 24px #0009; display: flex; gap: 10px; align-items: center; max-width: calc(100vw - 32px); flex-wrap: wrap; }
 .modal-back { position: fixed; inset: 0; z-index: 200; background: #000a; display: grid; place-items: center; padding: 16px; }
 .modal { position: relative; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 24px 20px; width: min(440px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
 .modal .close { position: absolute; right: 10px; top: 10px; font-size: 22px; }

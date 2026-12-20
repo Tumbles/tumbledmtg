@@ -57,7 +57,8 @@ export default async function MatchPage({ params }: { params: Params }) {
         <tbody>
           {m.players.map((p) => {
             const live = p.deckVisibility !== "deleted" && p.deckVisibility !== "none";
-            const showDeck = p.deckId && (p.deckVisibility === "public" || p.deckVisibility === "unlisted" || (m.source === "tournament" && live) || (m.source === "league" && p.runEnded && live) || (me && me.id === p.deckOwnerId && live));
+            const mine = Boolean(me && me.id === p.deckOwnerId && live);
+            const showDeck = p.deckId && (mine || (m.source === "tournament" ? p.runEnded && live : p.deckVisibility === "public" || p.deckVisibility === "unlisted" || (m.source === "league" && p.runEnded && live)));
             return (
               <tr key={p.seat}>
                 <td><PlayerLink username={p.username} name={p.name} /></td>

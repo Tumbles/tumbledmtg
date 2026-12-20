@@ -50,7 +50,14 @@ export function Bracket({ v }: { v: TournamentView }) {
                         {p.matchId && <Link className="small" href={`/matches/${p.matchId}`}>{p.status === "finished" ? "Match" : p.status === "playing" ? "In progress" : "Waiting"}</Link>}
                       </>
                     ) : (
-                      <><div className="bracket-slot muted">To be decided</div><div className="bracket-slot muted">To be decided</div></>
+                      <>{[2 * n + 1, 2 * n + 2].map((t) => {
+                        // Not paired yet: show the winner of the match feeding this slot as soon as that match is over
+                        const feeder = i > 1 ? cols[i - 2]!.r?.pairings.find((x) => x.table === t) : undefined;
+                        const w = feeder?.winner ? by(feeder.winner) : undefined;
+                        return w
+                          ? <div className="bracket-slot" key={t}><span><PlayerLink username={w.username} name={w.name} /></span></div>
+                          : <div className="bracket-slot muted" key={t}>To be decided</div>;
+                      })}</>
                     )}
                   </div>
                   </div>

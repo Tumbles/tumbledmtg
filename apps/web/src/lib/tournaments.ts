@@ -604,15 +604,10 @@ async function pairRound(tx: Tx, t: T, roundNo: number, stage: string, pairs: P.
     if (!p.b) continue;
     const seats = [seat(p.a), seat(p.b)];
     const bots = seats.filter((s) => !s.userId).length;
-    // Matches with a TumbleBot are never rated. The game server needs a person, so two TumbleBots don't play: their match is decided by a coin flip.
-    const id = await recordMatch(tx, {
+    // Matches with a TumbleBot are never rated. Two TumbleBots play each other on the game server like anyone else.
+    created.push(await recordMatch(tx, {
       format: t.format, bestOf: TOURNAMENT_BEST_OF, clock: TOURNAMENT_CLOCK, source: "tournament", rated: bots === 0, tournament: { id: t.id, round: roundNo, table: p.table },
-    }, seats);
-    if (bots < 2) { created.push(id); continue; }
-    const win = Math.random() < 0.5 ? 1 : 2;
-    const loserGames = Math.random() < 0.5 ? 0 : 1;
-    await tx.update(match).set({ status: "finished", winnerSeat: win, endReason: "bots", startedAt: new Date(), finishedAt: new Date() }).where(eq(match.id, id));
-    for (const s of [1, 2]) await tx.update(matchPlayer).set({ gamesWon: s === win ? 2 : loserGames, result: s === win ? "win" : "loss" }).where(and(eq(matchPlayer.matchId, id), eq(matchPlayer.seat, s)));
+    }, seats));
   }
 }
 

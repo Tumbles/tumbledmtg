@@ -93,7 +93,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
             : <>the <Link href={`/league/${eventUse.month}`}>{monthLabel(eventUse.month)} league</Link></>}.
         </p>
       )}
-      {source &&<p className="small">Published from your deck <Link href={`/decks/${source.id}`}>{source.name}</Link>.</p>}
+      {source && !byEvent && <p className="small">Published from your deck <Link href={`/decks/${source.id}`}>{source.name}</Link>.</p>}
       {trophies.length > 0 && <p>{"🏆"} 5–0 in the <Link href="/league">league</Link>: {trophies.map((t, i) => <span key={t}>{i > 0 && ", "}<Link href={`/league/${t}`}>{monthLabel(t)}</Link></span>)}</p>}
       {!d.current && <p className="banner">Version {d.versionNo}, as played in a match. <Link href={`/decks/${d.id}`}>Current version</Link></p>}
       {d.description && <p className="description">{d.description}</p>}

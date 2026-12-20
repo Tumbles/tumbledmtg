@@ -42,7 +42,6 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const deletableList = d.published && me?.id === d.ownerId && (await canDeletePublishedList(getDb(), me.id, d.id).catch(() => false));
   const source = d.published && d.sourceDeckId && me?.id === d.ownerId ? await getDeck(getDb(), d.sourceDeckId, me.id).catch(() => null) : null;
   const eventUse = d.published ? await deckEventUse(getDb(), d.id).catch(() => null) : null;
-  const byEvent = Boolean(eventUse) && !d.withMaybe;
   const admin = d.visibility === "public" && (await isAdmin(getDb(), me?.id).catch(() => false));
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
@@ -87,7 +86,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
       </div>
       {eventUse && (
         <p className="small">
-          {byEvent ? "Published by " : "Played in "}
+          Published by 
           {eventUse.kind === "tournament"
             ? <>the tournament <Link href={`/tournaments/${eventUse.id}`}>{eventUse.name}</Link></>
             : <>the <Link href={`/league/${eventUse.month}`}>{monthLabel(eventUse.month)} league</Link></>}.

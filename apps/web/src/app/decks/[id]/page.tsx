@@ -86,10 +86,11 @@ export default async function DeckPage({ params, searchParams }: { params: Param
       </div>
       {eventUse?.byEvent && (
         <p className="small">
-          {"Published by "}
+          {"From "}
           {eventUse.kind === "tournament"
             ? <>the tournament <Link href={`/tournaments/${eventUse.id}`}>{eventUse.name}</Link></>
-            : <>the <Link href={`/league/${eventUse.month}`}>{monthLabel(eventUse.month)} league</Link></>}.
+            : <>the <Link href={`/league/${eventUse.month}`}>{monthLabel(eventUse.month)} league</Link></>}
+          {", played by "}<PlayerLink username={d.ownerUsername} name={d.owner} />.
         </p>
       )}
       {source && !eventUse?.byEvent && <p className="small">Published from your deck <Link href={`/decks/${source.id}`}>{source.name}</Link>.</p>}

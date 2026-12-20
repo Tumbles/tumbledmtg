@@ -218,15 +218,20 @@ export async function publishedFrom(db: Conn, deckId: string): Promise<{ id: str
   return rows.map((r) => ({ id: r.id, versionNo: r.versionNo, publishedAt: r.publishedAt! }));
 }
 
-export type DeckEventUse = { kind: "tournament"; id: string; name: string } | { kind: "league"; month: string };
+export type DeckEventUse = ({ kind: "tournament"; id: string; name: string } | { kind: "league"; month: string }) & { byEvent: boolean };
 
-/** The tournament or league month a published list was published by and played in; null for a list nobody has used in an event. */
+/**
+ * The tournament or league month a published list was played in. `byEvent` is true for the copy the event itself published when it ended,
+ * and false for a list its owner published by hand before entering it. Null for a list nobody has used in an event.
+ */
 export async function deckEventUse(db: Db, deckId: string): Promise<DeckEventUse | null> {
-  const [t] = await db.select({ id: tournament.id, name: tournament.name }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
+  const [d] = await db.select({ publishedAt: deck.publishedAt }).from(deck).where(eq(deck.id, deckId));
+  const at = d?.publishedAt?.getTime() ?? 0;
+  const [t] = await db.select({ id: tournament.id, name: tournament.name, startsAt: tournament.startsAt }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
     .where(eq(tournamentPlayer.deckId, deckId)).orderBy(desc(tournament.startsAt)).limit(1);
-  if (t) return { kind: "tournament", id: t.id, name: t.name };
-  const [run] = await db.select({ month: leagueRun.month }).from(leagueRun).where(eq(leagueRun.deckId, deckId)).limit(1);
-  return run ? { kind: "league", month: run.month } : null;
+  if (t) return { kind: "tournament", id: t.id, name: t.name, byEvent: at >= t.startsAt.getTime() };
+  const [run] = await db.select({ month: leagueRun.month, startedAt: leagueRun.startedAt }).from(leagueRun).where(eq(leagueRun.deckId, deckId)).limit(1);
+  return run ? { kind: "league", month: run.month, byEvent: at >= run.startedAt.getTime() } : null;
 }
 
 export interface LoadedDeck {

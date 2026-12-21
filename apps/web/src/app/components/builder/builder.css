@@ -32,6 +32,7 @@ label.radio { display: flex; gap: 6px; align-items: center; color: var(--text); 
 .menu-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; min-width: 190px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px; box-shadow: 0 8px 24px #0008; display: grid; }
 .db-header .menu-list button { background: none; color: var(--text); border: 0; text-align: left; font-weight: 400; font-size: 13px; padding: 6px 10px; border-radius: 4px; display: flex; justify-content: space-between; gap: 18px; }
 .db-header .menu-list button:hover { background: #2a2a2a; }
+.db-header .menu-list button.accent { color: var(--accent); }
 .menu-list .hint { color: var(--muted); }
 .menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
 .deck-name { font-size: 18px !important; font-weight: 600; max-width: 360px; padding: 4px 8px !important; }

@@ -46,12 +46,17 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
   );
 }
 
-export default async function DecksPage({ searchParams }: { searchParams: Promise<{ q?: string; format?: string }> }) {
-  const { q = "", format = "" } = await searchParams;
+export default async function DecksPage({ searchParams }: { searchParams: Promise<{ q?: string; format?: string; stars?: string }> }) {
+  const { q = "", format = "", stars = "" } = await searchParams;
+  // The Stars button steps through minimums of 0 to 5, then back to 0
+  const minStars = Math.min(5, Math.max(0, Math.floor(Number(stars)) || 0));
+  const nextStars = (minStars + 1) % 6;
+  const starsHref = `/decks?${new URLSearchParams({ ...(q && { q }), ...(format && { format }), ...(nextStars > 0 && { stars: String(nextStars) }) })}`;
   const me = await currentUser();
   const db = getDb();
   const mine = me ? await listMyDecks(db, me.id).catch(() => []) : [];
   let pub = await listPublicDecks(db, format in FORMATS ? format : undefined).catch(() => [] as DeckSummary[]);
+  if (minStars) pub = pub.filter((d) => d.stars >= minStars);
   const r = q.trim() ? search(getPool().index, q) : null;
   if (r) {
     const names = new Set(r.cards.map((c) => c.name));
@@ -73,10 +78,13 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
       <h2>Published decklists</h2>
       <form className="searchbar" action="/decks" method="get" role="search">
         <input type="search" name="q" defaultValue={q} placeholder="Decks that play a card, e.g. t:dragon" aria-label="Search decks by card" />
+        {format && <input type="hidden" name="format" value={format} />}
+        {minStars > 0 && <input type="hidden" name="stars" value={minStars} />}
         <button type="submit">Search</button>
+        <Link className="button stars-filter" href={starsHref} replace scroll={false} title="Minimum stars">Stars ≥ {minStars}</Link>
       </form>
       {r?.warnings.map((w) => <p key={w} className="error">{w}</p>)}
-      {pub.length ? <DeckTable decks={pub} showOwner /> : <p className="muted">No published decklists{q || format ? " match" : " yet"}.</p>}
+      {pub.length ? <DeckTable decks={pub} showOwner /> : <p className="muted">No published decklists{q || format || minStars ? " match" : " yet"}.</p>}
     </>
   );
 }

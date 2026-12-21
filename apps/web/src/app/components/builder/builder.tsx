@@ -476,9 +476,10 @@ export default function Builder(props: BuilderProps) {
             </button>
             <FileMenu items={[
               { label: "New Deck", run: newDeck },
-              { label: "Save", hint: "Ctrl+S", run: () => void save() },
+              { label: "Save", hint: "Ctrl+S", accent: true, run: () => void save() },
+              { label: "Load…", accent: true, run: () => setDialog("load") },
+              "-",
               { label: "Publish…", run: () => void publish() },
-              { label: "Load…", run: () => setDialog("load") },
               "-",
               { label: "Import…", run: () => setDialog("import") },
               { label: "Export…", run: () => setDialog("export") },
@@ -569,7 +570,7 @@ export default function Builder(props: BuilderProps) {
 
 // ---------- windows and dialogs ----------
 
-function FileMenu({ items }: { items: ("-" | { label: string; hint?: string; run: () => void })[] }) {
+function FileMenu({ items }: { items: ("-" | { label: string; hint?: string; accent?: boolean; run: () => void })[] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -592,7 +593,7 @@ function FileMenu({ items }: { items: ("-" | { label: string; hint?: string; run
             it === "-" ? (
               <hr key={i} />
             ) : (
-              <button key={it.label} type="button" role="menuitem" onClick={() => { setOpen(false); it.run(); }}>
+              <button key={it.label} type="button" role="menuitem" className={it.accent ? "accent" : undefined} onClick={() => { setOpen(false); it.run(); }}>
                 <span>{it.label}</span>
                 {it.hint && <span className="hint">{it.hint}</span>}
               </button>

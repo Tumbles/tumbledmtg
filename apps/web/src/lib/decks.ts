@@ -208,11 +208,15 @@ export async function publishTournamentDecks(db: Conn, tournamentId: string, pla
   }
 }
 
-/** The same for a league run that ends: its deck is published and the run and its matches point at the public list. */
+/** A league run's stars by its match wins: 3 wins one star, 4 two, 5 three, whatever its losses and however it ended. */
+export const leagueStars = (wins: number) => Math.min(3, Math.max(0, wins - 2));
+
+/** The same for a league run that ends: its deck is published, with the run's stars, and the run and its matches point at the public list. */
 export async function publishRunDeck(db: Conn, runId: string): Promise<void> {
-  const [run] = await db.select({ userId: leagueRun.userId, versionId: leagueRun.deckVersionId }).from(leagueRun).where(eq(leagueRun.id, runId));
+  const [run] = await db.select({ userId: leagueRun.userId, versionId: leagueRun.deckVersionId, wins: leagueRun.wins }).from(leagueRun).where(eq(leagueRun.id, runId));
   if (!run) return;
   const p = await publishEventList(db, run.versionId, `league:${runId}`, run.userId);
+  await db.update(deck).set({ stars: leagueStars(run.wins) }).where(eq(deck.id, p.deckId));
   if (p.versionId === run.versionId) return;
   await db.update(leagueRun).set({ deckId: p.deckId, deckVersionId: p.versionId }).where(eq(leagueRun.id, runId));
   await db.update(matchPlayer).set({ deckId: p.deckId, deckVersionId: p.versionId }).where(eq(matchPlayer.leagueRunId, runId));

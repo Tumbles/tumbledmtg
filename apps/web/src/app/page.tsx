@@ -9,7 +9,8 @@ import { placeLabel } from "@/lib/tournament-config";
 import { fromList, getFormat, validate } from "@tbld/rules";
 import { cardPictureUrl, findCard } from "@/lib/cards";
 import { dailyDeckId } from "@/lib/daily-deck";
-import { getDeck, listPublicDecks, versionInfo, type VersionInfo } from "@/lib/decks";
+import { monthLabel } from "@/lib/leagues";
+import { deckEventUse, getDeck, listPublicDecks, versionInfo, type VersionInfo } from "@/lib/decks";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,10 @@ async function starSource(db: Db, deckId: string): Promise<string> {
     .orderBy(desc(sql`coalesce(${tournamentPlayer.starsOverride}, ${tournamentPlayer.stars})`), tournamentPlayer.placeLow)
     .limit(1)
     .catch(() => []);
-  if (!r) return "Starred on the old site";
+  if (!r) {
+    const use = await deckEventUse(db, deckId).catch(() => null);
+    return use?.kind === "league" && use.byEvent ? `From the ${monthLabel(use.month)} league` : "Starred on the old site";
+  }
   const place = placeLabel(r.lo, r.hi);
   return place ? `${place} place in ${r.name}` : `Played in ${r.name}`;
 }

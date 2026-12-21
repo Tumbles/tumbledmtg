@@ -239,6 +239,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ratings, ladder and leagues (ne
     expect(done).toMatchObject({ status: "ended", endReason: "complete", wins: 5, losses: 0 });
     // The run now points at a published, locked copy; the personal deck stays private and editable
     expect(done!.deckId).not.toBe(fresh);
+    const starsOf = async (id: string) => (await db.select({ stars: s.deck.stars }).from(s.deck).where(eq(s.deck.id, id)))[0]!.stars;
+    expect(await starsOf(done!.deckId)).toBe(3);
     expect(await getDeck(db, done!.deckId, "c")).toMatchObject({ published: true, sourceDeckId: fresh, versionNo: 1 });
     expect(await getDeck(db, fresh, "c")).toBeNull();
     const seatsAfter = await db.select().from(s.matchPlayer).where(eq(s.matchPlayer.leagueRunId, done!.id));
@@ -251,6 +253,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ratings, ladder and leagues (ne
     await L.retireRun(db, "d");
     const [second] = await db.select().from(s.leagueRun).where(eq(s.leagueRun.id, again.id));
     expect(second!.deckId).not.toBe(done!.deckId);
+    expect([await starsOf(second!.deckId), await starsOf(done!.deckId)]).toEqual([0, 3]);
     expect(await getDeck(db, second!.deckId, null)).toMatchObject({ published: true, sourceDeckId: fresh });
     await db.delete(s.leagueRun).where(eq(s.leagueRun.id, again.id));
     expect(await L.deckTrophies(db, done!.deckId, 1)).toEqual([L.leagueMonth()]);

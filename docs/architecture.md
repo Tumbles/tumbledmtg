@@ -129,7 +129,7 @@ A monthly league made of runs, modelled on [Penny Dreadful's leagu](https://penn
 
 - **Queue alerts:** players with a run in progress can opt in to a notification when someone joins the league queue, by browser notification or in a Discord channel.
 - **Points:** 1 per match win, plus 1 for each 5–0 run. Every run counts toward the month's standings. Results show on profiles.
-- **Stars:** league decks can earn stars by the same mechanism as tournaments; whether they do is decided once leagues have run for a while.
+- **Stars:** a league run's published list earns 3 stars for 5 match wins, 2 for 4 and 1 for 3 (see spec-leagues.md).
 
 ### Tournaments
 

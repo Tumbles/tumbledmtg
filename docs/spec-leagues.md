@@ -94,7 +94,7 @@ The old site's 44 Challonge tournaments are imported as rated matches.
 ### Trophies and stars
 
 - A 5–0 run earns a trophy, shown on the deck page beside that version and on the player's profile with the month.
-- Whether league decks earn stars is decided after leagues have run for a while.
+- The list published when a run ends earns stars by the run's match wins: 5 wins 3 stars, 4 wins 2, 3 wins 1, fewer none. Losses and how the run ended don't matter.
 
 ### Play menu
 

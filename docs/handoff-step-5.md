@@ -41,7 +41,7 @@ Then `pnpm legacy:link` lists legacy players with no account; `pnpm legacy:link 
 - Old tournaments named for a format other than Standard are rated as Standard.
 - An admin page for linking legacy players (only the script).
 - The Discord channel alert for the league queue (Discord planning pass).
-- Whether league decks earn stars (decided after leagues have run).
+- League deck stars: decided 2026-12-21 (spec-leagues.md).
 - League matches against the real game server wait on game server items 1 to 7; until then the stand-in server is the opponent.
 
 ## Update 2026-12-01

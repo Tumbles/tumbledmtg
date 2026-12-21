@@ -674,11 +674,11 @@ async function finish(tx: Tx, t: T, st: State, now: number) {
   await updateDeckStars(tx, after.map((p) => p.deckId).filter((d): d is string => Boolean(d)));
 }
 
-/** A deck's stars: the most any finished tournament gave it (an organiser's stars replace the computed). Old decklists keep theirs. */
+/** A deck's stars: the most any finished tournament gave it (an organiser's stars replace the computed). Old decklists keep theirs, and a league list never drops below its run's. */
 async function updateDeckStars(db: Conn, deckIds: string[]) {
   for (const id of new Set(deckIds)) {
     await db.execute(sql`
-      update deck set stars = case when legacy_id is null then s.best else greatest(deck.stars, s.best) end
+      update deck set stars = case when legacy_id is null and coalesce(event_key, '') not like 'league:%' then s.best else greatest(deck.stars, s.best) end
       from (select coalesce(max(coalesce(tp.stars_override, tp.stars)), 0) as best from tournament_player tp
             join tournament t on t.id = tp.tournament_id where tp.deck_id = ${id} and not tp.bot and t.status = 'finished' and t.kind <> 'legacy') s
       where deck.id = ${id}`);

@@ -117,7 +117,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
               <tr key={p.id}>
                 <td>{placeLabel(p.placeLow, p.placeHigh)}</td>
                 <td><PlayerName p={p} />{p.dropped && <span className="muted small"> · dropped</span>}</td>
-                <td>{p.deck ? <Link href={`/decks/${p.deck.id}?v=${p.deck.versionNo}`}>{p.deck.name}</Link> : <span className="muted small">{legacy ? "" : t.status === "upcoming" || t.status === "waiting" ? "Hidden until the tournament ends" : ""}</span>}</td>
+                <td>{p.deck ? <Link href={`/decks/${p.deck.id}?v=${p.deck.versionNo}`}>{p.deck.name}</Link> : <span className="muted small">{legacy ? "" : t.status === "upcoming" || t.status === "waiting" ? "Hidden until the tournament begins" : ""}</span>}</td>
                 <td className="stars-cell">
                   {v.organiser && finished && !legacy ? <SetStars id={t.id} playerId={p.id} stars={p.stars} /> : p.stars ? <span title={`${p.stars} stars`}>{"★".repeat(Math.min(p.stars, 5))}</span> : null}
                 </td>

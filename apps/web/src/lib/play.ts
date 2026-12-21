@@ -602,7 +602,7 @@ export async function getMatch(db: Db, id: string): Promise<MatchView | null> {
     ...m,
     tournamentName: row.tournamentName,
     challongeUrl: row.legacy?.challongeUrl ?? null,
-    players: players.map(({ deckDeleted, runStatus, ...p }) => ({ ...p, deckVisibility: !p.deckId ? "none" : deckDeleted ? "deleted" : p.deckVisibility ?? "private", runEnded: runStatus === "ended" || row.tournamentStatus === "finished" })),
+    players: players.map(({ deckDeleted, runStatus, ...p }) => ({ ...p, deckVisibility: !p.deckId ? "none" : deckDeleted ? "deleted" : p.deckVisibility ?? "private", runEnded: runStatus === "ended" || row.tournamentStatus === "running" || row.tournamentStatus === "finished" })),
     games: games.map((g) => ({ gameNo: g.gameNo, winnerSeat: g.winnerSeat, reason: g.reason, log: g.log })),
   };
 }

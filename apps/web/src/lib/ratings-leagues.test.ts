@@ -244,6 +244,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ratings, ladder and leagues (ne
     const seatsAfter = await db.select().from(s.matchPlayer).where(eq(s.matchPlayer.leagueRunId, done!.id));
     expect(seatsAfter.every((x) => x.deckId === done!.deckId)).toBe(true);
     expect(await L.myRun(db, "d")).toBeNull();
+    // A second run with the list just published gets an entry of its own, with no stars
+    await L.startRun(db, "d", done!.deckId);
+    const again = (await L.myRun(db, "d"))!;
+    await db.update(s.leagueRun).set({ wins: 1 }).where(eq(s.leagueRun.id, again.id));
+    await L.retireRun(db, "d");
+    const [second] = await db.select().from(s.leagueRun).where(eq(s.leagueRun.id, again.id));
+    expect(second!.deckId).not.toBe(done!.deckId);
+    expect(await getDeck(db, second!.deckId, null)).toMatchObject({ published: true, sourceDeckId: fresh });
+    await db.delete(s.leagueRun).where(eq(s.leagueRun.id, again.id));
     expect(await L.deckTrophies(db, done!.deckId, 1)).toEqual([L.leagueMonth()]);
 
     const view = await L.leagueView(db, L.leagueMonth());

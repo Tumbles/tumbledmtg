@@ -22,7 +22,7 @@ Items marked **(default)** were chosen without Brett's input and can be changed 
 ## Registration and check-in
 
 - A player registers with a saved deck that is legal in the format and contains only playable cards. The registration holds the deck's current version.
-- Until the tournament's first match is created, a player can change the registered deck, switch to the deck's newest version, or unregister. When the first match is created, every player's deck is locked. Other players' decklists stay hidden (page, matches and deck pages) until the tournament finishes. When the tournament finishes, every deck that played is published: a separate, locked copy in the public decklists, which the registration and the matches then point at.
+- Until the tournament's first match is created, a player can change the registered deck, switch to the deck's newest version, or unregister. When the first match is created, every player's deck is locked. Other players' decklists stay hidden (page, matches and deck pages) until the tournament begins. When it begins, every human player's deck is published as a new locked entry in the public decklists (even if that deck was published before), which the registration and the matches then point at. Its stars are added when the tournament finishes. TumbleBot's decks are never published.
 - Check-in opens 30 minutes before the start **(default)**. Registered players get a notice on the site when it opens.
 - Registration closes at the scheduled start. A player who registers during check-in is checked in automatically **(default)**.
 

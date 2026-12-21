@@ -100,6 +100,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tournaments (needs TEST_DATABAS
     const running = await T.tournamentView(db, tid, "a");
     expect(running!.t.status).toBe("running");
     expect(running!.players.find((x) => x.userId === "e")!.removed).toBe(true);
+    // Every player's deck is published as it begins, as a new locked list; the removed player's is not
+    const published = await db.select().from(s.deck).where(eq(s.deck.published, true));
+    expect(published.map((d) => [d.ownerId, d.sourceDeckId, d.stars]).sort()).toEqual([["a", decks.a2, 0], ["b", decks.b, 0], ["c", decks.c, 0], ["d", decks.d, 0]]);
+    expect(running!.players.filter((x) => x.userId !== "a" && !x.removed).every((x) => published.some((d) => d.id === x.deck!.id))).toBe(true);
+    await expect(T.register(db, "a", tid, decks.a!, T0 + 130_000)).rejects.toThrow(/closed/);
+    await expect(T.unregister(db, "a", tid)).rejects.toThrow(/started/);
+    const { deckEventUse } = await import("./decks");
+    expect(await deckEventUse(db, published[0]!.id)).toMatchObject({ kind: "tournament", id: tid, byEvent: true });
 
     // Round 1: two matches, rated, tournament source, with a ready countdown and sideboarding time
     const r1 = await roundMatches(tid, 1);
@@ -123,7 +131,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tournaments (needs TEST_DATABAS
     expect(places.map((x) => x[0]).sort()).toEqual([1, 2, 3, 4]);
     expect(done!.players.find((x) => x.placeLow === 1)!.stars).toBe(2);
     expect(done!.players.find((x) => x.placeLow === 4)!.stars).toBe(0);
-    // Decklists are public once the first match exists
+    // Finishing publishes nothing more
+    expect(await db.select().from(s.deck).where(eq(s.deck.published, true))).toHaveLength(4);
     const { getDeck } = await import("./decks");
     const winner = done!.players.find((x) => x.placeLow === 1)!;
     expect(await getDeck(db, winner.deck!.id, null, winner.deck!.versionNo)).not.toBeNull();

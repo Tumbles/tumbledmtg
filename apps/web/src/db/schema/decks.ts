@@ -26,6 +26,8 @@ export const deck = pgTable(
     /** The list keeps its maybeboard. Only a list published by hand does; event lists never have one. */
     withMaybe: boolean("with_maybe").notNull().default(false),
     publishedAt: timestamp("published_at", { withTimezone: true }),
+    /** The list an event published: "tournament:<player entry id>" or "league:<run id>", so one entry is never published twice. */
+    eventKey: text("event_key"),
     currentVersionId: integer("current_version_id"),
     /** Stars (1 to 4) mark a deck that did well in an event. Old decklists keep theirs. */
     stars: integer("stars").notNull().default(0),
@@ -42,8 +44,9 @@ export const deck = pgTable(
     index("deck_owner").on(t.ownerId),
     index("deck_visibility").on(t.visibility, t.updatedAt),
     index("deck_source").on(t.sourceDeckId),
-    // A version is published once with its maybeboard and once without; publishing it again returns the same list.
-    uniqueIndex("deck_source_version").on(t.sourceVersionId, t.withMaybe).where(sql`${t.sourceVersionId} is not null`),
+    // By hand, a version is published once with its maybeboard and once without; publishing it again returns the same list.
+    uniqueIndex("deck_source_version").on(t.sourceVersionId, t.withMaybe).where(sql`${t.sourceVersionId} is not null and ${t.eventKey} is null`),
+    uniqueIndex("deck_event_key").on(t.eventKey),
   ],
 );
 

@@ -113,7 +113,7 @@ export async function deleteDeck(db: Db, ownerId: string, id: string): Promise<b
 async function removableList(tx: Conn, ownerId: string, id: string, lock = false): Promise<boolean> {
   const q = tx.select().from(deck).where(and(eq(deck.id, id), eq(deck.ownerId, ownerId), eq(deck.published, true), isNull(deck.deletedAt)));
   const [d] = lock ? await q.for("update") : await q;
-  if (!d || d.stars > 0 || d.legacyId || !d.sourceVersionId) return false;
+  if (!d || d.stars > 0 || d.legacyId || !d.sourceVersionId || d.eventKey) return false;
   const versions = (await tx.select({ id: deckVersion.id }).from(deckVersion).where(eq(deckVersion.deckId, id))).map((v) => v.id);
   const used = await Promise.all([
     tx.select({ n: sql<number>`1` }).from(leagueRun).where(or(eq(leagueRun.deckId, id), versions.length ? inArray(leagueRun.deckVersionId, versions) : undefined)).limit(1),
@@ -156,7 +156,7 @@ export async function publishVersion(db: Conn, versionId: number, opts: { maybeb
   if (row.d.published) return { deckId: row.d.id, versionId: row.v.id, created: false };
   // A version with no maybeboard is published once, whichever way it is published
   const keep = Boolean(opts.maybeboard) && row.v.entries.some((e) => e.section === "maybe");
-  const where = and(eq(deck.sourceVersionId, versionId), eq(deck.withMaybe, keep));
+  const where = and(eq(deck.sourceVersionId, versionId), eq(deck.withMaybe, keep), isNull(deck.eventKey));
   const [existing] = await db.select({ id: deck.id, cur: deck.currentVersionId }).from(deck).where(where);
   if (existing?.cur) return { deckId: existing.id, versionId: existing.cur, created: false };
   const id = newDeckId();
@@ -174,28 +174,45 @@ export async function publishVersion(db: Conn, versionId: number, opts: { maybeb
   return { deckId: id, versionId: v!.id, created: true };
 }
 
-/** Points a finished event's decks at published copies: the registered version (or run's version) and the matches played with it. */
+/**
+ * The public list of one player's entry in an event: always a new locked copy, owned by whoever played it, whether or not the deck was published before.
+ * `key` names the entry, so asking again returns the list already made for it.
+ */
+async function publishEventList(db: Conn, versionId: number, key: string, userId: string): Promise<{ deckId: string; versionId: number }> {
+  const [existing] = await db.select({ id: deck.id, cur: deck.currentVersionId }).from(deck).where(eq(deck.eventKey, key));
+  if (existing?.cur) return { deckId: existing.id, versionId: existing.cur };
+  const [row] = await db.select({ d: deck, v: deckVersion }).from(deckVersion).innerJoin(deck, eq(deck.id, deckVersion.deckId)).where(eq(deckVersion.id, versionId));
+  if (!row) throw new Error("Unknown deck version.");
+  const id = newDeckId();
+  await db.insert(deck).values({
+    id, ownerId: userId, name: row.d.name, format: row.d.format, description: row.d.description, visibility: "public", published: true,
+    sourceDeckId: row.d.sourceDeckId ?? row.d.id, sourceVersionId: row.d.sourceVersionId ?? versionId, publishedAt: new Date(), eventKey: key,
+  });
+  const [v] = await db.insert(deckVersion).values({ deckId: id, versionNo: 1, categories: withoutMaybe(row.v.categories), entries: row.v.entries.filter((e) => e.section !== "maybe"), legal: row.v.legal }).returning({ id: deckVersion.id });
+  await db.update(deck).set({ currentVersionId: v!.id }).where(eq(deck.id, id));
+  return { deckId: id, versionId: v!.id };
+}
+
+/** Publishes the decks of a tournament's human players as it begins, and points their entries and matches at the public lists. TumbleBot's are never published. */
 export async function publishTournamentDecks(db: Conn, tournamentId: string, playerIds: readonly number[]): Promise<void> {
   if (!playerIds.length) return;
   const rows = await db.select({ id: tournamentPlayer.id, userId: tournamentPlayer.userId, versionId: tournamentPlayer.deckVersionId }).from(tournamentPlayer)
-    .where(and(inArray(tournamentPlayer.id, [...playerIds]), eq(tournamentPlayer.tournamentId, tournamentId)));
+    .where(and(inArray(tournamentPlayer.id, [...playerIds]), eq(tournamentPlayer.tournamentId, tournamentId), eq(tournamentPlayer.bot, false)));
   for (const r of rows) {
-    if (!r.versionId) continue;
-    const p = await publishVersion(db, r.versionId);
+    if (!r.versionId || !r.userId) continue;
+    const p = await publishEventList(db, r.versionId, `tournament:${r.id}`, r.userId);
     if (p.versionId === r.versionId) continue;
     await db.update(tournamentPlayer).set({ deckId: p.deckId, deckVersionId: p.versionId }).where(eq(tournamentPlayer.id, r.id));
-    if (r.userId) {
-      await db.update(matchPlayer).set({ deckId: p.deckId, deckVersionId: p.versionId })
-        .where(and(eq(matchPlayer.userId, r.userId), eq(matchPlayer.deckVersionId, r.versionId), inArray(matchPlayer.matchId, db.select({ id: match.id }).from(match).where(eq(match.tournamentId, tournamentId)))));
-    }
+    await db.update(matchPlayer).set({ deckId: p.deckId, deckVersionId: p.versionId })
+      .where(and(eq(matchPlayer.userId, r.userId), eq(matchPlayer.deckVersionId, r.versionId), inArray(matchPlayer.matchId, db.select({ id: match.id }).from(match).where(eq(match.tournamentId, tournamentId)))));
   }
 }
 
-/** The same for a league run that ends: its deck is published and the run and its matches point at the published copy. */
+/** The same for a league run that ends: its deck is published and the run and its matches point at the public list. */
 export async function publishRunDeck(db: Conn, runId: string): Promise<void> {
-  const [run] = await db.select({ versionId: leagueRun.deckVersionId }).from(leagueRun).where(eq(leagueRun.id, runId));
+  const [run] = await db.select({ userId: leagueRun.userId, versionId: leagueRun.deckVersionId }).from(leagueRun).where(eq(leagueRun.id, runId));
   if (!run) return;
-  const p = await publishVersion(db, run.versionId);
+  const p = await publishEventList(db, run.versionId, `league:${runId}`, run.userId);
   if (p.versionId === run.versionId) return;
   await db.update(leagueRun).set({ deckId: p.deckId, deckVersionId: p.versionId }).where(eq(leagueRun.id, runId));
   await db.update(matchPlayer).set({ deckId: p.deckId, deckVersionId: p.versionId }).where(eq(matchPlayer.leagueRunId, runId));
@@ -221,11 +238,22 @@ export async function publishedFrom(db: Conn, deckId: string): Promise<{ id: str
 export type DeckEventUse = ({ kind: "tournament"; id: string; name: string } | { kind: "league"; month: string }) & { byEvent: boolean };
 
 /**
- * The tournament or league month a published list was played in. `byEvent` is true for the copy the event itself published when it ended,
+ * The tournament or league month a published list was played in. `byEvent` is true for the list the event itself published,
  * and false for a list its owner published by hand before entering it. Null for a list nobody has used in an event.
  */
 export async function deckEventUse(db: Db, deckId: string): Promise<DeckEventUse | null> {
-  const [d] = await db.select({ publishedAt: deck.publishedAt }).from(deck).where(eq(deck.id, deckId));
+  const [d] = await db.select({ publishedAt: deck.publishedAt, eventKey: deck.eventKey }).from(deck).where(eq(deck.id, deckId));
+  // A list an event published names that event, whatever it has been registered for since
+  const [kind, ref] = d?.eventKey?.split(/:(.*)/) ?? [];
+  if (kind === "tournament") {
+    const [e] = await db.select({ id: tournament.id, name: tournament.name }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
+      .where(eq(tournamentPlayer.id, Number(ref)));
+    if (e) return { kind, ...e, byEvent: true };
+  }
+  if (kind === "league") {
+    const [e] = await db.select({ month: leagueRun.month }).from(leagueRun).where(eq(leagueRun.id, ref!));
+    if (e) return { kind, month: e.month, byEvent: true };
+  }
   const at = d?.publishedAt?.getTime() ?? 0;
   const [t] = await db.select({ id: tournament.id, name: tournament.name, startsAt: tournament.startsAt }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
     .where(eq(tournamentPlayer.deckId, deckId)).orderBy(desc(tournament.startsAt)).limit(1);
@@ -263,7 +291,7 @@ export interface LoadedDeck {
 /** A version whose decklist is public whatever the deck's visibility: registered in a tournament that has started, or played in a league run that has ended. */
 async function decklistPublished(db: Db, versionId: number): Promise<boolean> {
   const [r] = await db.select({ id: tournamentPlayer.id }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
-    .where(and(eq(tournamentPlayer.deckVersionId, versionId), eq(tournament.status, "finished"))).limit(1);
+    .where(and(eq(tournamentPlayer.deckVersionId, versionId), inArray(tournament.status, ["running", "finished"]))).limit(1);
   if (r) return true;
   const [run] = await db.select({ id: leagueRun.id }).from(leagueRun).where(and(eq(leagueRun.deckVersionId, versionId), eq(leagueRun.status, "ended"))).limit(1);
   return Boolean(run);
@@ -353,11 +381,11 @@ export async function listPublicDecksRanked(db: Db, viewerId: string, formats: r
     .sort((a, b) => b.stars - a.stars || (rankedAt.get(b.id) ?? 0) - (rankedAt.get(a.id) ?? 0) || recent(b) - recent(a));
 }
 
-export async function listPublicDecks(db: Db, format?: string): Promise<DeckSummary[]> {
+export async function listPublicDecks(db: Db, format?: string, limit = 500): Promise<DeckSummary[]> {
   return summaries(db)
     .where(and(eq(deck.visibility, "public"), isNull(deck.deletedAt), format ? eq(deck.format, format) : undefined))
     .orderBy(desc(deck.updatedAt))
-    .limit(500);
+    .limit(limit);
 }
 
 /** Public decks whose current version plays the card (main deck or other deck sections, not the maybeboard). */

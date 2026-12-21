@@ -37,7 +37,7 @@ async function FeaturedDeck({ another }: { another?: string }) {
   const db = getDb();
   // Legality is checked now, not from the stored flag, so a deck with a card that has left the pool never counts.
   // A deck with only 1-2 stars must also have no old version of a card.
-  const all = await listPublicDecks(db).catch(() => []);
+  const all = await listPublicDecks(db, undefined, 100_000).catch(() => []);
   const strong = all.filter((d) => d.stars >= 3);
   const weak = all.filter((d) => d.stars >= 1 && d.stars < 3 && validate(getFormat(d.format), d.entries, findCard).legal);
   const info = await versionInfo(db, weak.flatMap((d) => d.entries)).catch(() => null);
@@ -53,7 +53,7 @@ async function FeaturedDeck({ another }: { another?: string }) {
   const others = another ? ids.filter((x) => x !== another) : ids;
   const pickId = another
     ? (others.length ? others : ids)[Math.floor(Math.random() * (others.length || ids.length))]!
-    : await dailyDeckId(db, day, main, twoStar, (id) => all.some((x) => x.id === id));
+    : await dailyDeckId(db, day, main, twoStar, new Map(all.map((x) => [x.id, x.entries])));
   const pick = all.find((x) => x.id === pickId);
   if (!pick) return null;
   const d = await getDeck(db, pick.id, null).catch(() => null);

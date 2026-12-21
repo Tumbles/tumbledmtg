@@ -324,7 +324,19 @@ const checkInOpen = (t: T, now: number) => now >= t.startsAt.getTime() - CHECK_I
  * the first match is created.
  */
 export async function register(db: Db, userId: string, id: string, deckId: string, now = Date.now()): Promise<void> {
-  const t = await mustGet(db, id);
+  await db.transaction(async (tx) => registerLocked(tx, userId, id, deckId, now));
+  playChanged();
+}
+
+/** The tournament, its row held until the transaction ends: it can't start in the meantime. */
+async function lockTournament(tx: Tx, id: string): Promise<T> {
+  const [t] = await tx.select().from(tournament).where(eq(tournament.id, id)).for("update");
+  if (!t) throw new PlayError("No such tournament.", 404);
+  return t;
+}
+
+async function registerLocked(db: Tx, userId: string, id: string, deckId: string, now: number): Promise<void> {
+  const t = await lockTournament(db, id);
   const [mine] = await db.select().from(tournamentPlayer).where(and(eq(tournamentPlayer.tournamentId, id), eq(tournamentPlayer.userId, userId)));
   const changing = mine && !mine.removedAt && (t.status === "upcoming" || t.status === "waiting");
   if (!changing && (t.status !== "upcoming" || now >= t.startsAt.getTime())) throw new PlayError("Registration has closed.", 409);
@@ -336,13 +348,14 @@ export async function register(db: Db, userId: string, id: string, deckId: strin
   } else {
     await db.insert(tournamentPlayer).values({ tournamentId: id, userId, name: u?.name ?? "?", deckId: d.deckId, deckVersionId: d.versionId, checkedInAt: checkInOpen(t, now) ? new Date(now) : null });
   }
-  playChanged();
 }
 
 export async function unregister(db: Db, userId: string, id: string): Promise<void> {
-  const t = await mustGet(db, id);
-  if (t.status !== "upcoming" && t.status !== "waiting") throw new PlayError("The tournament has started.", 409);
-  await db.delete(tournamentPlayer).where(and(eq(tournamentPlayer.tournamentId, id), eq(tournamentPlayer.userId, userId), isNull(tournamentPlayer.removedAt)));
+  await db.transaction(async (tx) => {
+    const t = await lockTournament(tx, id);
+    if (t.status !== "upcoming" && t.status !== "waiting") throw new PlayError("The tournament has started.", 409);
+    await tx.delete(tournamentPlayer).where(and(eq(tournamentPlayer.tournamentId, id), eq(tournamentPlayer.userId, userId), isNull(tournamentPlayer.removedAt)));
+  });
   await advance(db, id);
   playChanged();
 }
@@ -526,6 +539,8 @@ async function maybeStart(tx: Tx, t: T, now: number, created: string[], rng: P.R
     }).returning();
     botRows.push(row!);
   }
+  // The tournament begins: every human player's deck is locked and published, and the matches are played with the public lists
+  await publishTournamentDecks(tx, t.id, seeded.map((p) => p.id));
   const everyone = [...seeded, ...botRows];
   const structure = t.kind === "weekly" && everyone.length === 3 ? "round_robin" : t.structure;
   await tx.update(tournament).set({ status: "running", structure, startedAt: new Date(now) }).where(eq(tournament.id, t.id));
@@ -653,8 +668,8 @@ async function finish(tx: Tx, t: T, st: State, now: number) {
     await tx.update(tournamentPlayer).set({ placeLow: lo, placeHigh: hi, stars }).where(eq(tournamentPlayer.id, p.id));
   }
   await tx.update(tournament).set({ status: "finished", finishedAt: t.finishedAt ?? new Date(now) }).where(eq(tournament.id, t.id));
-  // Every deck that played is published; the tournament's decklists, matches and stars then point at the published copies.
-  await publishTournamentDecks(tx, t.id, st.players.filter((p) => p.userId && p.seed !== null).map((p) => p.id));
+  // Decks were published at the start (a tournament that was already running then gets them here); the stars go on those lists.
+  if (t.status !== "finished") await publishTournamentDecks(tx, t.id, st.players.filter((p) => p.userId && p.seed !== null).map((p) => p.id));
   const after = await tx.select({ deckId: tournamentPlayer.deckId }).from(tournamentPlayer).where(and(eq(tournamentPlayer.tournamentId, t.id), eq(tournamentPlayer.bot, false)));
   await updateDeckStars(tx, after.map((p) => p.deckId).filter((d): d is string => Boolean(d)));
 }
@@ -775,11 +790,11 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
     .from(tournamentPlayer).leftJoin(user, eq(user.id, tournamentPlayer.userId)).leftJoin(deck, eq(deck.id, tournamentPlayer.deckId))
     .leftJoin(deckVersion, eq(deckVersion.id, tournamentPlayer.deckVersionId)).leftJoin(legacyUser, eq(legacyUser.id, tournamentPlayer.legacyUserId))
     .where(eq(tournamentPlayer.tournamentId, id));
-  // Other players' decklists stay hidden until the tournament is over, so nobody can scout an opponent.
-  const locked = t.status === "finished" || t.kind === "legacy";
+  // Other players' decklists stay hidden until the tournament begins, when every deck in it is locked.
+  const begun = t.status === "running" || t.status === "finished" || Boolean(t.startedAt);
   const players: PlayerView[] = st.players.map((p) => {
     const x = extra.find((e) => e.id === p.id);
-    const showDeck = p.deckId && x?.deckName && (locked || (viewerId !== null && p.userId === viewerId));
+    const showDeck = p.deckId && x?.deckName && (t.kind === "legacy" || (begun && p.seed !== null) || (viewerId !== null && p.userId === viewerId));
     return {
       id: p.id, userId: keyOf(p), name: p.name, username: x?.username ?? null, deck: showDeck ? { id: p.deckId!, name: x.deckName!, versionNo: x.versionNo ?? 1 } : null,
       checkedIn: Boolean(p.checkedInAt), voted: Boolean(p.votedAt), removed: Boolean(p.removedAt), dropped: Boolean(p.droppedAt), seed: p.seed,

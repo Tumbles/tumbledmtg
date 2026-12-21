@@ -202,7 +202,9 @@ input[type=datetime-local], input[type=time], input[type=number], select { backg
 .bracket-match { border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; display: flex; flex-direction: column; gap: 2px; }
 .bracket-slot { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
 .bracket-slot.win { font-weight: 700; }
-.bracket-match.third { margin-top: 16px; }
+.bracket-match { position: relative; }
+.bracket-match.third { position: absolute; left: 0; right: 0; top: calc(100% + 16px); }
+.bracket.has-third { padding-bottom: 140px; }
 /* Tournaments on phones and tablets: tables become stacked rows (or scroll sideways) instead of overflowing */
 @media (max-width: 700px) {
   .tour-list, .tour-list tbody { display: block; }

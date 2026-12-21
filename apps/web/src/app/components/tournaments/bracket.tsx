@@ -29,7 +29,7 @@ export function Bracket({ v }: { v: TournamentView }) {
   });
   const tables0 = Math.max(1, rounds[0]!.pairings.filter((p) => p.table !== 2 || total > 1).length);
   return (
-    <div className="bracket">
+    <div className={`bracket${rounds.some((r) => r.pairings.some((p) => p.table === 2 && p.b)) && total > 1 ? " has-third" : ""}`}>
       {cols.map(({ i, r }) => {
         const pairings = r ? r.pairings.filter((p) => !(i === total && p.table === 2)) : [];
         const third = r && i === total ? r.pairings.find((p) => p.table === 2) : undefined;
@@ -43,6 +43,13 @@ export function Bracket({ v }: { v: TournamentView }) {
                 return (
                   <div className={`bracket-cell${n % 2 === 0 ? (n + 1 < count ? " pair-top" : "") : " pair-bottom"}`} key={n}>
                   <div className="bracket-match">
+                    {i === total && third && third.b && (
+                      <div className="bracket-match third">
+                        <div className="muted small">3rd place</div>
+                        {slot(third.a, third, third.gamesA)}{slot(third.b, third, third.gamesB)}
+                        {third.matchId && <Link className="small" href={`/matches/${third.matchId}`}>{third.status === "finished" ? "Match" : "In progress"}</Link>}
+                      </div>
+                    )}
                     {p ? (
                       <>
                         {slot(p.a, p, p.gamesA)}
@@ -63,13 +70,6 @@ export function Bracket({ v }: { v: TournamentView }) {
                   </div>
                 );
               })}
-              {third && third.b && (
-                <div className="bracket-match third">
-                  <div className="muted small">3rd place</div>
-                  {slot(third.a, third, third.gamesA)}{slot(third.b, third, third.gamesB)}
-                  {third.matchId && <Link className="small" href={`/matches/${third.matchId}`}>{third.status === "finished" ? "Match" : "In progress"}</Link>}
-                </div>
-              )}
             </div>
           </div>
         );

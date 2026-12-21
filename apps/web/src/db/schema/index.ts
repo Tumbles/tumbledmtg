@@ -7,3 +7,4 @@ export * from "./tournaments";
 export * from "./ratings";
 export * from "./bugs";
 export * from "./avatars";
+export * from "./daily-deck";

@@ -8,6 +8,7 @@ import { tournament, tournamentPlayer } from "@/db/schema";
 import { placeLabel } from "@/lib/tournament-config";
 import { fromList, getFormat, validate } from "@tbld/rules";
 import { cardPictureUrl, findCard } from "@/lib/cards";
+import { dailyDeckId } from "@/lib/daily-deck";
 import { getDeck, listPublicDecks, versionInfo, type VersionInfo } from "@/lib/decks";
 
 export const dynamic = "force-dynamic";
@@ -31,44 +32,7 @@ async function starSource(db: Db, deckId: string): Promise<string> {
   return place ? `${place} place in ${r.name}` : `Played in ${r.name}`;
 }
 
-const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
-
-/**
- * Index of the day's deck. Steps through the list by a fixed stride that shares no factor with its length,
- * so every deck comes up once per cycle and none repeats within four days (as long as there are 5+ decks).
- */
-function dailyIndex(day: number, n: number): number {
-  if (n < 2) return 0;
-  let step = 2654435761 % n || 1;
-  while (gcd(step, n) !== 1) step = (step % (n - 1)) + 1;
-  return (day * step) % n;
-}
-
-type Pickable = { id: string };
-
-/** The deck for a day: about one day in four draws from the fallback pool, the rest from the main pool; a deck shown in the last four days is skipped. */
-function dailyPick<T extends Pickable>(day: number, main: T[], extra: T[]): T {
-  const poolFor = (d: number) => {
-    const h = Math.imul(d ^ 0x9e3779b9, 0x85ebca6b) >>> 0;
-    const fallbackDay = (h >>> 13) % 4 === 0;
-    return (fallbackDay && extra.length) || !main.length ? extra : main;
-  };
-  const naive = (d: number) => { const p = poolFor(d); return p[dailyIndex(d, p.length)]!; };
-  const recent = new Set([1, 2, 3, 4].map((k) => naive(day - k).id));
-  const first = naive(day);
-  if (!recent.has(first.id)) return first;
-  // Rolled a recent deck: take the next unused one in the same pool, then in the other pool; fallback pool only as a last resort.
-  const p = poolFor(day);
-  const order = [...p, ...(p === main ? extra : main)];
-  const start = Math.max(0, p.indexOf(first));
-  for (let i = 1; i < order.length; i++) {
-    const c = order[(start + i) % order.length]!;
-    if (!recent.has(c.id)) return c;
-  }
-  return first;
-}
-
-/** One public deck per Vancouver day (3+ stars; or 1-2 stars and legal with current card versions; about one day in four any 2-star deck instead), the same for every visitor. */
+/** One public deck per Vancouver day (3+ stars, or 1-2 stars and legal with current card versions; about one day in four any 2-star deck instead), the same for every visitor. */
 async function FeaturedDeck({ another }: { another?: string }) {
   const db = getDb();
   // Legality is checked now, not from the stored flag, so a deck with a card that has left the pool never counts.
@@ -78,18 +42,20 @@ async function FeaturedDeck({ another }: { another?: string }) {
   const weak = all.filter((d) => d.stars >= 1 && d.stars < 3 && validate(getFormat(d.format), d.entries, findCard).legal);
   const info = await versionInfo(db, weak.flatMap((d) => d.entries)).catch(() => null);
   const base = [...strong, ...(info ? weak.filter((d) => d.entries.every((e) => typeof e.cardVersionId !== "number" || info.get(e.cardVersionId)?.current !== false)) : [])];
-  // The fallback pool: any other 2-star deck, legal or not.
-  const extra = all.filter((d) => d.stars === 2 && !base.includes(d)).sort((a, b) => a.id.localeCompare(b.id));
-  const main = base.sort((a, b) => a.id.localeCompare(b.id));
-  const decks = [...main, ...extra];
-  if (!decks.length) return null;
+  // The 2-star pool: every 2-star deck, legal or not
+  const main = base.map((d) => d.id);
+  const twoStar = all.filter((d) => d.stars === 2).map((d) => d.id);
+  const ids = [...new Set([...main, ...twoStar])];
+  if (!ids.length) return null;
   // The day changes at midnight in Vancouver, which no longer uses daylight saving (UTC-7 all year).
   const day = Math.floor((Date.now() - 7 * 3_600_000) / 86_400_000);
   // "Show me another" picks a random eligible deck other than the one on screen
-  const others = another ? decks.filter((x) => x.id !== another) : decks;
-  const pick = another
-    ? (others.length ? others : decks)[Math.floor(Math.random() * (others.length || decks.length))]!
-    : dailyPick(day, main, extra);
+  const others = another ? ids.filter((x) => x !== another) : ids;
+  const pickId = another
+    ? (others.length ? others : ids)[Math.floor(Math.random() * (others.length || ids.length))]!
+    : await dailyDeckId(db, day, main, twoStar, (id) => all.some((x) => x.id === id));
+  const pick = all.find((x) => x.id === pickId);
+  if (!pick) return null;
   const d = await getDeck(db, pick.id, null).catch(() => null);
   if (!d) return null;
   const source = await starSource(db, d.id);

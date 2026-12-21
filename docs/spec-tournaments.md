@@ -7,14 +7,14 @@ Items marked **(default)** were chosen without Brett's input and can be changed 
 ## Kinds of tournament
 
 - **Weekly tournaments** are created automatically from a template. They are always single elimination, best of 3, with random seeding. With exactly 3 players, a weekly tournament is a round robin instead.
-- **Hand-planned tournaments** are created by an organiser, who chooses single elimination or Swiss, and random seeding or seeding by rating.
+- **Hand-planned tournaments** are created by an organiser, who chooses single elimination, double elimination or Swiss, and random seeding or seeding by rating.
 - Only users with the organiser or admin role can create tournaments and weekly templates.
 - Every tournament is best of 3. Best of 1 exists only as an option for custom games.
 - Only Standard is offered until Duplex works online.
 
 ## Settings
 
-- **Tournament:** name, description, format, structure (single elimination or Swiss), seeding (hand-planned only), top cut (Swiss only: none, top 4 or top 8) and start time.
+- **Tournament:** name, description, format, structure (single elimination, double elimination or Swiss), seeding (hand-planned only), top cut (Swiss only: none, top 4 or top 8) and start time.
 - **Weekly template:** name, description, format, day of the week and time. The time is stored in America/Vancouver time **(default)**; pages show every time in the viewer's own time zone.
 - Each weekly tournament is created 7 days before its start, which opens its registration **(default)**.
 - There is no player limit **(default)**.
@@ -54,6 +54,12 @@ Items marked **(default)** were chosen without Brett's input and can be changed 
 - With seeding by rating, players are seeded by rating in the tournament's format; unrated players are seeded last, in random order **(default)**.
 - The semifinal losers play a 3rd-place match at the same time as the final.
 - Places: the final and the 3rd-place match decide 1st to 4th. The losers of each earlier round share the places after the players who are still in. For example, quarterfinal losers share 5th to 8th.
+
+### Double elimination (hand-planned only)
+
+- A winners bracket (laid out like single elimination) and a losers bracket. There is no 3rd-place match: the losers final decides 3rd.
+- The Grand Final is one best of 5 with no bracket reset (Brett, 2026-12-21). The winners-bracket player starts with one game win. Its match clock is the best-of-3 clock times 1.33, rounded up to a whole minute (30 minutes).
+- Places: the Grand Final decides 1st and 2nd; the others are placed by when they went out of the losers bracket.
 
 ### Round robin (3 players)
 

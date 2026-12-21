@@ -16,6 +16,8 @@ export interface GameServerMatch {
   matchId: string;
   format: string;
   bestOf: number;
+  /** Games each seat has before game 1 (a Grand Final's head start); absent for none. */
+  wins?: number[];
   /** Each player's time for the whole match; null = no clock. */
   clock: { seconds: number } | null;
   /** Tournament matches: the ready countdown before game 1. */

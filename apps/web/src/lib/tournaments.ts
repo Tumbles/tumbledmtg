@@ -12,7 +12,7 @@ import { playChanged } from "./play-bus";
 import { PLAY_FORMATS } from "./play-config";
 import { rateMatch, ratingsFor } from "./ratings";
 import {
-  BOT_FILLS, BOT_MAX, botsNeeded, CHECK_IN_MS, MIN_PLAYERS, NEXT_ROUND_MS, REMOVE_MISSING_MS, swissRoundsFor, TOURNAMENT_BEST_OF, TOURNAMENT_CLOCK, TOURNAMENT_TZ,
+  BOT_FILLS, BOT_MAX, botsNeeded, CHECK_IN_MS, GRAND_FINAL_BEST_OF, GRAND_FINAL_CLOCK, MIN_PLAYERS, NEXT_ROUND_MS, REMOVE_MISSING_MS, swissRoundsFor, TOURNAMENT_BEST_OF, TOURNAMENT_CLOCK, TOURNAMENT_TZ,
   VOTE_AFTER_MS, WEEKLY_LEAD_MS,
 } from "./tournament-config";
 
@@ -144,7 +144,7 @@ export function tournamentInput(b: Record<string, unknown>): TournamentInput {
 function checkInput(i: TournamentInput) {
   if (!i.name.trim()) throw new PlayError("Give the tournament a name.");
   if (!(PLAY_FORMATS as readonly string[]).includes(i.format) || !(i.format in FORMATS)) throw new PlayError("That format can't be played online yet.");
-  if (!["single_elim", "swiss"].includes(i.structure)) throw new PlayError("Single elimination or Swiss.");
+  if (!["single_elim", "double_elim", "swiss"].includes(i.structure)) throw new PlayError("Single elimination, double elimination or Swiss.");
   if (!["random", "rating"].includes(i.seeding)) throw new PlayError("Random seeding or seeding by rating.");
   if (![0, 4, 8].includes(i.topCut) || (i.structure !== "swiss" && i.topCut)) throw new PlayError("A top cut is none, 4 or 8, and only for Swiss.");
   if (i.swissRounds !== null && (!Number.isInteger(i.swissRounds) || i.swissRounds < 1 || i.swissRounds > 15)) throw new PlayError("Swiss rounds: 1 to 15.");
@@ -275,17 +275,22 @@ export async function setStars(db: Db, actorId: string, id: string, playerId: nu
  */
 export async function setResult(db: Db, actorId: string, id: string, matchId: string, winnerId: string, winnerGames: number, loserGames: number): Promise<void> {
   await assertOrganiser(db, actorId);
-  if (![1, 2].includes(winnerGames) || ![0, 1].includes(loserGames) || loserGames >= winnerGames) throw new PlayError("Games: 2–0, 2–1 or 1–0.");
   const t = await mustGet(db, id);
   if (t.status !== "running" && t.status !== "finished") throw new PlayError("That tournament isn't running.", 409);
   const [m] = await db.select().from(match).where(and(eq(match.id, matchId), eq(match.tournamentId, id)));
   if (!m) throw new PlayError("Not a match of this tournament.", 404);
   const [{ last }] = (await db.select({ last: sql<number>`max(${tournamentRound.roundNo})::int` }).from(tournamentRound).where(eq(tournamentRound.tournamentId, id))) as [{ last: number }];
+  const need = Math.floor(m.bestOf / 2) + 1;
+  if (!Number.isInteger(winnerGames) || !Number.isInteger(loserGames) || winnerGames < 1 || winnerGames > need || loserGames < 0 || loserGames >= Math.min(need, winnerGames)) {
+    throw new PlayError(need === 3 ? "Games: 3–0, 3–1 or 3–2." : "Games: 2–0, 2–1 or 1–0.");
+  }
   if (m.roundNo !== last) throw new PlayError("The next round has been paired: this result can't change now.", 409);
   const seats = await db.select().from(matchPlayer).where(eq(matchPlayer.matchId, matchId));
   const bots = new Map((await db.select().from(tournamentPlayer).where(and(eq(tournamentPlayer.tournamentId, id), eq(tournamentPlayer.bot, true)))).map((p) => [p.name, keyOf(p)]));
   const win = seats.find((s) => (s.userId ?? bots.get(s.name)) === winnerId);
   if (!win) throw new PlayError("The winner must be one of the match's players.");
+  // Seat 1 of a Grand Final came through the winners bracket and has a game from the start
+  if (m.bestOf === GRAND_FINAL_BEST_OF && win.seat !== 1 && loserGames < 1) throw new PlayError("The winners-bracket player starts with one game win.");
   const wasLive = ACTIVE_MATCH.includes(m.status);
   await db.transaction(async (tx) => {
     await tx.update(match).set({ status: "finished", winnerSeat: win.seat, endReason: "organiser", finishedAt: m.finishedAt ?? new Date() }).where(eq(match.id, matchId));
@@ -386,6 +391,7 @@ interface MatchInfo {
   table: number;
   status: string;
   endReason: string | null;
+  bestOf: number;
   finishedAt: Date | null;
   /** Players who lost without ever playing (no-shows). */
   noShows: string[];
@@ -422,7 +428,7 @@ async function loadState(db: Conn, id: string): Promise<State> {
     const noShows = m.endReason === "abandoned" ? [k1, k2]
       : m.endReason === "disconnect" && winner && reasons.every((r) => r === "disconnect") ? [winner === k1 ? k2 : k1] : [];
     pairings.push({ round: m.roundNo!, table: m.tableNo!, a: k1, b: k2, winner, done: isDone(m), gamesA: s1.gamesWon, gamesB: s2.gamesWon });
-    matches.push({ id: m.id, round: m.roundNo!, table: m.tableNo!, status: m.status, endReason: m.endReason, finishedAt: m.finishedAt, noShows });
+    matches.push({ id: m.id, round: m.roundNo!, table: m.tableNo!, status: m.status, endReason: m.endReason, bestOf: m.bestOf, finishedAt: m.finishedAt, noShows });
   }
   for (const r of rounds) for (const b of r.byes) pairings.push({ round: r.roundNo, table: b.table, a: b.userId, b: null, winner: b.userId, done: true, gamesA: 0, gamesB: 0 });
   pairings.sort((x, y) => x.round - y.round || x.table - y.table);
@@ -437,6 +443,7 @@ const roundPairings = (st: State, stage: string) => {
   const rounds = st.rounds.filter((r) => r.stage === stage).map((r) => r.roundNo);
   return rounds.map((n) => st.pairings.filter((p) => p.round === n));
 };
+const byRound = (st: State) => st.rounds.map((r) => st.pairings.filter((p) => p.round === r.roundNo));
 const cutSize = (topCut: number, n: number) => (topCut === 8 && n >= 8 ? 8 : topCut >= 4 && n >= 4 ? 4 : 0);
 
 // ── Moving tournaments along ─────────────────────────────────────────────
@@ -524,6 +531,7 @@ async function maybeStart(tx: Tx, t: T, now: number, created: string[], rng: P.R
   await tx.update(tournament).set({ status: "running", structure, startedAt: new Date(now) }).where(eq(tournament.id, t.id));
   const keys = everyone.map((p) => keyOf(p)!);
   const first = structure === "single_elim" ? { stage: "bracket", pairs: P.bracketRound1(keys) }
+    : structure === "double_elim" ? { stage: "double", pairs: P.bracketRound1(keys) }
     : structure === "round_robin" ? { stage: "round_robin", pairs: roundRobinRound(keys, 0, new Set()) }
     : { stage: "swiss", pairs: P.swissPair(P.swissStandings(keys, []).sort((a, b) => keys.indexOf(a.key) - keys.indexOf(b.key)), [], true, rng) };
   await pairRound(tx, { ...t, structure }, 1, first.stage, first.pairs, created);
@@ -547,6 +555,10 @@ function nextPlan(t: T, st: State, rng: P.Rng): Plan {
     if (r >= P.bracketRounds(keys.length)) return done;
     const tables = P.bracketSize(keys.length) / 2 ** (r - 1) / 2;
     return { finished: false, stage: "bracket", pairs: P.bracketNext(st.pairings.filter((p) => p.round === r), tables, removed) };
+  }
+  if (t.structure === "double_elim") {
+    if (r >= P.doubleRounds(keys.length)) return done;
+    return { finished: false, stage: "double", pairs: P.doubleNext(byRound(st), keys.length, r + 1, removed) };
   }
   if (t.structure === "round_robin") {
     if (r >= P.ROUND_ROBIN.length) return done;
@@ -603,10 +615,11 @@ async function pairRound(tx: Tx, t: T, roundNo: number, stage: string, pairs: P.
   for (const p of pairs) {
     if (!p.b) continue;
     const seats = [seat(p.a), seat(p.b)];
+    if (p.grandFinal) seats[0]!.wins = 1;
     const bots = seats.filter((s) => !s.userId).length;
     // Matches with a TumbleBot are never rated. Two TumbleBots play each other on the game server like anyone else.
     created.push(await recordMatch(tx, {
-      format: t.format, bestOf: TOURNAMENT_BEST_OF, clock: TOURNAMENT_CLOCK, source: "tournament", rated: bots === 0, tournament: { id: t.id, round: roundNo, table: p.table },
+      format: t.format, bestOf: p.grandFinal ? GRAND_FINAL_BEST_OF : TOURNAMENT_BEST_OF, clock: p.grandFinal ? GRAND_FINAL_CLOCK : TOURNAMENT_CLOCK, source: "tournament", rated: bots === 0, tournament: { id: t.id, round: roundNo, table: p.table },
     }, seats));
   }
 }
@@ -614,7 +627,8 @@ async function pairRound(tx: Tx, t: T, roundNo: number, stage: string, pairs: P.
 /** Places of everyone who started. */
 function places(t: T, st: State): Map<string, [number, number]> {
   const keys = seededKeys(st);
-  if (t.structure === "single_elim") return P.bracketPlaces(st.rounds.map((r) => st.pairings.filter((p) => p.round === r.roundNo)));
+  if (t.structure === "single_elim") return P.bracketPlaces(byRound(st));
+  if (t.structure === "double_elim") return P.doublePlaces(byRound(st));
   if (t.structure === "round_robin") return P.roundRobinPlaces(keys, st.pairings);
   const rows = P.swissStandings(keys, roundPairings(st, "swiss").flat(), droppedKeys(st));
   const cutRounds = roundPairings(st, "cut");
@@ -734,6 +748,8 @@ export interface PairingView {
   /** Couldn't start on the game server: an organiser must enter a result. */
   stuck: boolean;
   noResult: boolean;
+  /** Games needed to take the match is more than half of this. */
+  bestOf: number;
 }
 
 export interface TournamentView {
@@ -743,7 +759,7 @@ export interface TournamentView {
   rounds: { roundNo: number; stage: string; pairings: PairingView[] }[];
   /** Swiss standings. */
   standings: (P.Standing & { name: string })[] | null;
-  /** Rounds a bracket (or a top cut) has in all. */
+  /** Rounds a bracket (or a top cut) has in all; for double elimination, the Grand Final's round. */
   bracketRounds: number;
   me: null | {
     registered: boolean; checkedIn: boolean; voted: boolean; dropped: boolean; removed: boolean; deckId: string | null; matchId: string | null;
@@ -776,7 +792,7 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
       const m = st.matches.find((x) => x.round === p.round && x.table === p.table && p.b);
       return {
         table: p.table, a: p.a, b: p.b, matchId: m?.id ?? null, status: m?.status ?? "bye", winner: p.winner, gamesA: p.gamesA, gamesB: p.gamesB,
-        stuck: Boolean(m && m.status === "aborted" && m.endReason !== "abandoned"), noResult: Boolean(m && p.done && !p.winner),
+        stuck: Boolean(m && m.status === "aborted" && m.endReason !== "abandoned"), noResult: Boolean(m && p.done && !p.winner), bestOf: m?.bestOf ?? TOURNAMENT_BEST_OF,
       };
     }),
   }));
@@ -784,7 +800,7 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
   const nameOf = (k: string) => st.players.find((p) => keyOf(p) === k)?.name ?? "?";
   const standings = t.structure === "swiss" && keys.length
     ? P.swissStandings(keys, roundPairings(st, "swiss").flat(), droppedKeys(st)).map((r) => ({ ...r, name: nameOf(r.key) })) : null;
-  const bracketRounds = t.structure === "single_elim" ? P.bracketRounds(keys.length) : t.structure === "swiss" ? Math.log2(Math.max(1, cutSize(t.topCut, keys.length))) : 0;
+  const bracketRounds = t.structure === "single_elim" ? P.bracketRounds(keys.length) : t.structure === "double_elim" ? P.doubleRounds(keys.length) : t.structure === "swiss" ? Math.log2(Math.max(1, cutSize(t.topCut, keys.length))) : 0;
 
   let me: TournamentView["me"] = null;
   if (viewerId) {

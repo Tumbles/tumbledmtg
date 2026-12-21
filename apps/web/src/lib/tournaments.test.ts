@@ -181,6 +181,31 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tournaments (needs TEST_DATABAS
     expect(await roundMatches(id, 3)).toHaveLength(0);
   });
 
+  it("plays a double elimination to a best-of-5 Grand Final with a one-game head start", async () => {
+    const id = await T.createTournament(db, "org", { name: "Double", description: "", format: "standard", structure: "double_elim", seeding: "random", topCut: 0, swissRounds: null, startsAt: new Date(T0) });
+    for (const u of ids) await T.register(db, u, id, decks[u]!, T0 - 600_000);
+    for (const u of ids) await T.checkIn(db, u, id, T0 - 600_000);
+    let now = T0 + 1000;
+    for (let round = 1; round <= 6; round++) {
+      await T.advance(db, id, now);
+      const ms = await roundMatches(id, round);
+      if (round < 6) for (const m of ms) await finishMatch(m.id, 1);
+      now += 600_000;
+    }
+    const [gf] = await roundMatches(id, 6);
+    expect(gf).toMatchObject({ bestOf: 5, clock: "30", status: "starting" });
+    expect(sent.find((m) => m.matchId === gf!.id)).toMatchObject({ bestOf: 5, wins: [1, 0], clock: { seconds: 1800 } });
+    const seats = await db.select().from(s.matchPlayer).where(eq(s.matchPlayer.matchId, gf!.id));
+    const second = seats.find((x) => x.seat === 2)!;
+    await expect(T.setResult(db, "org", id, gf!.id, second.userId!, 3, 0)).rejects.toThrow(/one game win/);
+    await T.setResult(db, "org", id, gf!.id, second.userId!, 3, 1);
+    await T.advance(db, id, now);
+    const v = (await T.tournamentView(db, id, null))!;
+    expect(v.t.status).toBe("finished");
+    expect(v.players.map((x) => x.placeLow)).toEqual([1, 2, 3, 4, 5]);
+    expect(v.players[0]!.userId).toBe(second.userId);
+  });
+
   it("makes the owner account an admin, and only admins set roles", async () => {
     await db.insert(s.user).values({ id: "owner", name: "Tumbles", email: "owner@x.test", username: "Tumbles", role: null });
     await T.ensureOwnerAdmin(db);

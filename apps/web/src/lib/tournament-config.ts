@@ -16,13 +16,16 @@ export const MIN_PLAYERS = 3;
 /** Every tournament match: best of 3, 22 minutes per player for the match, a 5-minute ready countdown. */
 export const TOURNAMENT_BEST_OF = 3;
 export const TOURNAMENT_CLOCK = "22";
+/** Double elimination's Grand Final: one best of 5 (no bracket reset), the winners-bracket player starting a game up (Brett, 2026-12-21). */
+export const GRAND_FINAL_BEST_OF = 5;
+export const GRAND_FINAL_CLOCK = String(Math.ceil(Number(TOURNAMENT_CLOCK) * 1.33));
 export const READY_SECONDS = 300;
 
 /** Stars: S = round(STARS_PER_HALVING · log2(N / (STARS_ZERO_AT · p))), 0 to 5. */
 export const STARS_PER_HALVING = 1.5;
 export const STARS_ZERO_AT = 2;
 
-export const STRUCTURE_LABELS: Record<string, string> = { single_elim: "Single elimination", swiss: "Swiss", round_robin: "Round robin", legacy: "Challonge" };
+export const STRUCTURE_LABELS: Record<string, string> = { single_elim: "Single elimination", double_elim: "Double elimination", swiss: "Swiss", round_robin: "Round robin", legacy: "Challonge" };
 export const STATUS_LABELS: Record<string, string> = { upcoming: "Upcoming", waiting: "Waiting for players", running: "In progress", finished: "Finished", cancelled: "Cancelled" };
 export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 

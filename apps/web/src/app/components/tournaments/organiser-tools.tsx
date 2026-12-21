@@ -18,12 +18,12 @@ export function RemovePlayer({ id, playerId, name }: { id: string; playerId: num
   return <button className="link small" disabled={busy} onClick={() => { if (confirm(`Remove ${name}?`)) void run("remove", { playerId }); }}>Remove</button>;
 }
 
-/** Enter or correct a match result: who won, and 2–0, 2–1 (or 1–0 for a match of one game). */
-export function SetResult({ id, matchId, a, b }: { id: string; matchId: string; a: { userId: string; name: string }; b: { userId: string; name: string } }) {
+/** Enter or correct a match result: who won, and 2–0 or 2–1 (3–0 to 3–2 in a best of 5). */
+export function SetResult({ id, matchId, bestOf, a, b }: { id: string; matchId: string; bestOf: number; a: { userId: string; name: string }; b: { userId: string; name: string } }) {
   const { run, error, busy } = useTournamentAction(id);
   const [open, setOpen] = useState(false);
   const [winner, setWinner] = useState(a.userId);
-  const [score, setScore] = useState("2-0");
+  const [score, setScore] = useState(bestOf === 5 ? "3-0" : "2-0");
   if (!open) return <button className="link small" onClick={() => setOpen(true)}>Set result</button>;
   return (
     <span className="set-result">
@@ -31,7 +31,7 @@ export function SetResult({ id, matchId, a, b }: { id: string; matchId: string; 
         <option value={a.userId}>{a.name}</option><option value={b.userId}>{b.name}</option>
       </select>
       <select value={score} onChange={(e) => setScore(e.target.value)} aria-label="Games">
-        <option>2-0</option><option>2-1</option>
+        {(bestOf === 5 ? ["3-0", "3-1", "3-2"] : ["2-0", "2-1"]).map((s) => <option key={s}>{s}</option>)}
       </select>
       <button disabled={busy} onClick={() => { const [w, l] = score.split("-").map(Number); void run("result", { matchId, winnerId: winner, winnerGames: w, loserGames: l }).then((ok) => ok && setOpen(false)); }}>Save</button>
       <button className="secondary" onClick={() => setOpen(false)}>Back</button>

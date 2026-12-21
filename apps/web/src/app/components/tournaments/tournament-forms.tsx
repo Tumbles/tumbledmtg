@@ -72,6 +72,7 @@ export function TournamentForm({ initial, editId, weekly, onDone }: { initial?: 
           <label>Structure
             <select value={f.structure} onChange={(e) => set("structure", e.target.value)}>
               <option value="single_elim">Single elimination</option>
+              <option value="double_elim">Double elimination</option>
               <option value="swiss">Swiss</option>
             </select>
           </label>
@@ -97,7 +98,7 @@ export function TournamentForm({ initial, editId, weekly, onDone }: { initial?: 
         <label>Starts <input type="datetime-local" value={f.startsAt} onChange={(e) => set("startsAt", e.target.value)} required /></label>
       </div>
       <BotSettings min={f.botMin} fill={f.botFill} onMin={(n) => set("botMin", n)} onFill={(v) => set("botFill", v)} />
-      <p className="small muted">Best of 3. Times are in your own time zone. Check-in opens 30 minutes before the start.</p>
+      <p className="small muted">Best of 3{f.structure === "double_elim" ? " (the Grand Final is one best of 5)" : ""}. Times are in your own time zone. Check-in opens 30 minutes before the start.</p>
       {error && <p className="error">{error}</p>}
       <div className="actions"><button disabled={busy}>{editId ? "Save" : "Create tournament"}</button></div>
     </form>

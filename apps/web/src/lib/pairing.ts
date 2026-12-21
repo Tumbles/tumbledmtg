@@ -54,6 +54,8 @@ export interface NewPairing {
   table: number;
   a: string;
   b: string | null;
+  /** Double elimination's Grand Final; `a` came through the winners bracket. */
+  grandFinal?: boolean;
 }
 
 /** Round 1 of a bracket for players in seed order. The top seeds get the byes. */
@@ -122,6 +124,69 @@ export function bracketPlaces(rounds: readonly (readonly Pairing[])[], offset = 
     const gone = rounds[r]!.flatMap(outOf).filter((k) => !places.has(k));
     if (!gone.length) continue;
     for (const k of gone) set(k, placed + 1, placed + gone.length);
+    placed += gone.length;
+  }
+  return places;
+}
+
+// ── Double elimination ───────────────────────────────────────────────────
+//
+// With a bracket of 2^k: winners round r is played in tournament round r (r = 1..k), losers round j in tournament
+// round j + 1 (j = 1..2k-2), and the Grand Final in round 2k. Losers-bracket tables are numbered from LOSERS + 1.
+
+export const LOSERS = 1000;
+export const doubleRounds = (n: number) => 2 * bracketRounds(n);
+
+/** The tables of losers round j in a bracket of `size`. */
+export const losersTables = (size: number, j: number) => size / 2 ** (Math.ceil(j / 2) + 1);
+
+/** The winners table whose loser drops to table t of losers round 2m (mirrored every other time, to put off rematches). */
+export const dropTable = (size: number, m: number, t: number) => (m % 2 ? size / 2 ** (m + 1) - t + 1 : t);
+
+/** Tournament round `round` (2 or later) from the rounds before it (`prev[0]` is round 1). */
+export function doubleNext(prev: readonly (readonly Pairing[])[], n: number, round: number, out: ReadonlySet<string> = new Set()): NewPairing[] {
+  const size = bracketSize(n), k = bracketRounds(n);
+  const at = (r: number, t: number) => prev[r - 1]?.find((p) => p.table === t);
+  const stays = (x: string | null) => (x && !out.has(x) ? x : null);
+  const winner = (r: number, t: number) => stays(at(r, t)?.winner ?? null);
+  const loser = (r: number, t: number) => {
+    const p = at(r, t);
+    return stays(p ? loserOf(p) : null);
+  };
+  const next: NewPairing[] = [];
+  const add = (table: number, x: string | null, y: string | null, extra: Partial<NewPairing> = {}) => {
+    if (x) next.push({ table, a: x, b: y, ...extra });
+    else if (y) next.push({ table, a: y, b: null });
+  };
+  if (round === 2 * k) {
+    const w = winner(k, 1), l = winner(2 * k - 1, LOSERS + 1);
+    add(1, w, l, w && l ? { grandFinal: true } : {});
+    return next;
+  }
+  if (round <= k) for (let t = 1; t <= size / 2 ** round; t++) add(t, winner(round - 1, 2 * t - 1), winner(round - 1, 2 * t));
+  const j = round - 1;
+  for (let t = 1; t <= losersTables(size, j); t++) {
+    if (j === 1) add(LOSERS + t, loser(1, 2 * t - 1), loser(1, 2 * t));
+    else if (j % 2 === 0) add(LOSERS + t, winner(round - 1, LOSERS + t), loser(j / 2 + 1, dropTable(size, j / 2, t)));
+    else add(LOSERS + t, winner(round - 1, LOSERS + 2 * t - 1), winner(round - 1, LOSERS + 2 * t));
+  }
+  return next;
+}
+
+/** Places in a finished double elimination: the Grand Final decides 1st and 2nd; the rest by when they went out. */
+export function doublePlaces(rounds: readonly (readonly Pairing[])[]): Map<string, [number, number]> {
+  const places = new Map<string, [number, number]>();
+  const final = rounds.at(-1)?.find((p) => p.table === 1);
+  if (final) {
+    if (isBye(final)) places.set(final.a, [1, 1]);
+    else if (final.winner) { places.set(final.winner, [1, 1]); places.set(loserOf(final)!, [2, 2]); }
+    else { places.set(final.a, [1, 2]); places.set(final.b!, [1, 2]); }
+  }
+  let placed = Math.max(0, ...[...places.values()].map(([, hi]) => hi));
+  for (let r = rounds.length - 2; r >= 0; r--) {
+    // A winners-bracket loss with a winner only drops the player to the losers bracket
+    const gone = rounds[r]!.filter((p) => p.table > LOSERS || !p.winner).flatMap(outOf).filter((x) => !places.has(x));
+    for (const x of gone) places.set(x, [placed + 1, placed + gone.length]);
     placed += gone.length;
   }
   return places;

@@ -35,7 +35,7 @@ export const tournament = pgTable(
     name: text("name").notNull(),
     description: text("description").notNull().default(""),
     format: text("format").notNull(),
-    /** single_elim or swiss; a weekly tournament that starts with exactly 3 players becomes round_robin. legacy for old ones. */
+    /** single_elim, double_elim or swiss; a weekly tournament that starts with exactly 3 players becomes round_robin. legacy for old ones. */
     structure: text("structure").notNull(),
     /** random or rating. */
     seeding: text("seeding").notNull().default("random"),

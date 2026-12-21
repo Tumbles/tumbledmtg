@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormat } from "@tbld/rules";
-import { Bracket } from "../../components/tournaments/bracket";
+import { Bracket, DoubleBracket } from "../../components/tournaments/bracket";
 import { AutoRefresh } from "../../components/tournaments/auto-refresh";
 import { LocalTime } from "../../components/tournaments/local-time";
 import { CancelTournament, RemovePlayer, SetResult, SetStars } from "../../components/tournaments/organiser-tools";
 import { EditTournament } from "../../components/tournaments/tournament-forms";
 import { TournamentActions } from "../../components/tournaments/tournament-actions";
 import { getDb } from "@/db";
+import { LOSERS } from "@/lib/pairing";
 import { currentUser } from "@/lib/session";
 import { placeLabel, STATUS_LABELS, STRUCTURE_LABELS } from "@/lib/tournament-config";
 import { tournamentView, type PairingView, type PlayerView, type TournamentView } from "@/lib/tournaments";
@@ -26,6 +27,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 function roundTitle(stage: string, roundNo: number, first: number, total: number): string {
   if (stage === "swiss" || stage === "round_robin") return `Round ${roundNo}`;
   const i = roundNo - first + 1;
+  if (stage === "double") return i === total ? "Grand Final" : `Round ${i}`;
   const left = total - i;
   return left === 0 ? "Final and 3rd place" : left === 1 ? "Semifinals" : left === 2 ? "Quarterfinals" : `Round ${i}`;
 }
@@ -34,11 +36,12 @@ function PlayerName({ p }: { p: { name: string; username: string | null } }) {
   return <PlayerLink username={p.username} name={p.name} />;
 }
 
-function Pairing({ v, p, stage, last, viewerId }: { v: TournamentView; p: PairingView; stage: string; last: boolean; viewerId: string | null }) {
+function Pairing({ v, p, stage, last, latest, viewerId }: { v: TournamentView; p: PairingView; stage: string; last: boolean; latest: boolean; viewerId: string | null }) {
   const by = (id: string | null) => v.players.find((x) => x.userId === id);
   const a = by(p.a)!, b = p.b ? by(p.b) : null;
   const bracketLast = last && stage !== "swiss" && stage !== "round_robin";
-  const label = bracketLast ? (p.table === 1 ? "Final" : "3rd place") : `Table ${p.table}`;
+  const label = stage === "double" ? (bracketLast ? "Grand Final" : p.table > LOSERS ? `Losers ${p.table - LOSERS}` : `Winners ${p.table}`)
+    : bracketLast ? (p.table === 1 ? "Final" : "3rd place") : `Table ${p.table}`;
   const nameCell = (x: PlayerView, id: string) => <span className={p.winner === id ? "winner" : undefined}><PlayerName p={x} /></span>;
   const status = !b ? "Bye"
     : p.status === "finished" ? `${p.gamesA}–${p.gamesB}`
@@ -58,7 +61,7 @@ function Pairing({ v, p, stage, last, viewerId }: { v: TournamentView; p: Pairin
       </td>
       <td>
         {p.matchId && viewerId && (p.a === viewerId || p.b === viewerId) && (p.status === "starting" || p.status === "playing") && <a className="button" href={`/matches/${p.matchId}/play`}>Go to match</a>}
-        {v.organiser && p.matchId && last && b && a?.userId && b.userId && <SetResult id={v.t.id} matchId={p.matchId} a={{ userId: a.userId, name: a.name }} b={{ userId: b.userId, name: b.name }} />}
+        {v.organiser && p.matchId && latest && b && a?.userId && b.userId && <SetResult id={v.t.id} matchId={p.matchId} bestOf={p.bestOf} a={{ userId: a.userId, name: a.name }} b={{ userId: b.userId, name: b.name }} />}
       </td>
     </tr>
   );
@@ -82,7 +85,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
       {live && <AutoRefresh />}
       <h1>{t.name}</h1>
       <p className="muted">
-        {legacy ? `Challonge (${t.legacy?.type ?? "bracket"})` : `${STRUCTURE_LABELS[t.structure] ?? t.structure}${t.structure === "swiss" && t.topCut ? ` with a top ${t.topCut}` : ""} · Best of 3`} ·{" "}
+        {legacy ? `Challonge (${t.legacy?.type ?? "bracket"})` : `${STRUCTURE_LABELS[t.structure] ?? t.structure}${t.structure === "swiss" && t.topCut ? ` with a top ${t.topCut}` : ""} · Best of 3${t.structure === "double_elim" ? " (Grand Final best of 5)" : ""}`} ·{" "}
         <LocalTime iso={t.startsAt.toISOString()} long /> · {STATUS_LABELS[t.status]}
         {t.kind === "weekly" && " · weekly"}
       </p>
@@ -146,12 +149,13 @@ export default async function TournamentPage({ params }: { params: Params }) {
       )}
 
       {t.structure === "single_elim" && !legacy && v.rounds.length > 0 && <><h2>Bracket</h2><Bracket v={v} /></>}
+      {t.structure === "double_elim" && v.rounds.length > 0 && <DoubleBracket v={v} />}
       {v.rounds.map((r) => (
         <section key={r.roundNo}>
           <h2>{roundTitle(r.stage, r.roundNo, stageFirst(r.stage), bracketTotal())}{r.stage === "cut" && <span className="muted small"> · top cut</span>}</h2>
           <table className="deck-table tour-list">
             <tbody>
-              {r.pairings.map((p) => <Pairing key={p.table} v={v} p={p} stage={r.stage} last={isFinalRound(r)} viewerId={user?.id ?? null} />)}
+              {r.pairings.map((p) => <Pairing key={p.table} v={v} p={p} stage={r.stage} last={isFinalRound(r)} latest={r.roundNo === v.rounds.at(-1)?.roundNo} viewerId={user?.id ?? null} />)}
             </tbody>
           </table>
         </section>

@@ -113,6 +113,8 @@ export interface Seat {
   deck: UsableDeck;
   /** League matches: the run played. */
   runId?: string;
+  /** Games the player has before game 1 (a Grand Final's head start). */
+  wins?: number;
 }
 
 export interface MatchSpec {
@@ -135,7 +137,7 @@ export async function recordMatch(tx: Tx, spec: MatchSpec, seats: Seat[]): Promi
     id, format: spec.format, bestOf: spec.bestOf, clock: spec.clock, source: spec.source, queue: spec.queue ?? null, rated: spec.rated ?? false, status: "starting",
     tournamentId: spec.tournament?.id ?? null, roundNo: spec.tournament?.round ?? null, tableNo: spec.tournament?.table ?? null,
   });
-  await tx.insert(matchPlayer).values(seats.map((s, i) => ({ matchId: id, seat: i + 1, userId: s.userId, name: s.botName ?? names.get(s.userId ?? "") ?? "?", deckId: s.deck.deckId, deckVersionId: s.deck.versionId, leagueRunId: s.runId ?? null })));
+  await tx.insert(matchPlayer).values(seats.map((s, i) => ({ matchId: id, seat: i + 1, userId: s.userId, name: s.botName ?? names.get(s.userId ?? "") ?? "?", deckId: s.deck.deckId, deckVersionId: s.deck.versionId, leagueRunId: s.runId ?? null, gamesWon: s.wins ?? 0 })));
   await tx.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.status, "open"), inArray(openGame.hostId, ids)));
   await tx.delete(queueEntry).where(inArray(queueEntry.userId, ids));
   return id;
@@ -153,7 +155,7 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
   const [m] = await db.select().from(match).where(eq(match.id, id));
   if (!m) return;
   const players = await db
-    .select({ seat: matchPlayer.seat, userId: matchPlayer.userId, name: matchPlayer.name, entries: deckVersion.entries, username: user.username, image: user.image, uploaded: userAvatar.updatedAt })
+    .select({ seat: matchPlayer.seat, userId: matchPlayer.userId, name: matchPlayer.name, gamesWon: matchPlayer.gamesWon, entries: deckVersion.entries, username: user.username, image: user.image, uploaded: userAvatar.updatedAt })
     .from(matchPlayer)
     .innerJoin(deckVersion, eq(deckVersion.id, matchPlayer.deckVersionId))
     .leftJoin(user, eq(user.id, matchPlayer.userId))
@@ -163,7 +165,7 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
   const seconds = clockById(m.clock)?.seconds ?? null;
   try {
     await gameServer().createMatch({
-      matchId: id, format: m.format, bestOf: m.bestOf, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
+      matchId: id, format: m.format, bestOf: m.bestOf, wins: players.some((p) => p.gamesWon) ? players.map((p) => p.gamesWon) : undefined, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
       readySeconds: m.source === "tournament" ? READY_SECONDS : null, sideboardSeconds: m.bestOf > 1 ? SIDEBOARD_SECONDS : null,
       players: players.map((p) => (m.source === "ai" || m.source === "tournament") && p.userId === null
         ? { seat: p.seat, ai: true, name: p.name, deck: gameDeck(m.format, p.entries), avatar: `${siteUrl()}${BOT_AVATAR}` }

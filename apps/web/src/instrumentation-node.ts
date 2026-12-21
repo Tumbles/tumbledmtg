@@ -15,6 +15,7 @@ export function startTournamentTimer() {
   g.tournamentTimer = setInterval(() => {
     void import("@/lib/tournaments").then(({ tournamentTick }) => tournamentTick(getDb())).catch((e) => console.error("tournament tick", e));
     void import("@/lib/leagues").then(({ leagueTick }) => leagueTick(getDb())).catch((e) => console.error("league tick", e));
+    void import("@/lib/stats").then(({ statsTick }) => statsTick(getDb())).catch((e) => console.error("statistics spreadsheet", e));
     void import("@/lib/play").then(({ closeLostMatches }) => closeLostMatches(getDb())).catch((e) => console.error("lost matches", e));
   }, 15_000);
 }

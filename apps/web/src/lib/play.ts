@@ -14,6 +14,7 @@ import { isAway, onlineIds, playChanged } from "./play-bus";
 import { AWAY_MS, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS } from "./play-config";
 import { READY_SECONDS } from "./tournament-config";
 import { playerRatings, rateMatch, type PlayerRating } from "./ratings";
+import { recordGameStat, type GameFacts } from "./stats";
 import { tournamentStrip, type TournamentStrip } from "./tournaments";
 
 export class PlayError extends Error {
@@ -199,7 +200,9 @@ export async function concedeMatch(db: Db, userId: string, id: string): Promise<
   const [other] = await db.select({ seat: matchPlayer.seat }).from(matchPlayer).where(and(eq(matchPlayer.matchId, id), ne(matchPlayer.seat, row.seat)));
   if (!other) throw new PlayError("This match has no opponent.", 409);
   await applyEvent(db, { type: "match_ended", matchId: id, winnerSeat: other.seat, reason: "concede" });
-  await gameServer().deleteMatch(id).catch((e) => console.error("delete match", id, e));
+  const running = await gameServer().deleteMatch(id).catch((e) => console.error("delete match", id, e));
+  // The game being played ends with the match; the game server posts nothing for it
+  if (running) await db.transaction((tx) => recordGameStat(tx, id, { gameNo: running.game, winnerSeat: other.seat, reason: "concede", facts: running }));
 }
 
 /** The seat a user holds in an unfinished match, or null. */
@@ -424,7 +427,7 @@ export async function sweepAway(db: Db, now = Date.now()): Promise<void> {
 
 export type GameServerEvent =
   | { type: "match_started"; matchId: string }
-  | { type: "game_ended"; matchId: string; game: number; winnerSeat: number | null; reason: string; log: string[] }
+  | ({ type: "game_ended"; matchId: string; game: number; winnerSeat: number | null; reason: string; log: string[] } & GameFacts)
   | { type: "match_ended"; matchId: string; winnerSeat: number | null; reason: string };
 
 const GAME_REASONS = ["game_loss", "concede", "timeout", "disconnect", "draw"];
@@ -449,6 +452,7 @@ export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
         await tx.update(matchPlayer).set({ gamesWon: sql`${matchPlayer.gamesWon} + 1` }).where(and(eq(matchPlayer.matchId, m.id), eq(matchPlayer.seat, e.winnerSeat)));
       }
       await tx.update(match).set({ status: "playing", startedAt: m.startedAt ?? new Date() }).where(eq(match.id, m.id));
+      if (inserted.length) await recordGameStat(tx, m.id, { gameNo: e.game, winnerSeat: e.winnerSeat, reason: e.reason, facts: e });
     });
   } else if (e.type === "match_ended") {
     if (!validSeat(e.winnerSeat) || !MATCH_REASONS.includes(e.reason)) throw new PlayError("Bad match_ended event.");

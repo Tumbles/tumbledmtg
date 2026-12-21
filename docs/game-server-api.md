@@ -66,7 +66,7 @@ Responses: `201` created; `200` if a match with this ID already exists (the call
 
 ### `DELETE /internal/matches/<matchId>`
 
-A player cancelled a match before it started, or the site gave up on it. Close its connections and forget it; post no events. `204`, or `404` if unknown (the site treats both as done).
+A player cancelled a match before it started, or the site gave up on it. Close its connections and forget it; post no events. `204`, or `404` if unknown (the site treats both as done). If a game was being played, `200` with that game's facts instead: `{ "game": 2, "firstSeat": 1, "emblems": "0f3a…", "botUsed": [false, false] }`.
 
 ### `GET /internal/health`
 
@@ -90,12 +90,13 @@ The client reads the token from the URL fragment (never sent to a server), remov
 
 ```json
 { "type": "match_started", "matchId": "…" }
-{ "type": "game_ended", "matchId": "…", "game": 1, "winnerSeat": 2, "reason": "game_loss", "log": ["…", "…"] }
+{ "type": "game_ended", "matchId": "…", "game": 1, "winnerSeat": 2, "reason": "game_loss", "log": ["…", "…"], "firstSeat": 1, "emblems": "0f3a…", "botUsed": [false, false] }
 { "type": "match_ended", "matchId": "…", "winnerSeat": 2, "reason": "concede" }
 ```
 
 - `match_started`: game 1 has begun (every seat has connected, or the ready countdown has ended). Send once.
 - `game_ended`: `game` counts from 1. `winnerSeat` is null for a draw. `reason` is why the game ended: `game_loss` (the loser lost by the game rules: life, poison, an empty library, an effect), `concede`, `timeout`, `disconnect` or `draw`. `log` is the game log, one line per entry, as the client shows it.
+- `firstSeat`, `emblems`, `botUsed` (in `game_ended`) are for the statistics: the seat that was Player One (absent if the game ended before that was decided), a fingerprint of what the Player One and Player Two emblems do, and per seat whether a person had TumbleBot play for them.
 - `match_ended`: after the last game. `winnerSeat` is null only for `abandoned`. `reason` is the reason of the game that decided it, or `concede` when a player conceded the match, `disconnect` (see `disconnectSeconds`), or `abandoned` when no game finished. A match that ends without any `game_ended` and without a winner is recorded with no result.
 
 ## Order of the game server work

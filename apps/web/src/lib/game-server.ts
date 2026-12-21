@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import type { GameFacts } from "./stats";
 
 /**
  * The web app's side of the game server contract (docs/game-server-api.md): match creation,
@@ -33,7 +34,8 @@ export interface GameServerMatch {
 
 export interface GameServerClient {
   createMatch(m: GameServerMatch): Promise<void>;
-  deleteMatch(matchId: string): Promise<void>;
+  /** Ends the match, posting nothing. Returns the game that was being played, if one was. */
+  deleteMatch(matchId: string): Promise<(GameFacts & { game: number }) | void>;
 }
 
 export const TOKEN_TTL_SECONDS = 6 * 3600;
@@ -94,9 +96,13 @@ class HttpGameServer implements GameServerClient {
     if (!res.ok && !(method === "DELETE" && res.status === 404)) {
       throw new Error(`game server ${method} ${path}: ${res.status} ${await res.text().catch(() => "")}`.trim());
     }
+    return res;
   }
-  createMatch(m: GameServerMatch) { return this.call("POST", "/internal/matches", m); }
-  deleteMatch(id: string) { return this.call("DELETE", `/internal/matches/${encodeURIComponent(id)}`); }
+  async createMatch(m: GameServerMatch) { await this.call("POST", "/internal/matches", m); }
+  async deleteMatch(id: string) {
+    const res = await this.call("DELETE", `/internal/matches/${encodeURIComponent(id)}`);
+    if (res.status === 200) return (await res.json()) as GameFacts & { game: number };
+  }
 }
 
 /** Matches in progress on the game server (its /internal/health), or null when it can't be reached. Tests replace it with `setGameServerCount`. */

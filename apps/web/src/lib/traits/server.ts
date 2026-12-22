@@ -28,7 +28,7 @@ export async function traitData(db: Db): Promise<TraitData> {
   const used = new Set([...excluded, ...picks.flatMap((p) => [p.hiDeckVersionId, p.loDeckVersionId])]);
   const inPool = sql<boolean>`(${deck.deletedAt} is null and ${deck.visibility} = 'public' and ${deck.format} = 'standard' and ${deck.currentVersionId} = ${deckVersion.id})`;
   const rows = await db
-    .select({ version: deckVersion.id, id: deck.id, name: deck.name, by: ownerName, entries: deckVersion.entries, categories: deckVersion.categories, format: deck.format, open: inPool })
+    .select({ version: deckVersion.id, id: deck.id, name: deck.name, by: ownerName, entries: deckVersion.entries, categories: deckVersion.categories, format: deck.format, stars: deck.stars, open: inPool })
     .from(deckVersion).innerJoin(deck, eq(deck.id, deckVersion.deckId))
     .leftJoin(user, eq(user.id, deck.ownerId)).leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId))
     .where(used.size ? sql`${inPool} or ${inArray(deckVersion.id, [...used])}` : inPool)
@@ -40,12 +40,13 @@ export async function traitData(db: Db): Promise<TraitData> {
     return [...m].sort((a, b) => a[0] - b[0]);
   };
   const same = new Set<string>();
+  const starred = new Set(rows.filter((r) => r.open && r.stars > 0).map((r) => JSON.stringify(main(r.entries))));
   const decks = rows.map((r) => {
     const cards = main(r.entries);
     const key = JSON.stringify(cards);
     const pool = r.open && cards.length > 0 && !same.has(key);
     if (r.open) same.add(key);
-    return { version: r.version, id: r.id, name: r.name, by: r.by, pool, legal: isLegal(r.format, { categories: r.categories, entries: r.entries }), cards };
+    return { version: r.version, id: r.id, name: r.name, by: r.by, pool, legal: isLegal(r.format, { categories: r.categories, entries: r.entries }), starred: starred.has(key), cards };
   });
 
   const ids = [...new Set([...decks.flatMap((d) => d.cards.map((c) => c[0])), ...links.flatMap((l) => [l.versionA, l.versionB])])];

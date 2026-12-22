@@ -23,6 +23,8 @@ export interface TraitDeck {
   pool: boolean;
   /** Follows the format's rules with today's cards. */
   legal: boolean;
+  /** This list, or another with the same main deck, has at least one star. */
+  starred: boolean;
   /** Card version ID and copies. */
   cards: [version: number, count: number][];
 }
@@ -145,6 +147,8 @@ export interface Model {
   pool: number[];
   /** Per deck: legal in its format today. */
   legal: boolean[];
+  /** Per deck: has at least one star. */
+  starred: boolean[];
   picks: SolverPick[];
 }
 
@@ -166,6 +170,7 @@ export function buildModel(data: TraitData): Model {
     decks: counts.map((m) => ({ cards: Int32Array.from(m.keys()), amounts: Float64Array.from([...m], ([g, n]) => n / scale[g]!) })),
     cardCount, scale, groups,
     legal: data.decks.map((d) => d.legal),
+    starred: data.decks.map((d) => d.starred),
     pool: data.decks.flatMap((d, i) => (d.pool && !data.excluded.includes(d.version) ? [i] : [])),
     picks: activePicks(data).map((p) => ({ weight: p.weight, hi: side(p.hi), lo: side(p.lo) }))
       .filter((p) => [p.hi, p.lo].every((s) => s.trait >= 0 && s.deck >= 0)),

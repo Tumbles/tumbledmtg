@@ -17,6 +17,9 @@ export const questionKey = (q: Question) => {
 /** How much an expected change counts for each deck in the question that isn't legal today. */
 export const ILLEGAL_FACTOR = 0.75;
 
+/** How much more an expected change counts for each deck in the question that has a star. */
+export const STAR_FACTOR = 1.05;
+
 export interface ChooserInput {
   decks: readonly SolverDeck[];
   cardCount: number;
@@ -25,7 +28,10 @@ export interface ChooserInput {
   pool: readonly number[];
   /** Per deck: legal today. Questions lean towards these. */
   legal: readonly boolean[];
+  /** Per deck: has a star. Questions lean weakly towards these. */
+  starred: readonly boolean[];
   illegalFactor?: number;
+  starFactor?: number;
   /** Ask only which of two decks is higher for this trait. */
   only?: number | null;
   /** Traits that may be compared with each other. */
@@ -68,7 +74,8 @@ export function chooseQuestion(inp: ChooserInput): Question | null {
 
   const lean = (q: Question) => {
     const f = inp.illegalFactor ?? ILLEGAL_FACTOR;
-    const each = (d: number) => (inp.legal[d] ? 1 : f);
+    const star = inp.starFactor ?? STAR_FACTOR;
+    const each = (d: number) => (inp.legal[d] ? 1 : f) * (inp.starred[d] ? star : 1);
     return each(q.a.deck) * (q.a.deck === q.b.deck ? 1 : each(q.b.deck));
   };
   const guess = (q: Question) => {

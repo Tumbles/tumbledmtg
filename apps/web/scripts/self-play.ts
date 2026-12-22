@@ -56,7 +56,7 @@ async function main() {
   }
 
   const count = async () => {
-    const [g] = await db.select({ n: sql<number>`count(*)::int` }).from(gameStat).where(and(like(gameStat.matchId, `${batch}-%`), eq(gameStat.gameNo, 1)));
+    const [g] = await db.select({ n: sql<number>`count(*)::int` }).from(gameStat).where(and(like(gameStat.matchId, `${batch}-%`), eq(gameStat.gameNo, 1), eq(gameStat.excluded, false)));
     const rows = await db.select({ status: match.status }).from(match).where(ours);
     return {
       done: g!.n,

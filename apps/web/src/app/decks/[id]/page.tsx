@@ -3,13 +3,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countedEntries, exportDeckText, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
+import { AnalysisButton } from "../../components/decks/analysis-button";
 import { BotPickButton, CopyButtons, DeleteDeckButton, PublishDeckButton } from "../../components/decks/deck-actions";
 import { DeckStacks, landsLast, realBack, sectionGroups } from "../../components/decks/stacks";
 import { DeckViewToggle } from "../../components/decks/view-toggle";
 import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
-import { cardPictureUrl, findCard } from "@/lib/cards";
+import { cardPictureUrl, findCard, getPool } from "@/lib/cards";
 import { canDeletePublishedList, deckEventUse, getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
 import { deckTrophies, monthLabel } from "@/lib/leagues";
 import { currentUser } from "@/lib/session";
@@ -46,6 +47,13 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
 
+  // As in the deckbuilder: the main deck with today's cards; a card that has left the pool counts as it was
+  const mainCards = countedEntries(state).filter((e) => e.section === "main").flatMap((e) => {
+    const card = findCard(e.name) ?? versions.get(versionOf.get(`main:${e.name}`) ?? -1)?.card;
+    return card ? [{ card, count: e.count }] : [];
+  });
+  const backCosts = Object.fromEntries(mainCards.flatMap(({ card }) => { const c = getPool().backCosts[card.name]; return c ? [[card.name, c]] : []; }));
+
   const resolve = (section: string, row: Row, art?: string | null) => {
     const c = findCard(row.name);
     const vid = versionOf.get(`${section}:${row.name}`);
@@ -79,6 +87,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         {me?.id === d.ownerId && !d.published && <DeleteDeckButton id={d.id} />}
         {deletableList && <DeleteDeckButton id={d.id} published />}
         {admin && <BotPickButton id={d.id} on={d.botPick} />}
+        <AnalysisButton entries={mainCards} backCosts={backCosts} />
         <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} />
         <p className="muted deck-details">
           by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}

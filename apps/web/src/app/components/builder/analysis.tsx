@@ -1,7 +1,8 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { SiteCard } from "@tbld/cards";
 import { deckCharts } from "@/lib/deck-charts";
+import { deckTraits, TRAITS, type TraitScores } from "@/lib/traits/list";
 import "./analysis.css";
 
 export interface Slice {
@@ -45,6 +46,16 @@ export function Pie({ title, slices, empty }: { title: string; slices: Slice[]; 
 
 export function Analysis({ entries, backCosts }: { entries: { card: SiteCard; count: number }[]; backCosts: Record<string, string> }) {
   const c = useMemo(() => deckCharts(entries, backCosts), [entries, backCosts]);
+  const [scores, setScores] = useState<TraitScores | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/trait-scores").then((r) => (r.ok ? r.json() : null)).then((s) => { if (live && s) setScores(s); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const traits = useMemo(() => {
+    const x = scores && deckTraits(scores, entries.map((e) => ({ name: e.card.name, count: e.count })));
+    return x && TRAITS.map((t, i) => ({ ...t, value: x[i]!, shown: Math.round(100 * x[i]!) }));
+  }, [scores, entries]);
   const top = Math.max(1, ...c.curve.map((b) => b.count));
   return (
     <div className="analysis">
@@ -65,7 +76,14 @@ export function Analysis({ entries, backCosts }: { entries: { card: SiteCard; co
         </section>
         <Pie title="Colors in mana costs" slices={colorSlices(c.symbols)} empty="No colored mana costs." />
         <Pie title="Colors of lands" slices={colorSlices(c.lands)} empty="No colored lands." />
+        {traits && <Pie title="Traits" slices={traits.flatMap((t) => (t.color ? [{ label: t.name, value: t.value, color: t.color }] : []))} empty="No trait scores yet." />}
       </div>
+      {traits && (
+        <section className="an-traits">
+          <h3>Trait scores</h3>
+          {[...traits].sort((a, b) => b.value - a.value).map((t) => <div key={t.id}><span>{t.name}</span><b>{t.shown}</b></div>)}
+        </section>
+      )}
     </div>
   );
 }

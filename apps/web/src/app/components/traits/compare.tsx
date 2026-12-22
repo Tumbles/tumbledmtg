@@ -1,0 +1,250 @@
+"use client";
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Question } from "@/lib/traits/chooser";
+import { questionKey } from "@/lib/traits/chooser";
+import { TRAITS, WEIGHTS, type TraitResult } from "@/lib/traits/list";
+import { buildModel, traitIndex, versionQuestion, type Model, type Pick, type TraitData, type TraitDeck } from "@/lib/traits/model";
+import { scaled, type Solution } from "@/lib/traits/solver";
+import { HoverArea } from "../hover";
+import { Mana } from "../mana";
+import type { FromWorker, ToWorker } from "./worker";
+import "./traits.css";
+
+async function post<T>(data: object): Promise<T> {
+  const res = await fetch("/api/traits", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error ?? "That didn't save.");
+  return out as T;
+}
+
+/** What the rest of the site needs: per trait, what one copy of each card's current version adds. */
+function toResult(data: TraitData, model: Model, s: Solution): TraitResult {
+  return Object.fromEntries(TRAITS.map((t, i) => [t.id, {
+    top: s.top[i]!,
+    cards: Object.fromEntries(Object.entries(data.latest).flatMap(([card, version]) => {
+      const g = model.groups.get(version)!;
+      const v = s.weights[i]![g]! / model.scale[g]!;
+      return v > 1e-9 ? [[card, v]] : [];
+    })),
+  }]));
+}
+
+export function TraitCompare({ start }: { start: TraitData }) {
+  const [data, setData] = useState(start);
+  const [view, setView] = useState<"compare" | "scores">("compare");
+  const [queue, setQueue] = useState<Question[]>([]);
+  const [none, setNone] = useState(false);
+  const [solved, setSolved] = useState<{ model: Model; solution: Solution } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  /** Version answers given on this visit since the last comparison, which Undo takes back first. */
+  const [linked, setLinked] = useState(0);
+  const model = useMemo(() => buildModel(data), [data]);
+  const worker = useRef<Worker | null>(null);
+  const run = useRef(0);
+  const sent = useRef<{ data: TraitData; model: Model } | null>(null);
+  const queueRef = useRef<Question[]>([]);
+  queueRef.current = queue;
+
+  useEffect(() => {
+    const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    worker.current = w;
+    w.onmessage = (e: MessageEvent<FromWorker>) => {
+      const m = e.data;
+      if (m.run !== run.current || !sent.current) return;
+      if ("solution" in m) {
+        const { data: d, model: mod } = sent.current;
+        setSolved({ model: mod, solution: m.solution });
+        post({ op: "result", result: toResult(d, mod, m.solution) }).catch((err: Error) => setError(err.message));
+      } else if (m.question) {
+        const q = m.question;
+        setQueue((old) => (old.some((x) => questionKey(x) === questionKey(q)) ? old : [...old, q]));
+      } else setNone(true);
+    };
+    w.onerror = () => setError("The score calculation stopped. Reload the page.");
+    return () => w.terminate();
+  }, []);
+
+  useEffect(() => {
+    const { groups: _, ...rest } = model;
+    const asked = model.picks.map((p) => questionKey({ a: p.hi, b: p.lo }));
+    const waiting = queueRef.current.map(questionKey);
+    sent.current = { data, model };
+    run.current++;
+    setNone(false);
+    worker.current?.postMessage({ run: run.current, model: rest, skip: [...asked, ...waiting], want: Math.max(0, 3 - waiting.length) } satisfies ToWorker);
+  }, [data, model]);
+
+  const act = useCallback(async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }, []);
+
+  const question = queue[0];
+  const versions = versionQuestion(data);
+  const answer = (hi: Question["a"], lo: Question["a"], weight: number) => act(async () => {
+    const side = (s: Question["a"]) => ({ trait: TRAITS[s.trait]!.id as string, deck: data.decks[s.deck]!.version });
+    const pick = { weight, hi: side(hi), lo: side(lo) };
+    const { id } = await post<{ id: number }>({ op: "pick", ...pick });
+    queueRef.current = queueRef.current.slice(1);
+    setQueue(queueRef.current);
+    setLinked(0);
+    setData((d) => ({ ...d, picks: [...d.picks, { id, ...pick }] }));
+    window.scrollTo({ top: 0 });
+  });
+  const undo = () => act(async () => {
+    if (linked) {
+      const l = data.links.at(-1)!;
+      await post({ op: "unlink", a: l.a, b: l.b });
+      setLinked(linked - 1);
+      setData((d) => ({ ...d, links: d.links.slice(0, -1) }));
+      return;
+    }
+    const last = data.picks.at(-1)!;
+    await post({ op: "undo", id: last.id });
+    const side = (s: Pick["hi"]) => ({ trait: traitIndex(s.trait), deck: data.decks.findIndex((d) => d.version === s.deck) });
+    const q = { a: side(last.hi), b: side(last.lo) };
+    queueRef.current = [q, ...queueRef.current.filter((x) => questionKey(x) !== questionKey(q))];
+    setQueue(queueRef.current);
+    setData((d) => ({ ...d, picks: d.picks.slice(0, -1) }));
+  });
+  const link = (same: boolean) => act(async () => {
+    await post({ op: "versions", ...versions!, same });
+    setLinked(linked + 1);
+    setData((d) => ({ ...d, links: [...d.links, { ...versions!, same }] }));
+  });
+
+  const buttons = (label: string, hi: Question["a"], lo: Question["a"]) => (
+    <div className="tc-buttons">
+      {WEIGHTS.map((w) => <button key={w} type="button" disabled={busy} aria-label={`${label}, ${w}x`} onClick={() => answer(hi, lo, w)}>{w}x</button>)}
+    </div>
+  );
+
+  let body;
+  if (view === "scores") body = <Scores data={data} solved={solved} />;
+  else if (versions) {
+    const [a, b] = [data.versions[versions.a]!, data.versions[versions.b]!];
+    body = (
+      <>
+        <h2 className="tc-ask">Should these two versions of {b.name} count as the same card for scoring?</h2>
+        <div className="tc-versions">
+          {[a, b].map((v) => (
+            <figure key={v.no}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {v.pic ? <img src={v.pic} alt={v.name} /> : <div className="nopic">{v.name}</div>}
+              <figcaption className="muted small">From {v.from}</figcaption>
+            </figure>
+          ))}
+        </div>
+        <div className="tc-buttons">
+          <button type="button" disabled={busy} onClick={() => link(true)}>Same card</button>
+          <button type="button" disabled={busy} onClick={() => link(false)}>Different cards</button>
+        </div>
+      </>
+    );
+  } else if (!question) body = <p className="muted">{none ? "There are no more questions to ask." : "Choosing a question…"}</p>;
+  else if (question.a.trait === question.b.trait) {
+    const t = TRAITS[question.a.trait]!;
+    body = (
+      <>
+        <h2 className="tc-ask">Which is more {t.name}?</h2>
+        <div className="tc-pair">
+          {[[question.a, question.b], [question.b, question.a]].map(([me, other]) => {
+            const d = data.decks[me!.deck]!;
+            return (
+              <section key={d.version}>
+                <h3><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link></h3>
+                {buttons(d.name, me!, other!)}
+                <DeckCards deck={d} data={data} />
+              </section>
+            );
+          })}
+        </div>
+      </>
+    );
+  } else {
+    const d = data.decks[question.a.deck]!;
+    body = (
+      <>
+        <h2 className="tc-ask">Which should be higher for <Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link>?</h2>
+        <div className="tc-pair">
+          {[[question.a, question.b], [question.b, question.a]].map(([me, other]) => {
+            const t = TRAITS[me!.trait]!;
+            return <section key={t.id}><h3>{t.name}</h3>{buttons(t.name, me!, other!)}</section>;
+          })}
+        </div>
+        <DeckCards deck={d} data={data} />
+      </>
+    );
+  }
+
+  return (
+    <div className="tc">
+      <div className="tc-top">
+        <button type="button" className={view === "compare" ? "secondary active" : "secondary"} onClick={() => setView("compare")}>Compare</button>
+        <button type="button" className={view === "scores" ? "secondary active" : "secondary"} onClick={() => setView("scores")}>Scores</button>
+        <span className="muted small">{data.picks.length} {data.picks.length === 1 ? "comparison" : "comparisons"}{solved?.solution.conflict ? " · some conflict, so weights decide" : ""}</span>
+        <button type="button" className="link" disabled={busy || (!data.picks.length && !linked)} onClick={undo}>Undo last</button>
+      </div>
+      {error && <p className="error">{error}</p>}
+      {body}
+    </div>
+  );
+}
+
+function DeckCards({ deck, data }: { deck: TraitDeck; data: TraitData }) {
+  const value = (cost: string) => [...cost.split("//")[0]!.matchAll(/\{([^}]+)\}/g)].reduce((n, m) => n + (/^\d+/.test(m[1]!) ? Number.parseInt(m[1]!, 10) : m[1] === "X" ? 0 : 1), 0);
+  const rows = deck.cards.map(([id, count]) => ({ id, count, v: data.versions[id]! }))
+    .sort((a, b) => Number(a.v.land) - Number(b.v.land) || value(a.v.cost) - value(b.v.cost) || a.v.name.localeCompare(b.v.name));
+  return (
+    <HoverArea className="tc-cards">
+      {[rows.filter((r) => !r.v.land), rows.filter((r) => r.v.land)].map((list, i) => list.length > 0 && (
+        <div key={i}>
+          <div className="cat">{i ? "Lands" : "Spells"} ({list.reduce((n, r) => n + r.count, 0)})</div>
+          {list.map((r) => (
+            <div key={r.id} className="line" data-name={r.v.name} data-pic={r.v.pic ?? ""} data-pic2={r.v.pic2 ?? undefined}>
+              <span className="n">{r.count}</span><span className="name">{r.v.name}</span><Mana cost={r.v.cost} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </HoverArea>
+  );
+}
+
+const pct = (x: number) => Math.round(100 * x);
+
+function Scores({ data, solved }: { data: TraitData; solved: { model: Model; solution: Solution } | null }) {
+  const [trait, setTrait] = useState(0);
+  if (!solved) return <p className="muted">Working out the scores…</p>;
+  const { model, solution: s } = solved;
+  const decks = data.decks.map((d, i) => ({ d, x: i < s.raw[trait]!.length ? scaled(s.raw[trait]![i]!, s.top[trait]!) : 0 })).filter((r) => r.d.pool && pct(r.x) > 0).sort((a, b) => b.x - a.x);
+  // One row per scoring card, shown as its newest version. The strongest card is 100, measured per copy.
+  const shown = new Map<number, number>();
+  for (const [id, g] of model.groups) if (!shown.has(g) || data.versions[id]!.no > data.versions[shown.get(g)!]!.no) shown.set(g, id);
+  const per = [...shown].map(([g, id]) => ({ id, x: s.weights[trait]![g]! / model.scale[g]! }));
+  const most = Math.max(0, ...per.map((c) => c.x));
+  const cards = per.map((c) => ({ ...c, x: scaled(c.x, most) })).filter((c) => pct(c.x) > 0).sort((a, b) => b.x - a.x);
+  return (
+    <>
+      <div className="tc-top">
+        {TRAITS.map((t, i) => <button key={t.id} type="button" className={i === trait ? "secondary active" : "secondary"} onClick={() => setTrait(i)}>{t.name}</button>)}
+      </div>
+      <p className="muted small">Everything not listed is at 0.</p>
+      <div className="tc-pair">
+        <section>
+          <h3>Decks</h3>
+          {decks.map(({ d, x }) => <div key={d.version} className="tc-row"><b>{pct(x)}</b><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link></div>)}
+          {!decks.length && <p className="muted small">None yet.</p>}
+        </section>
+        <HoverArea>
+          <h3>Cards</h3>
+          {cards.map(({ id, x }) => <div key={id} className="tc-row" data-name={data.versions[id]!.name} data-pic={data.versions[id]!.pic ?? ""}><b>{pct(x)}</b><span>{data.versions[id]!.name}</span></div>)}
+          {!cards.length && <p className="muted small">None yet.</p>}
+        </HoverArea>
+      </div>
+    </>
+  );
+}

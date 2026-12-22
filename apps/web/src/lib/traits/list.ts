@@ -1,0 +1,26 @@
+/** The traits, exactly as Brett decided them. `color`: the traits of the relative pie, which can also be compared with each other. */
+export const TRAITS = [
+  { id: "combo", name: "Combo", color: "#9a5fd0" },
+  { id: "aggro", name: "Aggro", color: "#ef8a34" },
+  { id: "control", name: "Control", color: "#3d6fe0" },
+  { id: "midrange", name: "Midrange", color: "#2f8f4e" },
+  { id: "tribal", name: "Tribal", color: null },
+] as const;
+export const WEIGHTS = [10, 2, 1, 0.1] as const;
+export const isTrait = (id: unknown): id is string => TRAITS.some((t) => t.id === id);
+export const isCrossTrait = (id: unknown) => TRAITS.some((t) => t.id === id && t.color);
+
+/** What is stored for the rest of the site: per trait, the most extreme compared deck's raw score and what one copy of each card (current version) adds. */
+export type TraitResult = Record<string, { top: number; cards: Record<string, number> }>;
+
+/** Sent to the deckbuilder: the same with card names, lower-cased. */
+export type TraitScores = TraitResult;
+
+/** A main deck's scores, 0 to 1, in the order of TRAITS. */
+export function deckTraits(scores: TraitScores, cards: readonly { name: string; count: number }[]): number[] {
+  return TRAITS.map(({ id }) => {
+    const t = scores[id];
+    if (!t || t.top <= 0) return 0;
+    return Math.min(1, cards.reduce((n, c) => n + c.count * (t.cards[c.name.toLowerCase()] ?? 0), 0) / t.top);
+  });
+}

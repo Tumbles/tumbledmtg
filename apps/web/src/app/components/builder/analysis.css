@@ -12,3 +12,6 @@
 .an-pie li { display: flex; align-items: center; gap: 7px; }
 .an-pie li i { width: 11px; height: 11px; border-radius: 3px; }
 .an-pie li b { margin-left: auto; }
+.an-traits { flex: 0 1 180px; }
+.an-traits h3 { margin: 0 0 8px; font-size: 14px; }
+.an-traits div { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--line); }

@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { groupVersions, versionQuestion, type TraitData, type VersionInfo } from "./model";
+
+const v = (card: number, no: number, cls: number) => ({ card, no, cls }) as VersionInfo;
+// Card 1 has versions 10, 11 (wording of 10 only), 12 and 13; card 2 has version 20.
+const versions = { 10: v(1, 1, 10), 11: v(1, 2, 10), 12: v(1, 3, 12), 13: v(1, 4, 13), 20: v(2, 1, 20) };
+const data = (links: TraitData["links"], decks: number[][]): TraitData => ({
+  versions, latest: {}, links,
+  decks: decks.map((c, i) => ({ version: i, id: "", name: "", by: "", pool: true, cards: c.map((x) => [x, 4]) })),
+  picks: decks.length > 1 ? [{ id: 1, weight: 1, hi: { trait: "combo", deck: 0 }, lo: { trait: "combo", deck: 1 } }] : [],
+});
+
+describe("card versions in trait scores", () => {
+  it("count as one card until answered to be different", () => {
+    const g = groupVersions(versions, []);
+    expect(new Set([10, 11, 12, 13].map((x) => g.get(x))).size).toBe(1);
+    expect(g.get(20)).not.toBe(g.get(10));
+    const h = groupVersions(versions, [{ a: 11, b: 12, same: false }]);
+    expect(h.get(10)).toBe(h.get(11));
+    expect(h.get(12)).not.toBe(h.get(10));
+    expect(h.get(13)).toBe(h.get(12));
+  });
+  it("are asked about once both were in compared decks, but not for wording or known answers", () => {
+    expect(versionQuestion(data([], [[10], [11]]))).toBeNull();
+    expect(versionQuestion(data([], [[11], [12], [13]]))).toEqual({ a: 11, b: 12 });
+    expect(versionQuestion(data([{ a: 10, b: 12, same: false }], [[11], [12]]))).toBeNull();
+    expect(versionQuestion(data([{ a: 10, b: 13, same: true }, { a: 13, b: 12, same: false }], [[10], [12]]))).toBeNull();
+  });
+});

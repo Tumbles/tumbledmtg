@@ -1,0 +1,113 @@
+import { scaled, solve, type Solution, type SolverDeck, type SolverPick } from "./solver";
+
+/** A question for Brett: which side should score higher? Same trait and two decks, or the same deck and two traits. */
+export interface Question {
+  a: { trait: number; deck: number };
+  b: { trait: number; deck: number };
+}
+
+/** How sure the present scores are that the higher side really is higher, for a gap on the 0 to 1 scale. */
+const chance = (gap: number) => 1 / (1 + Math.exp(-6 * gap));
+
+export const questionKey = (q: Question) => {
+  const s = [q.a, q.b].map((x) => `${x.trait}:${x.deck}`).sort();
+  return s.join("|");
+};
+
+export interface ChooserInput {
+  decks: readonly SolverDeck[];
+  cardCount: number;
+  traitCount: number;
+  /** Decks that may be asked about. */
+  pool: readonly number[];
+  /** Traits that may be compared with each other. */
+  crossTraits: readonly number[];
+  picks: readonly SolverPick[];
+  solution: Solution;
+  /** Questions already answered or waiting. */
+  skip: ReadonlySet<string>;
+  random?: () => number;
+}
+
+/**
+ * The question expected to move the scores the most: for each answer, how far every deck's scores would move, weighed by how
+ * likely that answer looks now. A quick estimate picks the best candidates out of thousands; those are solved for real.
+ */
+export function chooseQuestion(inp: ChooserInput): Question | null {
+  const { decks, pool, picks, solution, crossTraits } = inp;
+  const rnd = inp.random ?? Math.random;
+  if (pool.length < 2) return null;
+  const at = (s: { trait: number; deck: number }) => scaled(solution.raw[s.trait]![s.deck]!, solution.top[s.trait]!);
+
+  // How many decks play each card: a comparison about widely played cards moves more decks.
+  const played = new Float64Array(inp.cardCount);
+  for (const d of pool) for (const c of decks[d]!.cards) played[c]!++;
+  const reach = (q: Question) => {
+    const diff = new Map<number, number>();
+    const A = decks[q.a.deck]!;
+    A.cards.forEach((c, i) => diff.set(c, A.amounts[i]!));
+    if (q.a.trait === q.b.trait) {
+      const B = decks[q.b.deck]!;
+      B.cards.forEach((c, i) => diff.set(c, (diff.get(c) ?? 0) - B.amounts[i]!));
+    }
+    let moved = 0;
+    let size = 0;
+    for (const [c, v] of diff) { moved += Math.abs(v) * played[c]!; size += v * v; }
+    return size > 0 ? moved / (1 + size) : 0;
+  };
+  const seen = new Map<string, number>();
+  for (const p of picks) for (const s of [p.hi, p.lo]) seen.set(`${s.trait}:${s.deck}`, (seen.get(`${s.trait}:${s.deck}`) ?? 0) + 1);
+
+  const guess = (q: Question) => {
+    const gap = Math.abs(at(q.a) - at(q.b));
+    const step = 0.1;
+    const wrong = 1 - chance(gap);
+    const fresh = 1 / (1 + (seen.get(`${q.a.trait}:${q.a.deck}`) ?? 0)) + 1 / (1 + (seen.get(`${q.b.trait}:${q.b.deck}`) ?? 0));
+    return (wrong * (gap + step) + (1 - wrong) * Math.max(0, step - gap)) * reach(q) * (0.5 + fresh);
+  };
+  const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)]!;
+  const tried = new Set<string>(inp.skip);
+  const found: { q: Question; v: number }[] = [];
+  const consider = (q: Question) => {
+    const k = questionKey(q);
+    if (tried.has(k)) return;
+    tried.add(k);
+    found.push({ q, v: guess(q) });
+  };
+  for (let t = 0; t < inp.traitCount; t++) for (let i = 0; i < 500; i++) {
+    const a = pick(pool);
+    const b = pick(pool);
+    if (a !== b) consider({ a: { trait: t, deck: a }, b: { trait: t, deck: b } });
+  }
+  if (crossTraits.length > 1) for (let i = 0; i < 500; i++) {
+    const deck = pick(pool);
+    const t = pick(crossTraits);
+    const u = pick(crossTraits);
+    if (t !== u) consider({ a: { trait: t, deck }, b: { trait: u, deck } });
+  }
+  found.sort((x, y) => y.v - x.v);
+  // The best few of every kind go through, so the estimate alone never decides between kinds.
+  const kinds = new Map<string, number>();
+  const short = found.filter(({ q }) => {
+    const kind = q.a.trait === q.b.trait ? String(q.a.trait) : "cross";
+    const n = kinds.get(kind) ?? 0;
+    kinds.set(kind, n + 1);
+    return n < 5;
+  });
+
+  const before = solution.raw.map((r, t) => pool.map((d) => scaled(r[d]!, solution.top[t]!)));
+  const change = (hi: Question["a"], lo: Question["a"]) => {
+    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, sweeps: 60, rounds: 2, conflict: solution.conflict });
+    let sum = 0;
+    for (let t = 0; t < inp.traitCount; t++) pool.forEach((d, i) => { sum += Math.abs(scaled(s.raw[t]![d]!, s.top[t]!) - before[t]![i]!); });
+    return sum;
+  };
+  let best: Question | null = null;
+  let most = -1;
+  for (const { q } of short) {
+    const p = chance(at(q.a) - at(q.b));
+    const v = p * change(q.a, q.b) + (1 - p) * change(q.b, q.a);
+    if (v > most) { most = v; best = q; }
+  }
+  return best;
+}

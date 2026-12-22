@@ -9,3 +9,4 @@ export * from "./bugs";
 export * from "./avatars";
 export * from "./daily-deck";
 export * from "./stats";
+export * from "./traits";

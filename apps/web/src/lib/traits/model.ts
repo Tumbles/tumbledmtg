@@ -1,0 +1,145 @@
+import type { SolverDeck, SolverPick } from "./solver";
+import { TRAITS } from "./list";
+
+export interface VersionInfo {
+  card: number;
+  no: number;
+  /** The earliest loaded version that differs from this one only in wording or picture. */
+  cls: number;
+  name: string;
+  cost: string;
+  pic: string | null;
+  pic2: string | null;
+  land: boolean;
+  from: string;
+}
+
+export interface TraitDeck {
+  version: number;
+  id: string;
+  name: string;
+  by: string;
+  /** Can be asked about. False for a list with the same main deck as another, or one that is no longer public. */
+  pool: boolean;
+  /** Card version ID and copies. */
+  cards: [version: number, count: number][];
+}
+
+export interface Pick {
+  id: number;
+  weight: number;
+  hi: { trait: string; deck: number };
+  lo: { trait: string; deck: number };
+}
+
+export interface VersionLink {
+  a: number;
+  b: number;
+  same: boolean;
+}
+
+export interface TraitData {
+  decks: TraitDeck[];
+  versions: Record<number, VersionInfo>;
+  /** Current version of each card. */
+  latest: Record<number, number>;
+  picks: Pick[];
+  links: VersionLink[];
+}
+
+type Versions = TraitData["versions"];
+
+/** Classes answered "same" joined together, and the pairs of those answered "different". */
+function joined(versions: Versions, links: readonly VersionLink[]) {
+  const parent = new Map<number, number>();
+  const find = (c: number): number => {
+    const p = parent.get(c) ?? c;
+    return p === c ? c : find(p);
+  };
+  const known = links.filter((l) => versions[l.a] && versions[l.b]).map((l) => ({ a: versions[l.a]!.cls, b: versions[l.b]!.cls, same: l.same }));
+  for (const l of known) if (l.same) {
+    const [x, y] = [find(l.a), find(l.b)];
+    if (x !== y) parent.set(Math.max(x, y), Math.min(x, y));
+  }
+  const apart = new Set(known.filter((l) => !l.same).flatMap((l) => [`${find(l.a)}:${find(l.b)}`, `${find(l.b)}:${find(l.a)}`]));
+  return { find, apart };
+}
+
+/** The scoring card each version belongs to. Versions count as the same card unless they were answered to be different. */
+export function groupVersions(versions: Versions, links: readonly VersionLink[]): Map<number, number> {
+  const { find, apart } = joined(versions, links);
+  const byCard = new Map<number, number[]>();
+  for (const id of Object.keys(versions).map(Number).sort((a, b) => versions[a]!.no - versions[b]!.no)) {
+    const root = find(versions[id]!.cls);
+    const list = byCard.get(versions[id]!.card) ?? [];
+    if (!list.includes(root)) list.push(root);
+    byCard.set(versions[id]!.card, list);
+  }
+  const groupOf = new Map<number, number>();
+  let next = 0;
+  for (const roots of byCard.values()) {
+    const groups: { id: number; roots: number[] }[] = [];
+    for (const r of roots) {
+      const g = [...groups].reverse().find((x) => x.roots.every((o) => !apart.has(`${o}:${r}`)));
+      if (g) g.roots.push(r);
+      else groups.push({ id: next++, roots: [r] });
+      groupOf.set(r, (g ?? groups.at(-1)!).id);
+    }
+  }
+  return new Map(Object.keys(versions).map(Number).map((id) => [id, groupOf.get(find(versions[id]!.cls))!]));
+}
+
+/** Two versions of one card that have both been in compared decks, and whose answer isn't known yet. */
+export function versionQuestion(data: TraitData): { a: number; b: number } | null {
+  const { versions } = data;
+  const { find, apart } = joined(versions, data.links);
+  const compared = new Set(data.picks.flatMap((p) => [p.hi.deck, p.lo.deck]));
+  const seen = new Map<number, Map<number, number>>();
+  for (const d of data.decks) if (compared.has(d.version)) for (const [v] of d.cards) {
+    const info = versions[v]!;
+    const roots = seen.get(info.card) ?? new Map<number, number>();
+    const r = find(info.cls);
+    if (!roots.has(r)) roots.set(r, v);
+    seen.set(info.card, roots);
+  }
+  for (const roots of seen.values()) {
+    const all = [...roots].sort((x, y) => versions[x[1]]!.no - versions[y[1]]!.no);
+    for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
+      if (!apart.has(`${all[i]![0]}:${all[k]![0]}`)) return { a: all[i]![1], b: all[k]![1] };
+    }
+  }
+  return null;
+}
+
+export interface Model {
+  decks: SolverDeck[];
+  cardCount: number;
+  /** Copies that count as one full unit of each scoring card: 4, or more for cards decks play more of. */
+  scale: Float64Array;
+  groups: Map<number, number>;
+  pool: number[];
+  picks: SolverPick[];
+}
+
+export const traitIndex = (id: string) => TRAITS.findIndex((t) => t.id === id);
+
+export function buildModel(data: TraitData): Model {
+  const groups = groupVersions(data.versions, data.links);
+  const cardCount = Math.max(-1, ...groups.values()) + 1;
+  const scale = new Float64Array(cardCount).fill(4);
+  const counts = data.decks.map((d) => {
+    const m = new Map<number, number>();
+    for (const [v, n] of d.cards) m.set(groups.get(v)!, (m.get(groups.get(v)!) ?? 0) + n);
+    for (const [g, n] of m) scale[g] = Math.max(scale[g]!, n);
+    return m;
+  });
+  const at = new Map(data.decks.map((d, i) => [d.version, i]));
+  const side = (s: Pick["hi"]) => ({ trait: traitIndex(s.trait), deck: at.get(s.deck) ?? -1 });
+  return {
+    decks: counts.map((m) => ({ cards: Int32Array.from(m.keys()), amounts: Float64Array.from([...m], ([g, n]) => n / scale[g]!) })),
+    cardCount, scale, groups,
+    pool: data.decks.flatMap((d, i) => (d.pool ? [i] : [])),
+    picks: data.picks.map((p) => ({ weight: p.weight, hi: side(p.hi), lo: side(p.lo) }))
+      .filter((p) => [p.hi, p.lo].every((s) => s.trait >= 0 && s.deck >= 0)),
+  };
+}

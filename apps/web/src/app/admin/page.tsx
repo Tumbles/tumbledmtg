@@ -8,6 +8,7 @@ import { getDb } from "@/db";
 import { searchUsers } from "@/lib/admin";
 import { currentUser } from "@/lib/session";
 import { isAdmin, listStaff } from "@/lib/tournaments";
+import { isTraitOwner } from "@/lib/traits/server";
 
 export const metadata: Metadata = { title: "Admin" };
 export const dynamic = "force-dynamic";
@@ -23,7 +24,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <h1>Admin</h1>
-      <p><Link href="/tournaments/organise">Organise tournaments</Link> · <Link href="/admin/bugs">Bug reports</Link></p>
+      <p><Link href="/tournaments/organise">Organise tournaments</Link> · <Link href="/admin/bugs">Bug reports</Link>{await isTraitOwner(db, me?.id) && <> · <Link href="/admin/traits">Trait comparisons</Link></>}</p>
 
       <h2>Organisers and admins</h2>
       <table className="deck-table">

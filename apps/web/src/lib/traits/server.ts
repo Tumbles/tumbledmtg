@@ -4,6 +4,7 @@ import type { StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
 import { card, cardVersion, deck, deckVersion, legacyUser, traitExclusion, traitPick, traitResult, traitVersionLink, user } from "@/db/schema";
 import { cardPictureUrl } from "../cards";
+import { isLegal } from "../decks";
 import { PlayError } from "../play";
 import { isAdmin } from "../tournaments";
 import { isCrossTrait, isTrait, TRAITS, WEIGHTS, type TraitResult, type TraitScores } from "./list";
@@ -26,7 +27,7 @@ export async function traitData(db: Db): Promise<TraitData> {
   const used = new Set([...excluded, ...picks.flatMap((p) => [p.hiDeckVersionId, p.loDeckVersionId])]);
   const inPool = sql<boolean>`(${deck.deletedAt} is null and ${deck.visibility} = 'public' and ${deck.format} = 'standard' and ${deck.currentVersionId} = ${deckVersion.id})`;
   const rows = await db
-    .select({ version: deckVersion.id, id: deck.id, name: deck.name, by: ownerName, entries: deckVersion.entries, open: inPool })
+    .select({ version: deckVersion.id, id: deck.id, name: deck.name, by: ownerName, entries: deckVersion.entries, categories: deckVersion.categories, format: deck.format, open: inPool })
     .from(deckVersion).innerJoin(deck, eq(deck.id, deckVersion.deckId))
     .leftJoin(user, eq(user.id, deck.ownerId)).leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId))
     .where(used.size ? sql`${inPool} or ${inArray(deckVersion.id, [...used])}` : inPool)
@@ -43,7 +44,7 @@ export async function traitData(db: Db): Promise<TraitData> {
     const key = JSON.stringify(cards);
     const pool = r.open && cards.length > 0 && !same.has(key);
     if (r.open) same.add(key);
-    return { version: r.version, id: r.id, name: r.name, by: r.by, pool, cards };
+    return { version: r.version, id: r.id, name: r.name, by: r.by, pool, legal: isLegal(r.format, { categories: r.categories, entries: r.entries }), cards };
   });
 
   const ids = [...new Set([...decks.flatMap((d) => d.cards.map((c) => c[0])), ...links.flatMap((l) => [l.versionA, l.versionB])])];

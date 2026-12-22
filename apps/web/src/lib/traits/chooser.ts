@@ -14,12 +14,18 @@ export const questionKey = (q: Question) => {
   return s.join("|");
 };
 
+/** How much an expected change counts for each deck in the question that isn't legal today. */
+export const ILLEGAL_FACTOR = 0.75;
+
 export interface ChooserInput {
   decks: readonly SolverDeck[];
   cardCount: number;
   traitCount: number;
   /** Decks that may be asked about. */
   pool: readonly number[];
+  /** Per deck: legal today. Questions lean towards these. */
+  legal: readonly boolean[];
+  illegalFactor?: number;
   /** Traits that may be compared with each other. */
   crossTraits: readonly number[];
   picks: readonly SolverPick[];
@@ -58,12 +64,17 @@ export function chooseQuestion(inp: ChooserInput): Question | null {
   const seen = new Map<string, number>();
   for (const p of picks) for (const s of [p.hi, p.lo]) seen.set(`${s.trait}:${s.deck}`, (seen.get(`${s.trait}:${s.deck}`) ?? 0) + 1);
 
+  const lean = (q: Question) => {
+    const f = inp.illegalFactor ?? ILLEGAL_FACTOR;
+    const each = (d: number) => (inp.legal[d] ? 1 : f);
+    return each(q.a.deck) * (q.a.deck === q.b.deck ? 1 : each(q.b.deck));
+  };
   const guess = (q: Question) => {
     const gap = Math.abs(at(q.a) - at(q.b));
     const step = 0.1;
     const wrong = 1 - chance(gap);
     const fresh = 1 / (1 + (seen.get(`${q.a.trait}:${q.a.deck}`) ?? 0)) + 1 / (1 + (seen.get(`${q.b.trait}:${q.b.deck}`) ?? 0));
-    return (wrong * (gap + step) + (1 - wrong) * Math.max(0, step - gap)) * reach(q) * (0.5 + fresh);
+    return (wrong * (gap + step) + (1 - wrong) * Math.max(0, step - gap)) * reach(q) * (0.5 + fresh) * lean(q);
   };
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)]!;
   const tried = new Set<string>(inp.skip);
@@ -106,7 +117,7 @@ export function chooseQuestion(inp: ChooserInput): Question | null {
   let most = -1;
   for (const { q } of short) {
     const p = chance(at(q.a) - at(q.b));
-    const v = p * change(q.a, q.b) + (1 - p) * change(q.b, q.a);
+    const v = (p * change(q.a, q.b) + (1 - p) * change(q.b, q.a)) * lean(q);
     if (v > most) { most = v; best = q; }
   }
   return best;

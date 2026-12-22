@@ -21,6 +21,8 @@ export interface TraitDeck {
   by: string;
   /** Can be asked about. False for a list with the same main deck as another, or one that is no longer public. */
   pool: boolean;
+  /** Follows the format's rules with today's cards. */
+  legal: boolean;
   /** Card version ID and copies. */
   cards: [version: number, count: number][];
 }
@@ -128,6 +130,8 @@ export interface Model {
   scale: Float64Array;
   groups: Map<number, number>;
   pool: number[];
+  /** Per deck: legal in its format today. */
+  legal: boolean[];
   picks: SolverPick[];
 }
 
@@ -148,6 +152,7 @@ export function buildModel(data: TraitData): Model {
   return {
     decks: counts.map((m) => ({ cards: Int32Array.from(m.keys()), amounts: Float64Array.from([...m], ([g, n]) => n / scale[g]!) })),
     cardCount, scale, groups,
+    legal: data.decks.map((d) => d.legal),
     pool: data.decks.flatMap((d, i) => (d.pool && !data.excluded.includes(d.version) ? [i] : [])),
     picks: activePicks(data).map((p) => ({ weight: p.weight, hi: side(p.hi), lo: side(p.lo) }))
       .filter((p) => [p.hi, p.lo].every((s) => s.trait >= 0 && s.deck >= 0)),

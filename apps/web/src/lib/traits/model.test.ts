@@ -6,7 +6,7 @@ const v = (card: number, no: number, cls: number) => ({ card, no, cls }) as Vers
 const versions = { 10: v(1, 1, 10), 11: v(1, 2, 10), 12: v(1, 3, 12), 13: v(1, 4, 13), 20: v(2, 1, 20) };
 const data = (links: TraitData["links"], decks: number[][]): TraitData => ({
   versions, latest: {}, links, excluded: [],
-  decks: decks.map((c, i) => ({ version: i, id: "", name: "", by: "", pool: true, cards: c.map((x) => [x, 4]) })),
+  decks: decks.map((c, i) => ({ version: i, id: "", name: "", by: "", pool: true, legal: true, cards: c.map((x) => [x, 4]) })),
   picks: decks.length > 1 ? [{ id: 1, weight: 1, hi: { trait: "combo", deck: 0 }, lo: { trait: "combo", deck: 1 } }] : [],
 });
 

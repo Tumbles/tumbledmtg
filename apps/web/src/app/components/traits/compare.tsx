@@ -138,9 +138,10 @@ export function TraitCompare({ start }: { start: TraitData }) {
     <p className="tc-exclude"><button type="button" className="link small" disabled={busy} title="Never ask about this deck, and take its comparisons out of the scores" onClick={() => exclude(d, true)}>Exclude this deck</button></p>
   );
 
-  const buttons = (label: string, hi: Question["a"], lo: Question["a"]) => (
+  /** Strongest on the outside, on both sides. */
+  const buttons = (label: string, hi: Question["a"], lo: Question["a"], right: boolean) => (
     <div className="tc-buttons">
-      {WEIGHTS.map((w) => <button key={w} type="button" disabled={busy} aria-label={`${label}, ${w}x`} onClick={() => answer(hi, lo, w)}>{w}x</button>)}
+      {(right ? [...WEIGHTS].reverse() : WEIGHTS).map((w) => <button key={w} type="button" disabled={busy} aria-label={`${label}, ${w}x`} onClick={() => answer(hi, lo, w)}>{w}x</button>)}
     </div>
   );
 
@@ -178,7 +179,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
             return (
               <section key={d.version}>
                 <h3><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link></h3>
-                {buttons(d.name, me!, other!)}
+                {buttons(d.name, me!, other!, me === question.b)}
                 {excludeButton(d)}
                 <DeckCards deck={d} data={data} />
               </section>
@@ -195,7 +196,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
         <div className="tc-pair">
           {[[question.a, question.b], [question.b, question.a]].map(([me, other]) => {
             const t = TRAITS[me!.trait]!;
-            return <section key={t.id}><h3>{t.name}</h3>{buttons(t.name, me!, other!)}</section>;
+            return <section key={t.id}><h3>{t.name}</h3>{buttons(t.name, me!, other!, me === question.b)}</section>;
           })}
         </div>
         {excludeButton(d)}

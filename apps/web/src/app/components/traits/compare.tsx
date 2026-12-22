@@ -23,6 +23,8 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const [view, setView] = useState<"compare" | "scores">("compare");
   const [queue, setQueue] = useState<Question[]>([]);
   const [none, setNone] = useState(false);
+  /** Index of the one trait to ask about; null for all of them. */
+  const [only, setOnly] = useState<number | null>(null);
   const [solved, setSolved] = useState<{ model: Model; solution: Solution } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,6 +60,19 @@ export function TraitCompare({ start }: { start: TraitData }) {
     return () => w.terminate();
   }, []);
 
+  const choose = useCallback((trait: number | null) => {
+    queueRef.current = queueRef.current.filter((q) => trait === null || (q.a.trait === trait && q.b.trait === trait));
+    setQueue(queueRef.current);
+    setOnly(trait);
+    try { localStorage.setItem("traits.only", trait === null ? "" : TRAITS[trait]!.id); } catch { /* storage is off */ }
+  }, []);
+  useEffect(() => {
+    try {
+      const i = traitIndex(localStorage.getItem("traits.only") ?? "");
+      if (i >= 0) choose(i);
+    } catch { /* storage is off */ }
+  }, [choose]);
+
   useEffect(() => {
     const { groups: _, ...rest } = model;
     const asked = model.picks.map((p) => questionKey({ a: p.hi, b: p.lo }));
@@ -65,8 +80,8 @@ export function TraitCompare({ start }: { start: TraitData }) {
     sent.current = { data, model };
     run.current++;
     setNone(false);
-    worker.current?.postMessage({ run: run.current, model: rest, skip: [...asked, ...waiting], want: Math.max(0, 3 - waiting.length) } satisfies ToWorker);
-  }, [data, model]);
+    worker.current?.postMessage({ run: run.current, model: rest, skip: [...asked, ...waiting], want: Math.max(0, 3 - waiting.length), only } satisfies ToWorker);
+  }, [data, model, only]);
 
   const act = useCallback(async (fn: () => Promise<void>) => {
     acting.current = true;
@@ -151,7 +166,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
         </div>
       </>
     );
-  } else if (!question) body = <p className="muted">{none ? "There are no more questions to ask." : "Choosing a question…"}</p>;
+  } else if (!question) body = <p className="muted">{none ? only === null ? "There are no more questions to ask." : `There are no more ${TRAITS[only]!.name} questions to ask.` : "Choosing a question…"}</p>;
   else if (question.a.trait === question.b.trait) {
     const t = TRAITS[question.a.trait]!;
     body = (
@@ -194,6 +209,12 @@ export function TraitCompare({ start }: { start: TraitData }) {
       <div className="tc-top">
         <button type="button" className={view === "compare" ? "secondary active" : "secondary"} onClick={() => setView("compare")}>Compare</button>
         <button type="button" className={view === "scores" ? "secondary active" : "secondary"} onClick={() => setView("scores")}>Scores</button>
+        {view === "compare" && (
+          <select aria-label="Trait to compare" value={only === null ? "" : TRAITS[only]!.id} onChange={(e) => choose(e.target.value ? traitIndex(e.target.value) : null)}>
+            <option value="">All traits</option>
+            {TRAITS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        )}
         <span className="muted small">{picks.length} {picks.length === 1 ? "comparison" : "comparisons"}{solved?.solution.conflict ? " · some conflict, so weights decide" : ""}</span>
         <button type="button" className="link" disabled={busy || (!picks.length && !linked)} onClick={undo}>Undo last</button>
       </div>

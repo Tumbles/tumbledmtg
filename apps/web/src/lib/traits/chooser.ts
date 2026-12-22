@@ -26,6 +26,8 @@ export interface ChooserInput {
   /** Per deck: legal today. Questions lean towards these. */
   legal: readonly boolean[];
   illegalFactor?: number;
+  /** Ask only which of two decks is higher for this trait. */
+  only?: number | null;
   /** Traits that may be compared with each other. */
   crossTraits: readonly number[];
   picks: readonly SolverPick[];
@@ -85,12 +87,13 @@ export function chooseQuestion(inp: ChooserInput): Question | null {
     tried.add(k);
     found.push({ q, v: guess(q) });
   };
-  for (let t = 0; t < inp.traitCount; t++) for (let i = 0; i < 500; i++) {
+  const only = inp.only ?? null;
+  for (let t = 0; t < inp.traitCount; t++) if (only === null || only === t) for (let i = 0; i < (only === null ? 500 : 2500); i++) {
     const a = pick(pool);
     const b = pick(pool);
     if (a !== b) consider({ a: { trait: t, deck: a }, b: { trait: t, deck: b } });
   }
-  if (crossTraits.length > 1) for (let i = 0; i < 500; i++) {
+  if (only === null && crossTraits.length > 1) for (let i = 0; i < 500; i++) {
     const deck = pick(pool);
     const t = pick(crossTraits);
     const u = pick(crossTraits);
@@ -103,7 +106,7 @@ export function chooseQuestion(inp: ChooserInput): Question | null {
     const kind = q.a.trait === q.b.trait ? String(q.a.trait) : "cross";
     const n = kinds.get(kind) ?? 0;
     kinds.set(kind, n + 1);
-    return n < 5;
+    return n < (only === null ? 5 : 25);
   });
 
   const before = solution.raw.map((r, t) => pool.map((d) => scaled(r[d]!, solution.top[t]!)));

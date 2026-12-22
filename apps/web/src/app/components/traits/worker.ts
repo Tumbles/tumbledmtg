@@ -3,14 +3,14 @@ import { TRAITS } from "@/lib/traits/list";
 import type { Model } from "@/lib/traits/model";
 import { solve, type Solution } from "@/lib/traits/solver";
 
-export type ToWorker = { run: number; model: Omit<Model, "groups">; skip: string[]; want: number };
+export type ToWorker = { run: number; model: Omit<Model, "groups">; skip: string[]; want: number; only: number | null };
 export type FromWorker = { run: number; solution: Solution } | { run: number; question: Question | null };
 
 const cross = TRAITS.flatMap((t, i) => (t.color ? [i] : []));
 let latest = 0;
 
 self.onmessage = async (e: MessageEvent<ToWorker>) => {
-  const { run, model, skip, want } = e.data;
+  const { run, model, skip, want, only } = e.data;
   latest = run;
   // A newer message waiting in line replaces this one.
   const stale = async () => {
@@ -24,7 +24,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   const done = new Set(skip);
   for (let i = 0; i < want; i++) {
     if (await stale()) return;
-    const question = chooseQuestion({ ...model, traitCount: TRAITS.length, crossTraits: cross, solution, skip: done });
+    const question = chooseQuestion({ ...model, traitCount: TRAITS.length, crossTraits: cross, solution, skip: done, only });
     if (question) done.add(questionKey(question));
     self.postMessage({ run, question } satisfies FromWorker);
   }

@@ -20,12 +20,10 @@ async function post<T>(data: object): Promise<T> {
 
 export function TraitCompare({ start }: { start: TraitData }) {
   const [data, setData] = useState(start);
-  const [view, setView] = useState<"compare" | "scores">("compare");
   const [queue, setQueue] = useState<Question[]>([]);
   const [none, setNone] = useState(false);
   /** Index of the one trait to ask about; null for all of them. */
   const [only, setOnly] = useState<number | null>(null);
-  const [hideOld, setHideOld] = useState(true);
   const [solved, setSolved] = useState<{ data: TraitData; model: Model; solution: Solution } | null>(null);
   const [saving, setBusy] = useState(false);
   // Which question comes next depends on the scores, so nothing can be answered until they are up to date.
@@ -50,6 +48,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
       if ("solution" in m) {
         const { data: d, model: mod } = sent.current;
         setSolved({ data: d, model: mod, solution: m.solution });
+        if (!m.final) return;
         post<{ saved: boolean }>({ op: "result", key: answersKey(d), result: toResult(d, mod, m.solution) }).then((r) => {
           // A newer answer from this tab saves its own scores; otherwise another tab changed something.
           if (!r.saved && m.run === run.current && !acting.current) setError("Your answers changed in another tab. Reload this page.");
@@ -162,8 +161,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const equalButton = question && <div className="tc-equal"><button type="button" disabled={busy} aria-label="Equal" title="These should be within 20 points of each other (1x)" onClick={() => answer(question.a, question.b, 1, true)}>=</button></div>;
 
   let body;
-  if (view === "scores") body = <Scores data={data} solved={solved} hideOld={hideOld} setHideOld={setHideOld} />;
-  else if (versions) {
+  if (versions) {
     const [a, b] = [data.versions[versions.a]!, data.versions[versions.b]!];
     body = (
       <>
@@ -224,16 +222,13 @@ export function TraitCompare({ start }: { start: TraitData }) {
   }
 
   return (
+    <div className="tc-page">
     <div className="tc">
       <div className="tc-top">
-        <button type="button" className={view === "compare" ? "secondary active" : "secondary"} onClick={() => setView("compare")}>Compare</button>
-        <button type="button" className={view === "scores" ? "secondary active" : "secondary"} onClick={() => setView("scores")}>Scores</button>
-        {view === "compare" && (
-          <select aria-label="Trait to compare" value={only === null ? "" : TRAITS[only]!.id} onChange={(e) => choose(e.target.value ? traitIndex(e.target.value) : null)}>
-            <option value="">All traits</option>
-            {TRAITS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-          </select>
-        )}
+        <select aria-label="Trait to compare" value={only === null ? "" : TRAITS[only]!.id} onChange={(e) => choose(e.target.value ? traitIndex(e.target.value) : null)}>
+          <option value="">All traits</option>
+          {TRAITS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
         <span className="muted small">{picks.length} {picks.length === 1 ? "comparison" : "comparisons"}{solved?.solution.conflict ? " · some conflict, so weights decide" : ""}</span>
         <button type="button" className="link" disabled={busy || (!picks.length && !linked)} onClick={undo}>Undo last</button>
       </div>
@@ -247,6 +242,8 @@ export function TraitCompare({ start }: { start: TraitData }) {
           ))}
         </section>
       )}
+    </div>
+    <Scores data={data} solved={solved} />
     </div>
   );
 }
@@ -273,9 +270,28 @@ function DeckCards({ deck, data }: { deck: TraitDeck; data: TraitData }) {
 
 const pct = (x: number) => Math.round(100 * x);
 
-function Scores({ data, solved, hideOld, setHideOld }: { data: TraitData; solved: { model: Model; solution: Solution } | null; hideOld: boolean; setHideOld: (v: boolean) => void }) {
+/** The present scores of decks or cards for one trait, beside the comparisons. */
+function Scores({ data, solved }: { data: TraitData; solved: { model: Model; solution: Solution } | null }) {
   const [trait, setTrait] = useState(0);
-  if (!solved) return <p className="muted">Working out the scores…</p>;
+  const [kind, setKind] = useState<"decks" | "cards">("decks");
+  const [hideOld, setHideOld] = useState(true);
+  useEffect(() => {
+    try {
+      const i = traitIndex(localStorage.getItem("traits.scores") ?? "");
+      if (i >= 0) setTrait(i);
+      if (localStorage.getItem("traits.kind") === "cards") setKind("cards");
+    } catch { /* storage is off */ }
+  }, []);
+  const keep = (key: string, value: string) => { try { localStorage.setItem(key, value); } catch { /* storage is off */ } };
+  const head = (
+    <div className="tc-top">
+      {(["decks", "cards"] as const).map((k) => <button key={k} type="button" className={k === kind ? "secondary active" : "secondary"} aria-pressed={k === kind} onClick={() => { setKind(k); keep("traits.kind", k); }}>{k === "decks" ? "Decks" : "Cards"}</button>)}
+      <select aria-label="Trait to show scores for" value={TRAITS[trait]!.id} onChange={(e) => { setTrait(traitIndex(e.target.value)); keep("traits.scores", e.target.value); }}>
+        {TRAITS.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
+    </div>
+  );
+  if (!solved) return <aside className="tc-scores">{head}<p className="muted">Working out the scores…</p></aside>;
   const { model, solution: s } = solved;
   const decks = data.decks.map((d, i) => ({ d, x: i < s.raw[trait]!.length ? scaled(s.raw[trait]![i]!, s.top[trait]!) : 0 })).filter((r) => r.d.pool && !data.excluded.includes(r.d.version) && pct(r.x) > 0).sort((a, b) => b.x - a.x);
   // One row per scoring card, shown as its newest version. The strongest card is 100, measured per copy.
@@ -288,24 +304,23 @@ function Scores({ data, solved, hideOld, setHideOld }: { data: TraitData; solved
   const cards = hideOld ? scoring.filter((c) => !c.old) : scoring;
   const hidden = scoring.length - cards.length;
   return (
-    <>
-      <div className="tc-top">
-        {TRAITS.map((t, i) => <button key={t.id} type="button" className={i === trait ? "secondary active" : "secondary"} onClick={() => setTrait(i)}>{t.name}</button>)}
-      </div>
-      <p className="muted small">Everything not listed is at 0.</p>
-      <div className="tc-pair">
-        <section>
-          <h3>Decks</h3>
+    <aside className="tc-scores">
+      {head}
+      {kind === "decks" ? (
+        <div className="tc-list">
           {decks.map(({ d, x }) => <div key={d.version} className="tc-row"><b>{pct(x)}</b><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link></div>)}
           {!decks.length && <p className="muted small">None yet.</p>}
-        </section>
-        <HoverArea>
-          <h3>Cards</h3>
+        </div>
+      ) : (
+        <>
           <label className="tc-old small"><input type="checkbox" checked={hideOld} onChange={(e) => setHideOld(e.target.checked)} /> Hide old cards{hidden > 0 && <span className="muted"> ({hidden} hidden)</span>}</label>
-          {cards.map(({ id, x, old }) => <div key={id} className="tc-row" data-name={data.versions[id]!.name} data-pic={data.versions[id]!.pic ?? ""}><b>{pct(x)}</b><span>{data.versions[id]!.name}{old && " (old)"}</span></div>)}
-          {!cards.length && <p className="muted small">None yet.</p>}
-        </HoverArea>
-      </div>
-    </>
+          <HoverArea className="tc-list">
+            {cards.map(({ id, x, old }) => <div key={id} className="tc-row" data-name={data.versions[id]!.name} data-pic={data.versions[id]!.pic ?? ""}><b>{pct(x)}</b><span>{data.versions[id]!.name}{old && " (old)"}</span></div>)}
+            {!cards.length && <p className="muted small">None yet.</p>}
+          </HoverArea>
+        </>
+      )}
+      <p className="muted small">Everything not listed is at 0.</p>
+    </aside>
   );
 }

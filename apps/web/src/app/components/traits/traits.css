@@ -1,3 +1,7 @@
+.tc-page { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 24px; align-items: start; }
+.tc-scores { position: sticky; top: 12px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; gap: 10px; border-left: 1px solid var(--line); padding-left: 16px; }
+.tc-scores p { margin: 0; }
+.tc-list { overflow-y: auto; min-height: 0; overflow-wrap: anywhere; }
 .tc { display: grid; gap: 14px; }
 .tc-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .tc-top .link { margin-left: auto; }
@@ -32,4 +36,8 @@
 .tc-excluded { border-top: 1px solid var(--line); padding-top: 10px; }
 .tc-excluded h3 { margin: 0 0 6px; font-size: 15px; }
 .tc-excluded .link { margin-left: 8px; }
-.tc-old { display: flex; gap: 6px; align-items: center; justify-content: center; margin-bottom: 8px; }
+.tc-old { display: flex; gap: 6px; align-items: center; }
+@media (max-width: 900px) {
+  .tc-page { grid-template-columns: minmax(0, 1fr); }
+  .tc-scores { position: static; max-height: none; border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
+}

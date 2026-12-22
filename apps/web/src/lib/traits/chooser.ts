@@ -45,13 +45,15 @@ export interface ChooserInput {
   /** Questions already answered or waiting. */
   skip: ReadonlySet<string>;
   random?: () => number;
+  /** Checked between candidates: true gives up, because a newer answer is waiting. */
+  stop?: () => Promise<boolean>;
 }
 
 /**
  * The question expected to move the scores the most: for each answer, how far every deck's scores would move, weighed by how
  * likely that answer looks now. A quick estimate picks the best candidates out of thousands; those are solved for real.
  */
-export function chooseQuestion(inp: ChooserInput): Question | null {
+export async function chooseQuestion(inp: ChooserInput): Promise<Question | null> {
   const { decks, pool, picks, solution, crossTraits } = inp;
   const rnd = inp.random ?? Math.random;
   if (pool.length < 2) return null;
@@ -123,7 +125,7 @@ export function chooseQuestion(inp: ChooserInput): Question | null {
 
   const before = solution.raw.map((r, t) => pool.map((d) => scaled(r[d]!, solution.top[t]!)));
   const change = (hi: Question["a"], lo: Question["a"]) => {
-    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, lead: solution.lead, sweeps: 60, rounds: 2, conflict: solution.conflict });
+    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, lead: solution.lead, sweeps: 60, rounds: 0, conflict: solution.conflict });
     let sum = 0;
     for (let t = 0; t < inp.traitCount; t++) pool.forEach((d, i) => { sum += Math.abs(scaled(s.raw[t]![d]!, s.top[t]!) - before[t]![i]!); });
     return sum;
@@ -131,6 +133,7 @@ export function chooseQuestion(inp: ChooserInput): Question | null {
   let best: Question | null = null;
   let most = -1;
   for (const { q } of short) {
+    if (await inp.stop?.()) return null;
     const p = chance(at(q.a) - at(q.b));
     const v = (p * change(q.a, q.b) + (1 - p) * change(q.b, q.a)) * lean(q);
     if (v > most) { most = v; best = q; }

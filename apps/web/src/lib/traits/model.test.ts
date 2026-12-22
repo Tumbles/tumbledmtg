@@ -20,6 +20,12 @@ describe("card versions in trait scores", () => {
     expect(h.get(12)).not.toBe(h.get(10));
     expect(h.get(13)).toBe(h.get(12));
   });
+  it("are asked about against the current version, unless the card has left the pool", () => {
+    const d = { ...data([], [[10], [20]]), latest: { 1: 12, 2: 20 } };
+    expect(versionQuestion(d)).toEqual({ a: 10, b: 12 });
+    expect(versionQuestion({ ...d, links: [{ a: 10, b: 12, same: false }] })).toBeNull();
+    expect(versionQuestion({ ...d, gone: [1] })).toBeNull();
+  });
   it("are asked about once both were in compared decks, but not for wording or known answers", () => {
     expect(versionQuestion(data([], [[10], [11]]))).toBeNull();
     expect(versionQuestion(data([], [[11], [12], [13]]))).toEqual({ a: 11, b: 12 });

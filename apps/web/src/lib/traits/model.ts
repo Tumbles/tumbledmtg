@@ -124,7 +124,7 @@ export function currentGroups(data: { latest: TraitData["latest"]; gone: number[
   return new Set(Object.entries(data.latest).flatMap(([card, version]) => (gone.has(Number(card)) ? [] : [groups.get(version)!])));
 }
 
-/** Two versions of one card that have both been in compared decks, and whose answer isn't known yet. */
+/** Two versions of one card whose answer isn't known yet. Each has been in a compared deck, or is the current version of a card that has. */
 export function versionQuestion(data: TraitData): { a: number; b: number } | null {
   const { versions } = data;
   const { find, apart } = joined(versions, data.links);
@@ -137,7 +137,10 @@ export function versionQuestion(data: TraitData): { a: number; b: number } | nul
     if (!roots.has(r)) roots.set(r, v);
     seen.set(info.card, roots);
   }
-  for (const roots of seen.values()) {
+  const gone = new Set(data.gone);
+  for (const [card, roots] of seen) {
+    const now = data.latest[card];
+    if (now !== undefined && !gone.has(card) && !roots.has(find(versions[now]!.cls))) roots.set(find(versions[now]!.cls), now);
     const all = [...roots].sort((x, y) => versions[x[1]]!.no - versions[y[1]]!.no);
     for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
       if (!apart.has(`${all[i]![0]}:${all[k]![0]}`)) return { a: all[i]![1], b: all[k]![1] };

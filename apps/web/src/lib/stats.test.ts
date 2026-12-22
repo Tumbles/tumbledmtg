@@ -47,6 +47,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("player one / player two statist
     expect(rows(tabs, "Games")[1]!.slice(-2)).toEqual(["http://localhost:3000/decks/d2?v=1", "http://localhost:3000/decks/d1?v=1"]);
     const [first] = await db.select().from(s.gameStat).where(eq(s.gameStat.gameNo, 2));
     expect(first!.seat1Deck).toMatchObject({ name: "d1", main: null });
+    // Games without an AI player come first, all zeros here
+    const summary = rows(tabs, "Summary");
+    const at = (title: string) => summary.findIndex((r) => r[0] === title);
+    expect(at("GAMES WITHOUT TUMBLEBOT")).toBeLessThan(at("GAMES WITH TUMBLEBOT"));
+    expect(summary.slice(0, at("GAMES WITH TUMBLEBOT"))).toContainEqual(["First recorded rules", "Players", "Human vs Human", 0, 0, 0, 0, 0, ""]);
     expect(rows(tabs, "Summary")).toContainEqual(["First recorded rules", "Players", "Human vs AI (AI went first)", 1, 1, 0, 0, 0, "100.0%"]);
     expect(rows(tabs, "Summary")).toContainEqual(["First recorded rules", "Sideboarding", "Post-sideboard", 1, 0, 1, 0, 0, "0.0%"]);
   });

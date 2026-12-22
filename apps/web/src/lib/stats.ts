@@ -121,22 +121,30 @@ export async function sheetTabs(db: Db, now = new Date()): Promise<Tab[]> {
     };
   });
 
-  const summary: Tab["rows"] = [[`Updated ${localTime(now)} (Vancouver time)`], [], ["Rules period", "Broken down by", "Which games", ...COUNTS]];
+  // Two halves, never mixed: games between people first, then games with TumbleBot (an AI player)
+  const summary: Tab["rows"] = [[`Updated ${localTime(now)} (Vancouver time)`]];
   const dimensions = [
     ["Players", "matchup", MATCHUPS], ["Sideboarding", "sideboard", SIDEBOARD], ["Timeout", "timeout", TIMEOUT],
     ["Kind of game", "source", SOURCES], ["Competitive", "competitive", COMPETITIVE],
   ] as const;
   const indexes = [...new Set(facts.map((f) => f.period))].sort((a, b) => b - a); // newest first
-  for (const i of indexes) {
-    const inPeriod = facts.filter((f) => f.period === i);
-    summary.push([periodName(i), "Everything", "All games", ...counts(inPeriod)]);
-    for (const [title, key, values] of dimensions) {
-      for (const v of values) {
-        const list = inPeriod.filter((f) => f[key] === v);
-        if (list.length) summary.push([periodName(i), title, v, ...counts(list)]);
+  if (!indexes.length) indexes.push(0);
+  for (const withAi of [false, true]) {
+    const inHalf = (matchup: string) => (matchup !== "Human vs Human") === withAi;
+    summary.push([], [withAi ? "GAMES WITH TUMBLEBOT" : "GAMES WITHOUT TUMBLEBOT"], ["Rules period", "Broken down by", "Which games", ...COUNTS]);
+    for (const i of indexes) {
+      const inPeriod = facts.filter((f) => f.period === i && inHalf(f.matchup));
+      summary.push([periodName(i), "Everything", "All games", ...counts(inPeriod)]);
+      for (const [title, key, values] of dimensions) {
+        for (const v of values) {
+          if (key === "matchup" && !inHalf(v)) continue;
+          const list = inPeriod.filter((f) => f[key] === v);
+          // Every row is shown, with zeros, except the one for a fault in the record
+          if (list.length || v !== "Human vs AI (first player unknown)") summary.push([periodName(i), title, v, ...counts(list)]);
+        }
       }
+      summary.push([]);
     }
-    summary.push([]);
   }
 
   const combos = new Map<string, Fact[]>();

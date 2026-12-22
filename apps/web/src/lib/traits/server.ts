@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { functionalKey } from "@tbld/cards/versioning";
 import type { StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
-import { card, cardVersion, deck, deckVersion, legacyUser, traitExclusion, traitPick, traitResult, traitVersionLink, user } from "@/db/schema";
+import { card, cardVersion, deck, deckVersion, legacyUser, traitExclusion, traitPick, traitResult, traitSkip, traitVersionLink, user } from "@/db/schema";
 import { cardPictureUrl } from "../cards";
 import { isLegal } from "../decks";
 import { PlayError } from "../play";
@@ -23,6 +23,7 @@ const ownerName = sql<string>`coalesce(${user.displayUsername}, ${user.username}
 export async function traitData(db: Db): Promise<TraitData> {
   const picks = await db.select().from(traitPick).orderBy(traitPick.id);
   const links = await db.select().from(traitVersionLink).orderBy(traitVersionLink.id);
+  const skips = await db.select().from(traitSkip).orderBy(traitSkip.id);
   const excluded = (await db.select().from(traitExclusion)).map((e) => e.deckVersionId);
   const used = new Set([...excluded, ...picks.flatMap((p) => [p.hiDeckVersionId, p.loDeckVersionId])]);
   const inPool = sql<boolean>`(${deck.deletedAt} is null and ${deck.visibility} = 'public' and ${deck.format} = 'standard' and ${deck.currentVersionId} = ${deckVersion.id})`;
@@ -71,6 +72,7 @@ export async function traitData(db: Db): Promise<TraitData> {
     latest: Object.fromEntries(newest.map((v) => [v.card, v.id])),
     picks: picks.map((p) => ({ id: p.id, weight: p.weight, hi: { trait: p.hiTrait, deck: p.hiDeckVersionId }, lo: { trait: p.loTrait, deck: p.loDeckVersionId } })),
     links: links.map((l) => ({ a: l.versionA, b: l.versionB, same: l.same })),
+    skips: skips.map((s) => ({ id: s.id, a: { trait: s.traitA, deck: s.deckVersionA }, b: { trait: s.traitB, deck: s.deckVersionB } })),
     excluded,
   };
 }
@@ -80,27 +82,43 @@ const int = (v: unknown) => {
   return v as number;
 };
 
-export async function addPick(db: Db, b: Record<string, unknown>): Promise<{ id: number }> {
+/** The two sides of a comparison, checked: two decks on one trait, or two traits of one deck. */
+async function sides(db: Db, first: unknown, second: unknown) {
   const side = (v: unknown) => {
     const s = (v ?? {}) as Record<string, unknown>;
     if (!isTrait(s.trait)) throw new PlayError("Unknown trait.");
     return { trait: s.trait, deck: int(s.deck) };
   };
-  const hi = side(b.hi);
-  const lo = side(b.lo);
-  const weight = Number(b.weight);
-  if (!(WEIGHTS as readonly number[]).includes(weight)) throw new PlayError("Unknown weight.");
+  const hi = side(first);
+  const lo = side(second);
   const decks = hi.trait === lo.trait && hi.deck !== lo.deck;
   const traits = hi.trait !== lo.trait && hi.deck === lo.deck && isCrossTrait(hi.trait) && isCrossTrait(lo.trait);
   if (!decks && !traits) throw new PlayError("Compare two decks on one trait, or two traits of one deck.");
   const found = await db.select({ id: deckVersion.id }).from(deckVersion).where(inArray(deckVersion.id, [hi.deck, lo.deck]));
   if (found.length !== new Set([hi.deck, lo.deck]).size) throw new PlayError("That deck is gone.");
+  return [hi, lo] as const;
+}
+
+export async function addPick(db: Db, b: Record<string, unknown>): Promise<{ id: number }> {
+  const weight = Number(b.weight);
+  if (!(WEIGHTS as readonly number[]).includes(weight)) throw new PlayError("Unknown weight.");
+  const [hi, lo] = await sides(db, b.hi, b.lo);
   const [row] = await db.insert(traitPick).values({ weight, hiTrait: hi.trait, hiDeckVersionId: hi.deck, loTrait: lo.trait, loDeckVersionId: lo.deck }).returning({ id: traitPick.id });
   return row!;
 }
 
 export async function removePick(db: Db, id: unknown): Promise<void> {
   await db.delete(traitPick).where(eq(traitPick.id, int(id)));
+}
+
+export async function addSkip(db: Db, v: Record<string, unknown>): Promise<{ id: number }> {
+  const [a, b] = await sides(db, v.a, v.b);
+  const [row] = await db.insert(traitSkip).values({ traitA: a.trait, deckVersionA: a.deck, traitB: b.trait, deckVersionB: b.deck }).returning({ id: traitSkip.id });
+  return row!;
+}
+
+export async function removeSkip(db: Db, id: unknown): Promise<void> {
+  await db.delete(traitSkip).where(eq(traitSkip.id, int(id)));
 }
 
 export async function linkVersions(db: Db, b: Record<string, unknown>): Promise<void> {

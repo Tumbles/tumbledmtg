@@ -31,6 +31,16 @@ export const traitExclusion = pgTable("trait_exclusion", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** A comparison Brett skipped: it says nothing about the scores and is never asked again. The sides are in no particular order. */
+export const traitSkip = pgTable("trait_skip", {
+  id: serial("id").primaryKey(),
+  traitA: text("trait_a").notNull(),
+  deckVersionA: integer("deck_version_a").notNull(),
+  traitB: text("trait_b").notNull(),
+  deckVersionB: integer("deck_version_b").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** The latest scores, worked out on the comparison page. One row, id 1. */
 export const traitResult = pgTable("trait_result", {
   id: integer("id").primaryKey(),

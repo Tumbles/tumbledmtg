@@ -27,11 +27,23 @@ export interface TraitDeck {
   cards: [version: number, count: number][];
 }
 
+export interface Side {
+  trait: string;
+  deck: number;
+}
+
 export interface Pick {
   id: number;
   weight: number;
-  hi: { trait: string; deck: number };
-  lo: { trait: string; deck: number };
+  hi: Side;
+  lo: Side;
+}
+
+/** A comparison never to ask again, though it wasn't answered. */
+export interface Skip {
+  id: number;
+  a: Side;
+  b: Side;
 }
 
 export interface VersionLink {
@@ -47,6 +59,7 @@ export interface TraitData {
   latest: Record<number, number>;
   picks: Pick[];
   links: VersionLink[];
+  skips: Skip[];
   /** Deck versions left out of the questions and the scores. */
   excluded: number[];
 }

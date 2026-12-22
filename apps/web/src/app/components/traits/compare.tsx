@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Question } from "@/lib/traits/chooser";
 import { questionKey } from "@/lib/traits/chooser";
 import { TRAITS, WEIGHTS } from "@/lib/traits/list";
-import { activePicks, answersKey, buildModel, toResult, traitIndex, versionQuestion, type Model, type Pick, type TraitData, type TraitDeck } from "@/lib/traits/model";
+import { activePicks, answersKey, buildModel, toResult, traitIndex, versionQuestion, type Model, type Side, type TraitData, type TraitDeck } from "@/lib/traits/model";
 import { scaled, type Solution } from "@/lib/traits/solver";
 import { HoverArea } from "../hover";
 import { Mana } from "../mana";
@@ -28,8 +28,8 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const [solved, setSolved] = useState<{ model: Model; solution: Solution } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Version answers given on this visit since the last comparison, which Undo takes back first. */
-  const [linked, setLinked] = useState(0);
+  /** Version answers and skips on this visit since the last comparison, which Undo takes back first, latest first. */
+  const [recent, setRecent] = useState<("link" | "skip")[]>([]);
   const model = useMemo(() => buildModel(data), [data]);
   const worker = useRef<Worker | null>(null);
   const run = useRef(0);
@@ -76,11 +76,13 @@ export function TraitCompare({ start }: { start: TraitData }) {
   useEffect(() => {
     const { groups: _, ...rest } = model;
     const asked = model.picks.map((p) => questionKey({ a: p.hi, b: p.lo }));
+    const place = (s: Side) => ({ trait: traitIndex(s.trait), deck: data.decks.findIndex((d) => d.version === s.deck) });
+    const skipped = data.skips.map((s) => questionKey({ a: place(s.a), b: place(s.b) }));
     const waiting = queueRef.current.map(questionKey);
     sent.current = { data, model };
     run.current++;
     setNone(false);
-    worker.current?.postMessage({ run: run.current, model: rest, skip: [...asked, ...waiting], want: Math.max(0, 3 - waiting.length), only } satisfies ToWorker);
+    worker.current?.postMessage({ run: run.current, model: rest, skip: [...asked, ...skipped, ...waiting], want: Math.max(0, 3 - waiting.length), only } satisfies ToWorker);
   }, [data, model, only]);
 
   const act = useCallback(async (fn: () => Promise<void>) => {
@@ -93,35 +95,57 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const picks = activePicks(data);
   const question = queue[0];
   const versions = versionQuestion(data);
-  const answer = (hi: Question["a"], lo: Question["a"], weight: number) => act(async () => {
-    const side = (s: Question["a"]) => ({ trait: TRAITS[s.trait]!.id as string, deck: data.decks[s.deck]!.version });
-    const pick = { weight, hi: side(hi), lo: side(lo) };
-    const { id } = await post<{ id: number }>({ op: "pick", ...pick });
+  const side = (s: Question["a"]): Side => ({ trait: TRAITS[s.trait]!.id, deck: data.decks[s.deck]!.version });
+  const next = () => {
     queueRef.current = queueRef.current.slice(1);
     setQueue(queueRef.current);
-    setLinked(0);
-    setData((d) => ({ ...d, picks: [...d.picks, { id, ...pick }] }));
     window.scrollTo({ top: 0 });
+  };
+  /** Puts a question back in front, after its answer or skip was taken back. */
+  const askAgain = (a: Side, b: Side) => {
+    const place = (s: Side) => ({ trait: traitIndex(s.trait), deck: data.decks.findIndex((d) => d.version === s.deck) });
+    const q = { a: place(a), b: place(b) };
+    queueRef.current = [q, ...queueRef.current.filter((x) => questionKey(x) !== questionKey(q))];
+    setQueue(queueRef.current);
+  };
+  const answer = (hi: Question["a"], lo: Question["a"], weight: number) => act(async () => {
+    const pick = { weight, hi: side(hi), lo: side(lo) };
+    const { id } = await post<{ id: number }>({ op: "pick", ...pick });
+    next();
+    setRecent([]);
+    setData((d) => ({ ...d, picks: [...d.picks, { id, ...pick }] }));
+  });
+  const skip = () => act(async () => {
+    const pair = { a: side(question!.a), b: side(question!.b) };
+    const { id } = await post<{ id: number }>({ op: "skip", ...pair });
+    next();
+    setRecent([...recent, "skip"]);
+    setData((d) => ({ ...d, skips: [...d.skips, { id, ...pair }] }));
   });
   const undo = () => act(async () => {
-    if (linked) {
+    if (recent.at(-1) === "skip") {
+      const s = data.skips.at(-1)!;
+      await post({ op: "unskip", id: s.id });
+      setRecent(recent.slice(0, -1));
+      askAgain(s.a, s.b);
+      setData((d) => ({ ...d, skips: d.skips.filter((x) => x.id !== s.id) }));
+      return;
+    }
+    if (recent.length) {
       const l = data.links.at(-1)!;
       await post({ op: "unlink", a: l.a, b: l.b });
-      setLinked(linked - 1);
+      setRecent(recent.slice(0, -1));
       setData((d) => ({ ...d, links: d.links.slice(0, -1) }));
       return;
     }
     const last = picks.at(-1)!;
     await post({ op: "undo", id: last.id });
-    const side = (s: Pick["hi"]) => ({ trait: traitIndex(s.trait), deck: data.decks.findIndex((d) => d.version === s.deck) });
-    const q = { a: side(last.hi), b: side(last.lo) };
-    queueRef.current = [q, ...queueRef.current.filter((x) => questionKey(x) !== questionKey(q))];
-    setQueue(queueRef.current);
+    askAgain(last.hi, last.lo);
     setData((d) => ({ ...d, picks: d.picks.filter((p) => p.id !== last.id) }));
   });
   const link = (same: boolean) => act(async () => {
     await post({ op: "versions", ...versions!, same });
-    setLinked(linked + 1);
+    setRecent([...recent, "link"]);
     setData((d) => ({ ...d, links: [...d.links, { ...versions!, same }] }));
   });
 
@@ -144,6 +168,8 @@ export function TraitCompare({ start }: { start: TraitData }) {
       {(right ? [...WEIGHTS].reverse() : WEIGHTS).map((w) => <button key={w} type="button" disabled={busy} aria-label={`${label}, ${w}x`} onClick={() => answer(hi, lo, w)}>{w}x</button>)}
     </div>
   );
+
+  const skipButton = <div className="tc-skip"><button type="button" className="secondary" disabled={busy} title="Don't answer, and never ask this comparison again" onClick={skip}>Skip</button></div>;
 
   let body;
   if (view === "scores") body = <Scores data={data} solved={solved} />;
@@ -185,6 +211,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
               </section>
             );
           })}
+          {skipButton}
         </div>
       </>
     );
@@ -198,6 +225,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
             const t = TRAITS[me!.trait]!;
             return <section key={t.id}><h3>{t.name}</h3>{buttons(t.name, me!, other!, me === question.b)}</section>;
           })}
+          {skipButton}
         </div>
         {excludeButton(d)}
         <DeckCards deck={d} data={data} />
@@ -217,7 +245,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
           </select>
         )}
         <span className="muted small">{picks.length} {picks.length === 1 ? "comparison" : "comparisons"}{solved?.solution.conflict ? " · some conflict, so weights decide" : ""}</span>
-        <button type="button" className="link" disabled={busy || (!picks.length && !linked)} onClick={undo}>Undo last</button>
+        <button type="button" className="link" disabled={busy || (!picks.length && !recent.length)} onClick={undo}>Undo last</button>
       </div>
       {error && <p className="error">{error}</p>}
       {body}

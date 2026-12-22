@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Question } from "@/lib/traits/chooser";
 import { questionKey } from "@/lib/traits/chooser";
 import { TRAITS, WEIGHTS } from "@/lib/traits/list";
-import { activePicks, answersKey, buildModel, toResult, traitIndex, versionQuestion, type Model, type Side, type TraitData, type TraitDeck } from "@/lib/traits/model";
+import { activePicks, answersKey, buildModel, currentGroups, toResult, traitIndex, versionQuestion, type Model, type Side, type TraitData, type TraitDeck } from "@/lib/traits/model";
 import { scaled, type Solution } from "@/lib/traits/solver";
 import { HoverArea } from "../hover";
 import { Mana } from "../mana";
@@ -25,6 +25,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const [none, setNone] = useState(false);
   /** Index of the one trait to ask about; null for all of them. */
   const [only, setOnly] = useState<number | null>(null);
+  const [hideOld, setHideOld] = useState(true);
   const [solved, setSolved] = useState<{ model: Model; solution: Solution } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -172,7 +173,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const skipButton = <div className="tc-skip"><button type="button" className="secondary" disabled={busy} title="Don't answer, and never ask this comparison again" onClick={skip}>Skip</button></div>;
 
   let body;
-  if (view === "scores") body = <Scores data={data} solved={solved} />;
+  if (view === "scores") body = <Scores data={data} solved={solved} hideOld={hideOld} setHideOld={setHideOld} />;
   else if (versions) {
     const [a, b] = [data.versions[versions.a]!, data.versions[versions.b]!];
     body = (
@@ -283,7 +284,7 @@ function DeckCards({ deck, data }: { deck: TraitDeck; data: TraitData }) {
 
 const pct = (x: number) => Math.round(100 * x);
 
-function Scores({ data, solved }: { data: TraitData; solved: { model: Model; solution: Solution } | null }) {
+function Scores({ data, solved, hideOld, setHideOld }: { data: TraitData; solved: { model: Model; solution: Solution } | null; hideOld: boolean; setHideOld: (v: boolean) => void }) {
   const [trait, setTrait] = useState(0);
   if (!solved) return <p className="muted">Working out the scores…</p>;
   const { model, solution: s } = solved;
@@ -291,9 +292,12 @@ function Scores({ data, solved }: { data: TraitData; solved: { model: Model; sol
   // One row per scoring card, shown as its newest version. The strongest card is 100, measured per copy.
   const shown = new Map<number, number>();
   for (const [id, g] of model.groups) if (!shown.has(g) || data.versions[id]!.no > data.versions[shown.get(g)!]!.no) shown.set(g, id);
-  const per = [...shown].map(([g, id]) => ({ id, x: s.weights[trait]![g]! / model.scale[g]! }));
+  const current = currentGroups(data, model.groups);
+  const per = [...shown].map(([g, id]) => ({ id, old: !current.has(g), x: s.weights[trait]![g]! / model.scale[g]! }));
   const most = Math.max(0, ...per.map((c) => c.x));
-  const cards = per.map((c) => ({ ...c, x: scaled(c.x, most) })).filter((c) => pct(c.x) > 0).sort((a, b) => b.x - a.x);
+  const scoring = per.map((c) => ({ ...c, x: scaled(c.x, most) })).filter((c) => pct(c.x) > 0).sort((a, b) => b.x - a.x);
+  const cards = hideOld ? scoring.filter((c) => !c.old) : scoring;
+  const hidden = scoring.length - cards.length;
   return (
     <>
       <div className="tc-top">
@@ -308,7 +312,8 @@ function Scores({ data, solved }: { data: TraitData; solved: { model: Model; sol
         </section>
         <HoverArea>
           <h3>Cards</h3>
-          {cards.map(({ id, x }) => <div key={id} className="tc-row" data-name={data.versions[id]!.name} data-pic={data.versions[id]!.pic ?? ""}><b>{pct(x)}</b><span>{data.versions[id]!.name}</span></div>)}
+          <label className="tc-old small"><input type="checkbox" checked={hideOld} onChange={(e) => setHideOld(e.target.checked)} /> Hide old cards{hidden > 0 && <span className="muted"> ({hidden} hidden)</span>}</label>
+          {cards.map(({ id, x, old }) => <div key={id} className="tc-row" data-name={data.versions[id]!.name} data-pic={data.versions[id]!.pic ?? ""}><b>{pct(x)}</b><span>{data.versions[id]!.name}{old && " (old)"}</span></div>)}
           {!cards.length && <p className="muted small">None yet.</p>}
         </HoverArea>
       </div>

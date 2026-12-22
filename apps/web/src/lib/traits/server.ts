@@ -3,7 +3,7 @@ import { functionalKey } from "@tbld/cards/versioning";
 import type { StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
 import { card, cardVersion, deck, deckVersion, legacyUser, traitExclusion, traitPick, traitResult, traitSkip, traitVersionLink, user } from "@/db/schema";
-import { cardPictureUrl } from "../cards";
+import { cardPictureUrl, findCard } from "../cards";
 import { isLegal } from "../decks";
 import { PlayError } from "../play";
 import { isAdmin } from "../tournaments";
@@ -56,6 +56,7 @@ export async function traitData(db: Db): Promise<TraitData> {
   const newest = cardIds.length
     ? await db.selectDistinctOn([cardVersion.cardId], pickCols).from(cardVersion).where(inArray(cardVersion.cardId, cardIds)).orderBy(cardVersion.cardId, desc(cardVersion.versionNo))
     : [];
+  const names = cardIds.length ? await db.select({ id: card.id, name: card.name }).from(card).where(inArray(card.id, cardIds)) : [];
   const versions: TraitData["versions"] = {};
   const classOf = new Map<string, number>();
   for (const v of [...new Map([...inDecks, ...newest].map((x) => [x.id, x])).values()].sort((a, b) => a.no - b.no)) {
@@ -71,6 +72,7 @@ export async function traitData(db: Db): Promise<TraitData> {
   return {
     decks, versions,
     latest: Object.fromEntries(newest.map((v) => [v.card, v.id])),
+    gone: names.filter((c) => !findCard(c.name)).map((c) => c.id),
     picks: picks.map((p) => ({ id: p.id, weight: p.weight, hi: { trait: p.hiTrait, deck: p.hiDeckVersionId }, lo: { trait: p.loTrait, deck: p.loDeckVersionId } })),
     links: links.map((l) => ({ a: l.versionA, b: l.versionB, same: l.same })),
     skips: skips.map((s) => ({ id: s.id, a: { trait: s.traitA, deck: s.deckVersionA }, b: { trait: s.traitB, deck: s.deckVersionB } })),

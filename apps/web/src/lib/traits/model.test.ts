@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildModel, groupVersions, versionQuestion, type TraitData, type VersionInfo } from "./model";
+import { buildModel, currentGroups, groupVersions, versionQuestion, type TraitData, type VersionInfo } from "./model";
 
 const v = (card: number, no: number, cls: number) => ({ card, no, cls }) as VersionInfo;
 // Card 1 has versions 10, 11 (wording of 10 only), 12 and 13; card 2 has version 20.
 const versions = { 10: v(1, 1, 10), 11: v(1, 2, 10), 12: v(1, 3, 12), 13: v(1, 4, 13), 20: v(2, 1, 20) };
 const data = (links: TraitData["links"], decks: number[][]): TraitData => ({
-  versions, latest: {}, links, skips: [], excluded: [],
+  versions, latest: {}, gone: [], links, skips: [], excluded: [],
   decks: decks.map((c, i) => ({ version: i, id: "", name: "", by: "", pool: true, legal: true, starred: false, cards: c.map((x) => [x, 4]) })),
   picks: decks.length > 1 ? [{ id: 1, weight: 1, hi: { trait: "combo", deck: 0 }, lo: { trait: "combo", deck: 1 } }] : [],
 });
@@ -35,5 +35,19 @@ describe("an excluded deck", () => {
     const out = { ...d, excluded: [1] };
     expect(buildModel(out)).toMatchObject({ pool: [0, 2], picks: [] });
     expect(versionQuestion(out)).toBeNull();
+  });
+});
+
+describe("old cards", () => {
+  const latest = { 1: 12, 2: 20 };
+  const current = (links: Parameters<typeof data>[0], gone: number[]) => {
+    const g = groupVersions(data(links, []).versions, links);
+    const now = currentGroups({ latest, gone }, g);
+    return Object.fromEntries([...g].map(([v, x]) => [v, now.has(x)]));
+  };
+  it("are versions answered to differ from the current one, and cards out of the pool", () => {
+    expect(current([], [])).toMatchObject({ 10: true, 12: true, 20: true });
+    expect(current([{ a: 10, b: 12, same: false }], [])).toMatchObject({ 10: false, 12: true });
+    expect(current([], [1])).toMatchObject({ 10: false, 12: false, 20: true });
   });
 });

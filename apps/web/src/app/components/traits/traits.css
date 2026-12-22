@@ -32,3 +32,4 @@
 .tc-excluded { border-top: 1px solid var(--line); padding-top: 10px; }
 .tc-excluded h3 { margin: 0 0 6px; font-size: 15px; }
 .tc-excluded .link { margin-left: 8px; }
+.tc-old { display: flex; gap: 6px; align-items: center; justify-content: center; margin-bottom: 8px; }

@@ -59,6 +59,8 @@ export interface TraitData {
   versions: Record<number, VersionInfo>;
   /** Current version of each card. */
   latest: Record<number, number>;
+  /** Cards that aren't in the current card pool. */
+  gone: number[];
   picks: Pick[];
   links: VersionLink[];
   skips: Skip[];
@@ -114,6 +116,12 @@ export function groupVersions(versions: Versions, links: readonly VersionLink[])
     }
   }
   return new Map(Object.keys(versions).map(Number).map((id) => [id, groupOf.get(find(versions[id]!.cls))!]));
+}
+
+/** The scoring cards that stand for a card in today's pool as it is now. Every other one is old. */
+export function currentGroups(data: { latest: TraitData["latest"]; gone: number[] }, groups: Map<number, number>): Set<number> {
+  const gone = new Set(data.gone);
+  return new Set(Object.entries(data.latest).flatMap(([card, version]) => (gone.has(Number(card)) ? [] : [groups.get(version)!])));
 }
 
 /** Two versions of one card that have both been in compared decks, and whose answer isn't known yet. */

@@ -26,8 +26,10 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const [only, setOnly] = useState<number | null>(null);
   const [solved, setSolved] = useState<{ data: TraitData; model: Model; solution: Solution } | null>(null);
   const [saving, setBusy] = useState(false);
-  // Which question comes next depends on the scores, so nothing can be answered until they are up to date.
-  const busy = saving || solved?.data !== data;
+  /** Whether a version question comes first, decided once per answer. More exact scores that arrive later don't change what is being asked. */
+  const [ask, setAsk] = useState<{ data: TraitData; versions: { a: number; b: number } | null } | null>(null);
+  const decided = ask?.data === data;
+  const busy = saving || !decided;
   const [error, setError] = useState<string | null>(null);
   /** Version answers given on this visit since the last comparison, which Undo takes back first. */
   const [linked, setLinked] = useState(0);
@@ -53,6 +55,11 @@ export function TraitCompare({ start }: { start: TraitData }) {
         if (m.thorough) w.postMessage({ adopt: m.solution, run: m.run } satisfies ToWorker);
         const { data: d, model: mod } = sent.current;
         setSolved({ data: d, model: mod, solution: m.solution });
+        setAsk((old) => {
+          if (old?.data === d) return old;
+          const scoring = scoringGroups(mod, m.solution);
+          return { data: d, versions: versionQuestion(d, (v) => scoring.has(mod.groups.get(v)!)) };
+        });
         post<{ saved: boolean }>({ op: "result", key: answersKey(d), result: toResult(d, mod, m.solution) }).then((r) => {
           // A newer answer from this tab saves its own scores; otherwise another tab changed something.
           if (!r.saved && m.run === run.current && !acting.current) setError("Your answers changed in another tab. Reload this page.");
@@ -98,12 +105,10 @@ export function TraitCompare({ start }: { start: TraitData }) {
   }, []);
 
   const picks = activePicks(data);
-  const question = queue[0];
-  const versions = useMemo(() => {
-    if (!solved) return null;
-    const scoring = scoringGroups(solved.model, solved.solution);
-    return versionQuestion(data, (v) => scoring.has(solved.model.groups.get(v)!));
-  }, [data, solved]);
+  // Until the next question is decided, the answered one stays in view.
+  const shown = useRef<{ question?: Question; versions: { a: number; b: number } | null }>({ versions: null });
+  if (decided) shown.current = { question: queue[0], versions: ask.versions };
+  const { question, versions } = shown.current;
   const side = (s: Question["a"]): Side => ({ trait: TRAITS[s.trait]!.id, deck: data.decks[s.deck]!.version });
   const next = () => {
     queueRef.current = queueRef.current.slice(1);

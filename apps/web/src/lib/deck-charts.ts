@@ -1,5 +1,4 @@
 import { COLORS, type Color, type SiteCard } from "@tbld/cards";
-import backCosts from "./back-costs.json";
 
 export interface DeckCharts {
   /** Copies at each cost above 0, from the lowest cost to the highest, with gaps filled in. */
@@ -18,20 +17,20 @@ export function costValue(cost: string): number {
 }
 
 /** Every cost a card can be cast for: each half of a split card, and a castable back side. */
-export function castCosts(card: SiteCard): string[] {
-  const back = (backCosts as Record<string, string>)[card.name];
+export function castCosts(card: SiteCard, backCosts: Record<string, string>): string[] {
+  const back = backCosts[card.name];
   return [...card.cost.split("//").map((s) => s.trim()), ...(back ? [back] : [])].filter(Boolean);
 }
 
 /** Chart numbers for the main deck; the caller passes only its cards. */
-export function deckCharts(entries: readonly { card: SiteCard; count: number }[]): DeckCharts {
+export function deckCharts(entries: readonly { card: SiteCard; count: number }[], backCosts: Record<string, string>): DeckCharts {
   const curve = new Map<number, number>();
   const symbols = COLORS.map(() => 0);
   const lands = COLORS.map(() => 0);
   const partial = COLORS.map(() => false);
   const add = (into: number[], c: Color, n: number) => { into[COLORS.indexOf(c)]! += n; };
   for (const { card, count } of entries) {
-    for (const cost of castCosts(card)) {
+    for (const cost of castCosts(card, backCosts)) {
       const v = costValue(cost);
       if (v > 0) curve.set(v, (curve.get(v) ?? 0) + count);
       // A hybrid symbol counts for both of its colours.

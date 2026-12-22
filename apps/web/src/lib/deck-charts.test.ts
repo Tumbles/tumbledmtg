@@ -12,12 +12,12 @@ describe("deckCharts", () => {
       { card: card("Fire_Ice", "{1}{R} // {1}{U}"), count: 1 },
       { card: land("Ritual Site", ["R"]), count: 2 },
       { card: card("Free", "{0}"), count: 3 },
-    ]);
+    ], { "Ritual Site": "{R}" });
     expect(c.curve).toEqual([{ cost: 1, count: 2 }, { cost: 2, count: 2 }, { cost: 3, count: 4 }]);
     expect(c.symbols).toEqual([0, 9, 0, 3, 0]);
   });
   it("leaves out a land colour that only five-colour lands provide", () => {
-    const c = deckCharts([{ card: land("Rainbow", ["W", "U", "B", "R", "G"]), count: 4 }, { card: land("Island", ["U"]), count: 6 }]);
+    const c = deckCharts([{ card: land("Rainbow", ["W", "U", "B", "R", "G"]), count: 4 }, { card: land("Island", ["U"]), count: 6 }], {});
     expect(c.lands).toEqual([0, 10, 0, 0, 0]);
   });
 });

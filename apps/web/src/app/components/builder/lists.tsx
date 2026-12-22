@@ -27,6 +27,7 @@ export interface LoadedPool {
   cards: SiteCard[];
   index: SearchIndex;
   byName: Map<string, IndexedCard>;
+  backCosts: Record<string, string>;
 }
 
 export interface Ctx {

@@ -43,8 +43,8 @@ export function Pie({ title, slices, empty }: { title: string; slices: Slice[]; 
   );
 }
 
-export function Analysis({ entries }: { entries: { card: SiteCard; count: number }[] }) {
-  const c = useMemo(() => deckCharts(entries), [entries]);
+export function Analysis({ entries, backCosts }: { entries: { card: SiteCard; count: number }[]; backCosts: Record<string, string> }) {
+  const c = useMemo(() => deckCharts(entries, backCosts), [entries, backCosts]);
   const top = Math.max(1, ...c.curve.map((b) => b.count));
   return (
     <div className="analysis">

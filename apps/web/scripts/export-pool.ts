@@ -7,10 +7,10 @@
  */
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { buildCards, parsePool, parseVerify } from "@tbld/cards/pool";
+import { backCostOf, buildCards, parsePool, parseVerify } from "@tbld/cards/pool";
 
 const { values } = parseArgs({
   options: {
@@ -44,9 +44,21 @@ const { file, warnings } = buildCards({
   },
 });
 
+// Costs of castable back sides come from the game's card files. A failure here must not stop a card launch.
+try {
+  const dir = join(forge, "forge-gui/res/cardsfolder/tbld");
+  const names = new Set(file.cards.map((c) => c.name));
+  file.backCosts = Object.fromEntries(
+    readdirSync(dir).filter((f) => f.endsWith(".txt")).sort()
+      .flatMap((f) => { const b = backCostOf(readFileSync(join(dir, f), "utf8")); return b && names.has(b[0]) ? [b] : []; }),
+  );
+} catch (e) {
+  warnings.push(`back side costs were not read: ${(e as Error).message}`);
+}
+
 mkdirSync(dirname(resolve(values.out)), { recursive: true });
 writeFileSync(values.out, JSON.stringify(file) + "\n");
 const byStatus = new Map<string, number>();
 for (const c of file.cards) byStatus.set(c.status, (byStatus.get(c.status) ?? 0) + 1);
-console.log(`${file.cards.length} cards written to ${values.out}:`, Object.fromEntries(byStatus));
+console.log(`${file.cards.length} cards and ${Object.keys(file.backCosts ?? {}).length} back side costs written to ${values.out}:`, Object.fromEntries(byStatus));
 for (const w of warnings) console.log("warning:", w);

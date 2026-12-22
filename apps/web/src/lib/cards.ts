@@ -9,6 +9,7 @@ export interface Pool {
   index: SearchIndex;
   byName: Map<string, SiteCard>;
   generatedAt: string;
+  backCosts: Record<string, string>;
 }
 
 let cache: { key: string; pool: Pool } | undefined;
@@ -24,6 +25,7 @@ export function getPool(): Pool {
     index: buildIndex(file.cards),
     byName: new Map(file.cards.map((c) => [c.name.toLowerCase(), c])),
     generatedAt: file.generatedAt,
+    backCosts: file.backCosts ?? {},
   };
   cache = { key, pool };
   return pool;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCards, colorsOf, costToSite, manaValue, parsePool, parseType, parseVerify } from "./pool";
+import { backCostOf, buildCards, colorsOf, costToSite, manaValue, parsePool, parseType, parseVerify } from "./pool";
 
 describe("pool format", () => {
   it("costs", () => {
@@ -67,5 +67,14 @@ describe("pool format", () => {
     expect(by("Plains")).toMatchObject({ status: "implemented", supertypes: ["Basic"], rarity: "basic" });
     expect(by("Brutal Subjugation").related).toEqual(["The Monarch"]);
     expect(warnings).toEqual([]);
+  });
+});
+
+describe("backCostOf", () => {
+  const script = (mode: string, cost: string) => `Name:Kheru Temple\r\nManaCost:no cost\r\nAlternateMode:${mode}\r\n\r\nALTERNATE\r\n\r\nName:Damnable Pact\r\nManaCost:${cost}\r\n`;
+  it("reads the cost of a castable back side only", () => {
+    expect(backCostOf(script("Modal", "X B B"))).toEqual(["Kheru Temple", "{X}{B}{B}"]);
+    expect(backCostOf(script("DoubleFaced", "no cost"))).toBeNull();
+    expect(backCostOf(script("Adventure", "1 W"))).toBeNull();
   });
 });

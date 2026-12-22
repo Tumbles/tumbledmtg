@@ -60,6 +60,15 @@ export function manaValue(siteCost: string, typeLine: string): number {
   return /adventure/i.test(typeLine) ? (halves[0] ?? 0) : halves.reduce((a, b) => a + b, 0);
 }
 
+/** The front name and back side cost ("{3}{B}") in a game card file, or null if its back can't be cast. */
+export function backCostOf(script: string): [name: string, cost: string] | null {
+  if (!/^AlternateMode:Modal\s*$/m.test(script)) return null;
+  const [front, back] = script.split(/^ALTERNATE\s*$/m);
+  const name = front!.match(/^Name:(.+)$/m)?.[1]!.trim();
+  const cost = back?.match(/^ManaCost:(.+)$/m)?.[1]!.trim();
+  return name && cost && cost !== "no cost" ? [name, cost.split(/\s+/).map((s) => `{${s}}`).join("")] : null;
+}
+
 const SUPERTYPES = new Set(["Basic", "Legendary", "Snow", "World", "Ongoing", "Elite", "Host"]);
 /** Typos in Brett's card files that break type searches and deck rules. Reported by the export. */
 const TYPE_FIXES: Record<string, string> = { Legnedary: "Legendary", Enhantment: "Enchantment", sorcery: "Sorcery" };

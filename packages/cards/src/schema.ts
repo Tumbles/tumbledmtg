@@ -63,5 +63,7 @@ export const cardsFileSchema = z.object({
   schemaVersion: z.literal(1),
   generatedAt: z.string(),
   cards: z.array(siteCardSchema),
+  /** Mana cost of each castable back side, by the card's front name. Kept outside `cards`: it is not part of a card's text or versions. */
+  backCosts: z.record(z.string(), z.string()).optional(),
 });
 export type CardsFile = z.infer<typeof cardsFileSchema>;

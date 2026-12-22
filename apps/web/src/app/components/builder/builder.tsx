@@ -80,10 +80,10 @@ export function usePool(): LoadedPool | null {
     let live = true;
     fetch("/cards.json")
       .then((r) => r.json())
-      .then((f: { cards: SiteCard[] }) => {
+      .then((f: { cards: SiteCard[]; backCosts?: Record<string, string> }) => {
         if (!live) return;
         const index = buildIndex(f.cards);
-        setPool({ cards: f.cards, index, byName: new Map(index.entries.map((e) => [e.nameLc, e])) });
+        setPool({ cards: f.cards, index, byName: new Map(index.entries.map((e) => [e.nameLc, e])), backCosts: f.backCosts ?? {} });
       })
       .catch((e) => console.error("card pool unavailable", e));
     return () => {
@@ -570,7 +570,7 @@ export default function Builder(props: BuilderProps) {
       )}
       {dialog === "analysis" && (
         <Modal title="Analysis" onClose={() => setDialog(null)}>
-          <Analysis entries={mainCards} />
+          <Analysis entries={mainCards} backCosts={pool?.backCosts ?? {}} />
         </Modal>
       )}
       {dialog === "signin" && <SignInDialog onClose={() => setDialog(null)} />}

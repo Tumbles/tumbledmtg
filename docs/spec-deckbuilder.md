@@ -94,7 +94,7 @@ Deck name, format, validity status, and the buttons File, Undo, Redo, Sort, Basi
 - **Undo**, **Redo** and **Basics** are symbols (arrows and a mountain) with a hover title, not text labels.
 
 - **Validity status:** section counts (for example "Main 58/60 · Side 15/15") and a list of rule problems from the rules package, such as too few cards or too many copies. Cards that can't be played online (for example from an imported list) are marked in the deck and listed as a problem.
-- **Analysis** is shown greyed out and can't be clicked. It will later open a popup with analysis widgets. The deckbuilder shows no deck statistics on screen.
+- **Analysis** opens a popup about the main deck: a bar graph of card costs above 0, a pie of the colours in mana costs and a pie of the lands' search colours. Split halves and castable back sides count at their own cost. The deckbuilder shows no deck statistics on screen.
 
 ## Saving
 
@@ -134,7 +134,6 @@ In addition to the deck version model in the architecture:
 ## Later (not step 2)
 
 - A picture view of the deck as an alternative to the text list.
-- Analysis widgets.
 - Phone deckbuilder.
 - Duplex (or Commander) interface.
 - Card recommendations.

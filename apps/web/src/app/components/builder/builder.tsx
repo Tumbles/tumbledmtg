@@ -13,6 +13,7 @@ import { hideHover, HoverPreview } from "../hover";
 import { dnd, PoolPanel, SectionView, type Ctx, type Hovered, type LoadedPool, type Payload } from "./lists";
 import { addLocalAutosave, localAutosaves, localDecks, newLocalId, putLocalDeck, removeLocalDeck, type LocalAutosave } from "./local";
 import { switchBuilder } from "./local";
+import { Analysis } from "./analysis";
 import "./builder.css";
 
 export interface StartDeck {
@@ -48,7 +49,7 @@ interface History {
   i: number;
 }
 
-type Dialog = null | "import" | "export" | "load" | "autosaves" | "signin" | "description";
+type Dialog = null | "import" | "export" | "load" | "autosaves" | "signin" | "description" | "analysis";
 
 export const MAX_HISTORY = 2000;
 export const AUTOSAVE_MS = 30_000;
@@ -452,6 +453,11 @@ export default function Builder(props: BuilderProps) {
     return () => window.removeEventListener("keydown", k);
   }, []);
 
+  const mainCards = useMemo(() => countedEntries(deck).flatMap((e) => {
+    const card = e.section === "main" ? lookup(e.name) : undefined;
+    return card ? [{ card, count: e.count }] : [];
+  }), [deck, lookup]);
+
   // ----- render -----
 
   const stateText = status ?? (signedIn ? (dirty ? "Unsaved changes" : deckId ? "Saved" : "") : "Kept in this browser · sign in to save");
@@ -493,7 +499,7 @@ export default function Builder(props: BuilderProps) {
               <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 3 14 6.5 10.5 10" /><path d="M13.5 6.5H6a3.5 3.5 0 0 0 0 7h4" /></svg>
             </button>
             <button type="button" className="secondary" title="Sort every category" onClick={() => apply((s) => sortAll(s, compare))}>Sort</button>
-            <button type="button" className="secondary" disabled title="Coming later">Analysis</button>
+            <button type="button" className="secondary" onClick={() => setDialog("analysis")}>Analysis</button>
           </div>
           {validation && (
             <div className="validity">
@@ -560,6 +566,11 @@ export default function Builder(props: BuilderProps) {
       {dialog === "description" && (
         <Modal title="Description" onClose={() => setDialog(null)}>
           <textarea rows={10} value={meta.description} maxLength={5000} onChange={(e) => setMeta({ ...meta, description: e.target.value })} autoFocus />
+        </Modal>
+      )}
+      {dialog === "analysis" && (
+        <Modal title="Analysis" onClose={() => setDialog(null)}>
+          <Analysis entries={mainCards} />
         </Modal>
       )}
       {dialog === "signin" && <SignInDialog onClose={() => setDialog(null)} />}

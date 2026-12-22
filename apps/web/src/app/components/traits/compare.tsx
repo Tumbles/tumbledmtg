@@ -3,8 +3,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Question } from "@/lib/traits/chooser";
 import { questionKey } from "@/lib/traits/chooser";
-import { TRAITS, WEIGHTS, type TraitResult } from "@/lib/traits/list";
-import { buildModel, traitIndex, versionQuestion, type Model, type Pick, type TraitData, type TraitDeck } from "@/lib/traits/model";
+import { TRAITS, WEIGHTS } from "@/lib/traits/list";
+import { activePicks, answersKey, buildModel, toResult, traitIndex, versionQuestion, type Model, type Pick, type TraitData, type TraitDeck } from "@/lib/traits/model";
 import { scaled, type Solution } from "@/lib/traits/solver";
 import { HoverArea } from "../hover";
 import { Mana } from "../mana";
@@ -16,18 +16,6 @@ async function post<T>(data: object): Promise<T> {
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(out.error ?? "That didn't save.");
   return out as T;
-}
-
-/** What the rest of the site needs: per trait, what one copy of each card's current version adds. */
-function toResult(data: TraitData, model: Model, s: Solution): TraitResult {
-  return Object.fromEntries(TRAITS.map((t, i) => [t.id, {
-    top: s.top[i]!,
-    cards: Object.fromEntries(Object.entries(data.latest).flatMap(([card, version]) => {
-      const g = model.groups.get(version)!;
-      const v = s.weights[i]![g]! / model.scale[g]!;
-      return v > 1e-9 ? [[card, v]] : [];
-    })),
-  }]));
 }
 
 export function TraitCompare({ start }: { start: TraitData }) {
@@ -44,6 +32,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const worker = useRef<Worker | null>(null);
   const run = useRef(0);
   const sent = useRef<{ data: TraitData; model: Model } | null>(null);
+  const acting = useRef(false);
   const queueRef = useRef<Question[]>([]);
   queueRef.current = queue;
 
@@ -56,7 +45,10 @@ export function TraitCompare({ start }: { start: TraitData }) {
       if ("solution" in m) {
         const { data: d, model: mod } = sent.current;
         setSolved({ model: mod, solution: m.solution });
-        post({ op: "result", result: toResult(d, mod, m.solution) }).catch((err: Error) => setError(err.message));
+        post<{ saved: boolean }>({ op: "result", key: answersKey(d), result: toResult(d, mod, m.solution) }).then((r) => {
+          // A newer answer from this tab saves its own scores; otherwise another tab changed something.
+          if (!r.saved && m.run === run.current && !acting.current) setError("Your answers changed in another tab. Reload this page.");
+        }).catch((err: Error) => setError(err.message));
       } else if (m.question) {
         const q = m.question;
         setQueue((old) => (old.some((x) => questionKey(x) === questionKey(q)) ? old : [...old, q]));
@@ -77,11 +69,13 @@ export function TraitCompare({ start }: { start: TraitData }) {
   }, [data, model]);
 
   const act = useCallback(async (fn: () => Promise<void>) => {
+    acting.current = true;
     setBusy(true);
     setError(null);
-    try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+    try { await fn(); } catch (e) { setError((e as Error).message); } finally { acting.current = false; setBusy(false); }
   }, []);
 
+  const picks = activePicks(data);
   const question = queue[0];
   const versions = versionQuestion(data);
   const answer = (hi: Question["a"], lo: Question["a"], weight: number) => act(async () => {
@@ -102,19 +96,32 @@ export function TraitCompare({ start }: { start: TraitData }) {
       setData((d) => ({ ...d, links: d.links.slice(0, -1) }));
       return;
     }
-    const last = data.picks.at(-1)!;
+    const last = picks.at(-1)!;
     await post({ op: "undo", id: last.id });
     const side = (s: Pick["hi"]) => ({ trait: traitIndex(s.trait), deck: data.decks.findIndex((d) => d.version === s.deck) });
     const q = { a: side(last.hi), b: side(last.lo) };
     queueRef.current = [q, ...queueRef.current.filter((x) => questionKey(x) !== questionKey(q))];
     setQueue(queueRef.current);
-    setData((d) => ({ ...d, picks: d.picks.slice(0, -1) }));
+    setData((d) => ({ ...d, picks: d.picks.filter((p) => p.id !== last.id) }));
   });
   const link = (same: boolean) => act(async () => {
     await post({ op: "versions", ...versions!, same });
     setLinked(linked + 1);
     setData((d) => ({ ...d, links: [...d.links, { ...versions!, same }] }));
   });
+
+  const exclude = (deck: TraitDeck, excluded: boolean) => act(async () => {
+    await post({ op: "exclude", deck: deck.version, excluded });
+    if (excluded) {
+      const at = data.decks.indexOf(deck);
+      queueRef.current = queueRef.current.filter((q) => q.a.deck !== at && q.b.deck !== at);
+      setQueue(queueRef.current);
+    }
+    setData((d) => ({ ...d, excluded: excluded ? [...d.excluded, deck.version] : d.excluded.filter((v) => v !== deck.version) }));
+  });
+  const excludeButton = (d: TraitDeck) => (
+    <p className="tc-exclude"><button type="button" className="link small" disabled={busy} title="Never ask about this deck, and take its comparisons out of the scores" onClick={() => exclude(d, true)}>Exclude this deck</button></p>
+  );
 
   const buttons = (label: string, hi: Question["a"], lo: Question["a"]) => (
     <div className="tc-buttons">
@@ -157,6 +164,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
               <section key={d.version}>
                 <h3><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link></h3>
                 {buttons(d.name, me!, other!)}
+                {excludeButton(d)}
                 <DeckCards deck={d} data={data} />
               </section>
             );
@@ -175,6 +183,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
             return <section key={t.id}><h3>{t.name}</h3>{buttons(t.name, me!, other!)}</section>;
           })}
         </div>
+        {excludeButton(d)}
         <DeckCards deck={d} data={data} />
       </>
     );
@@ -185,11 +194,19 @@ export function TraitCompare({ start }: { start: TraitData }) {
       <div className="tc-top">
         <button type="button" className={view === "compare" ? "secondary active" : "secondary"} onClick={() => setView("compare")}>Compare</button>
         <button type="button" className={view === "scores" ? "secondary active" : "secondary"} onClick={() => setView("scores")}>Scores</button>
-        <span className="muted small">{data.picks.length} {data.picks.length === 1 ? "comparison" : "comparisons"}{solved?.solution.conflict ? " · some conflict, so weights decide" : ""}</span>
-        <button type="button" className="link" disabled={busy || (!data.picks.length && !linked)} onClick={undo}>Undo last</button>
+        <span className="muted small">{picks.length} {picks.length === 1 ? "comparison" : "comparisons"}{solved?.solution.conflict ? " · some conflict, so weights decide" : ""}</span>
+        <button type="button" className="link" disabled={busy || (!picks.length && !linked)} onClick={undo}>Undo last</button>
       </div>
       {error && <p className="error">{error}</p>}
       {body}
+      {data.excluded.length > 0 && (
+        <section className="tc-excluded">
+          <h3>Excluded decks</h3>
+          {data.decks.filter((d) => data.excluded.includes(d.version)).map((d) => (
+            <div key={d.version}><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link> <button type="button" className="link small" disabled={busy} title="Ask about it again, and bring its comparisons back" onClick={() => exclude(d, false)}>Include again</button></div>
+          ))}
+        </section>
+      )}
     </div>
   );
 }
@@ -220,7 +237,7 @@ function Scores({ data, solved }: { data: TraitData; solved: { model: Model; sol
   const [trait, setTrait] = useState(0);
   if (!solved) return <p className="muted">Working out the scores…</p>;
   const { model, solution: s } = solved;
-  const decks = data.decks.map((d, i) => ({ d, x: i < s.raw[trait]!.length ? scaled(s.raw[trait]![i]!, s.top[trait]!) : 0 })).filter((r) => r.d.pool && pct(r.x) > 0).sort((a, b) => b.x - a.x);
+  const decks = data.decks.map((d, i) => ({ d, x: i < s.raw[trait]!.length ? scaled(s.raw[trait]![i]!, s.top[trait]!) : 0 })).filter((r) => r.d.pool && !data.excluded.includes(r.d.version) && pct(r.x) > 0).sort((a, b) => b.x - a.x);
   // One row per scoring card, shown as its newest version. The strongest card is 100, measured per copy.
   const shown = new Map<number, number>();
   for (const [id, g] of model.groups) if (!shown.has(g) || data.versions[id]!.no > data.versions[shown.get(g)!]!.no) shown.set(g, id);

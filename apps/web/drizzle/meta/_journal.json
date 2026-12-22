@@ -134,6 +134,13 @@
       "when": 1797904896286,
       "tag": "0018_traits",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797909907829,
+      "tag": "0019_trait_exclusions",
+      "breakpoints": true
     }
   ]
 }

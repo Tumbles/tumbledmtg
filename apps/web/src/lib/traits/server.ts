@@ -2,12 +2,12 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { functionalKey } from "@tbld/cards/versioning";
 import type { StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
-import { card, cardVersion, deck, deckVersion, legacyUser, traitPick, traitResult, traitVersionLink, user } from "@/db/schema";
+import { card, cardVersion, deck, deckVersion, legacyUser, traitExclusion, traitPick, traitResult, traitVersionLink, user } from "@/db/schema";
 import { cardPictureUrl } from "../cards";
 import { PlayError } from "../play";
 import { isAdmin } from "../tournaments";
 import { isCrossTrait, isTrait, TRAITS, WEIGHTS, type TraitResult, type TraitScores } from "./list";
-import type { TraitData } from "./model";
+import { answersKey, type TraitData } from "./model";
 
 /** The comparison page belongs to Brett's account alone; other admins don't see it. */
 export async function isTraitOwner(db: Db, userId: string | undefined): Promise<boolean> {
@@ -22,7 +22,8 @@ const ownerName = sql<string>`coalesce(${user.displayUsername}, ${user.username}
 export async function traitData(db: Db): Promise<TraitData> {
   const picks = await db.select().from(traitPick).orderBy(traitPick.id);
   const links = await db.select().from(traitVersionLink).orderBy(traitVersionLink.id);
-  const used = new Set(picks.flatMap((p) => [p.hiDeckVersionId, p.loDeckVersionId]));
+  const excluded = (await db.select().from(traitExclusion)).map((e) => e.deckVersionId);
+  const used = new Set([...excluded, ...picks.flatMap((p) => [p.hiDeckVersionId, p.loDeckVersionId])]);
   const inPool = sql<boolean>`(${deck.deletedAt} is null and ${deck.visibility} = 'public' and ${deck.format} = 'standard' and ${deck.currentVersionId} = ${deckVersion.id})`;
   const rows = await db
     .select({ version: deckVersion.id, id: deck.id, name: deck.name, by: ownerName, entries: deckVersion.entries, open: inPool })
@@ -69,6 +70,7 @@ export async function traitData(db: Db): Promise<TraitData> {
     latest: Object.fromEntries(newest.map((v) => [v.card, v.id])),
     picks: picks.map((p) => ({ id: p.id, weight: p.weight, hi: { trait: p.hiTrait, deck: p.hiDeckVersionId }, lo: { trait: p.loTrait, deck: p.loDeckVersionId } })),
     links: links.map((l) => ({ a: l.versionA, b: l.versionB, same: l.same })),
+    excluded,
   };
 }
 
@@ -113,7 +115,16 @@ export async function unlinkVersions(db: Db, b: Record<string, unknown>): Promis
   await db.delete(traitVersionLink).where(and(eq(traitVersionLink.versionA, versionA), eq(traitVersionLink.versionB, versionB)));
 }
 
-export async function saveResult(db: Db, v: unknown): Promise<void> {
+export async function excludeDeck(db: Db, b: Record<string, unknown>): Promise<void> {
+  const deckVersionId = int(b.deck);
+  if (b.excluded !== true) return void (await db.delete(traitExclusion).where(eq(traitExclusion.deckVersionId, deckVersionId)));
+  const [found] = await db.select({ id: deckVersion.id }).from(deckVersion).where(eq(deckVersion.id, deckVersionId));
+  if (!found) throw new PlayError("That deck is gone.");
+  await db.insert(traitExclusion).values({ deckVersionId }).onConflictDoNothing();
+}
+
+/** Stores the scores, unless the answers have changed since they were worked out. */
+export async function saveResult(db: Db, v: unknown, key: unknown): Promise<{ saved: boolean }> {
   const src = (v ?? {}) as Record<string, { top?: unknown; cards?: unknown }>;
   const data: TraitResult = {};
   for (const { id } of TRAITS) {
@@ -122,7 +133,14 @@ export async function saveResult(db: Db, v: unknown): Promise<void> {
     if (!t || !ok(t.top) || !t.cards || typeof t.cards !== "object") throw new PlayError("Bad scores.");
     data[id] = { top: t.top, cards: Object.fromEntries(Object.entries(t.cards).filter(([k, n]) => /^\d+$/.test(k) && ok(n))) as Record<string, number> };
   }
+  const now = answersKey({
+    picks: await db.select({ id: traitPick.id }).from(traitPick).orderBy(traitPick.id),
+    links: (await db.select().from(traitVersionLink)).map((l) => ({ a: l.versionA, b: l.versionB, same: l.same })),
+    excluded: (await db.select().from(traitExclusion)).map((e) => e.deckVersionId),
+  });
+  if (key !== now) return { saved: false };
   await db.insert(traitResult).values({ id: 1, data }).onConflictDoUpdate({ target: traitResult.id, set: { data, updatedAt: new Date() } });
+  return { saved: true };
 }
 
 /** The scores with today's card names, for the deckbuilder. */

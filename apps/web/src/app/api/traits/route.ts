@@ -1,7 +1,7 @@
 import type { Db } from "@/db";
 import { PlayError } from "@/lib/play";
 import { body, playAction } from "@/lib/play-route";
-import { addPick, isTraitOwner, linkVersions, removePick, saveResult, traitData, unlinkVersions } from "@/lib/traits/server";
+import { addPick, excludeDeck, isTraitOwner, linkVersions, removePick, saveResult, traitData, unlinkVersions } from "@/lib/traits/server";
 
 const owner = (fn: (db: Db) => Promise<unknown>) =>
   playAction(async (db, me) => {
@@ -18,7 +18,8 @@ export async function POST(req: Request) {
     if (b.op === "undo") return removePick(db, b.id);
     if (b.op === "versions") return linkVersions(db, b);
     if (b.op === "unlink") return unlinkVersions(db, b);
-    if (b.op === "result") return saveResult(db, b.result);
+    if (b.op === "exclude") return excludeDeck(db, b);
+    if (b.op === "result") return saveResult(db, b.result, b.key);
     throw new PlayError("Bad request.");
   });
 }

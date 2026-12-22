@@ -1,5 +1,5 @@
-import type { SolverDeck, SolverPick } from "./solver";
-import { TRAITS } from "./list";
+import type { Solution, SolverDeck, SolverPick } from "./solver";
+import { TRAITS, type TraitResult } from "./list";
 
 export interface VersionInfo {
   card: number;
@@ -45,9 +45,19 @@ export interface TraitData {
   latest: Record<number, number>;
   picks: Pick[];
   links: VersionLink[];
+  /** Deck versions left out of the questions and the scores. */
+  excluded: number[];
 }
 
 type Versions = TraitData["versions"];
+
+/** The comparisons that count: none that involve an excluded deck. */
+export const activePicks = (data: { picks: Pick[]; excluded: number[] }) =>
+  data.picks.filter((p) => !data.excluded.includes(p.hi.deck) && !data.excluded.includes(p.lo.deck));
+
+/** Identifies the answers a result was worked out from, so an old browser tab can't overwrite newer scores. */
+export const answersKey = (d: { picks: { id: number }[]; links: VersionLink[]; excluded: number[] }) =>
+  JSON.stringify([d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
 
 /** Classes answered "same" joined together, and the pairs of those answered "different". */
 function joined(versions: Versions, links: readonly VersionLink[]) {
@@ -93,7 +103,7 @@ export function groupVersions(versions: Versions, links: readonly VersionLink[])
 export function versionQuestion(data: TraitData): { a: number; b: number } | null {
   const { versions } = data;
   const { find, apart } = joined(versions, data.links);
-  const compared = new Set(data.picks.flatMap((p) => [p.hi.deck, p.lo.deck]));
+  const compared = new Set(activePicks(data).flatMap((p) => [p.hi.deck, p.lo.deck]));
   const seen = new Map<number, Map<number, number>>();
   for (const d of data.decks) if (compared.has(d.version)) for (const [v] of d.cards) {
     const info = versions[v]!;
@@ -130,7 +140,7 @@ export function buildModel(data: TraitData): Model {
   const counts = data.decks.map((d) => {
     const m = new Map<number, number>();
     for (const [v, n] of d.cards) m.set(groups.get(v)!, (m.get(groups.get(v)!) ?? 0) + n);
-    for (const [g, n] of m) scale[g] = Math.max(scale[g]!, n);
+    if (!data.excluded.includes(d.version)) for (const [g, n] of m) scale[g] = Math.max(scale[g]!, n);
     return m;
   });
   const at = new Map(data.decks.map((d, i) => [d.version, i]));
@@ -138,8 +148,20 @@ export function buildModel(data: TraitData): Model {
   return {
     decks: counts.map((m) => ({ cards: Int32Array.from(m.keys()), amounts: Float64Array.from([...m], ([g, n]) => n / scale[g]!) })),
     cardCount, scale, groups,
-    pool: data.decks.flatMap((d, i) => (d.pool ? [i] : [])),
-    picks: data.picks.map((p) => ({ weight: p.weight, hi: side(p.hi), lo: side(p.lo) }))
+    pool: data.decks.flatMap((d, i) => (d.pool && !data.excluded.includes(d.version) ? [i] : [])),
+    picks: activePicks(data).map((p) => ({ weight: p.weight, hi: side(p.hi), lo: side(p.lo) }))
       .filter((p) => [p.hi, p.lo].every((s) => s.trait >= 0 && s.deck >= 0)),
   };
+}
+
+/** What the rest of the site needs: per trait, what one copy of each card's current version adds. */
+export function toResult(data: TraitData, model: Model, s: Solution): TraitResult {
+  return Object.fromEntries(TRAITS.map((t, i) => [t.id, {
+    top: s.top[i]!,
+    cards: Object.fromEntries(Object.entries(data.latest).flatMap(([card, version]) => {
+      const g = model.groups.get(version)!;
+      const v = s.weights[i]![g]! / model.scale[g]!;
+      return v > 1e-9 ? [[card, v]] : [];
+    })),
+  }]));
 }

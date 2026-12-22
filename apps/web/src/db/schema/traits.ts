@@ -25,6 +25,12 @@ export const traitVersionLink = pgTable(
   (t) => [unique("trait_version_link_pair").on(t.versionA, t.versionB)],
 );
 
+/** A deck Brett left out of trait scoring: it is never asked about and its comparisons don't count, until he includes it again. */
+export const traitExclusion = pgTable("trait_exclusion", {
+  deckVersionId: integer("deck_version_id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /** The latest scores, worked out on the comparison page. One row, id 1. */
 export const traitResult = pgTable("trait_result", {
   id: integer("id").primaryKey(),

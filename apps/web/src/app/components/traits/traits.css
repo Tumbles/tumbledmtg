@@ -22,3 +22,7 @@
   .tc-pair .tc-cards .mana { display: none; }
   .tc-buttons button { min-width: 0; flex: 1 1 40%; }
 }
+.tc-exclude { margin: 0 0 10px; text-align: center; }
+.tc-excluded { border-top: 1px solid var(--line); padding-top: 10px; }
+.tc-excluded h3 { margin: 0 0 6px; font-size: 15px; }
+.tc-excluded .link { margin-left: 8px; }

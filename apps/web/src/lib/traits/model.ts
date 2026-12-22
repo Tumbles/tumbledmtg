@@ -72,7 +72,7 @@ export const activePicks = (data: { picks: Pick[]; excluded: number[] }) =>
 
 /** Identifies the answers a result was worked out from, so an old browser tab can't overwrite newer scores. The number goes up when the calculation itself changes. */
 export const answersKey = (d: { picks: { id: number }[]; links: VersionLink[]; excluded: number[] }) =>
-  JSON.stringify([2, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
+  JSON.stringify([3, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
 
 /** Classes answered "same" joined together, and the pairs of those answered "different". */
 function joined(versions: Versions, links: readonly VersionLink[]) {

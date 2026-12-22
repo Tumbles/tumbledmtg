@@ -125,7 +125,7 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
 
   const before = solution.raw.map((r, t) => pool.map((d) => scaled(r[d]!, solution.top[t]!)));
   const change = (hi: Question["a"], lo: Question["a"]) => {
-    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, lead: solution.lead, sweeps: 60, rounds: 0, conflict: solution.conflict });
+    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, base: solution.base, sweeps: 60, rounds: 0, conflict: solution.conflict });
     let sum = 0;
     for (let t = 0; t < inp.traitCount; t++) pool.forEach((d, i) => { sum += Math.abs(scaled(s.raw[t]![d]!, s.top[t]!) - before[t]![i]!); });
     return sum;

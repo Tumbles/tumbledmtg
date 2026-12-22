@@ -4,10 +4,11 @@ import type { Model } from "@/lib/traits/model";
 import { solve, type Solution } from "@/lib/traits/solver";
 
 export type ToWorker = { run: number; model: Omit<Model, "groups">; skip: string[]; want: number; only: number | null };
-/** `final`: worked out from scratch, so the same answers give the same scores in any order. Before it comes a quick one, close enough to go on with. */
-export type FromWorker = { run: number; solution: Solution; final: boolean } | { run: number; question: Question | null };
+export type FromWorker = { run: number; solution: Solution } | { run: number; question: Question | null };
 
 const cross = TRAITS.flatMap((t, i) => (t.color ? [i] : []));
+/** How long after the last answer the scores are worked out from scratch. That takes seconds, and an answer given meanwhile has to wait. */
+const PAUSE = 8000;
 let latest = 0;
 let last: { picks: string[]; solution: Solution } | null = null;
 
@@ -15,22 +16,21 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   const { run, model, skip, want, only } = e.data;
   latest = run;
   // A newer message waiting in line replaces this one.
-  const stale = async () => {
-    await new Promise((r) => setTimeout(r, 0));
+  const stale = async (ms = 0) => {
+    await new Promise((r) => setTimeout(r, ms));
     return latest !== run;
   };
   if (await stale()) return;
   const picks = model.picks.map((p) => JSON.stringify(p));
-  if (last && last.picks.length <= picks.length && last.picks.every((p, i) => p === picks[i])) {
-    const { y: start, top, lead, conflict } = last.solution;
-    const solution = solve(model.decks, model.cardCount, TRAITS.length, model.picks, { start, top, lead, conflict });
+  const work = (from?: Solution) => {
+    const solution = solve(model.decks, model.cardCount, TRAITS.length, model.picks, from && { start: from.y, top: from.top, base: from.base, conflict: from.conflict });
     last = { picks, solution };
-    self.postMessage({ run, solution, final: false } satisfies FromWorker);
-    if (await stale()) return;
-  }
-  const solution = solve(model.decks, model.cardCount, TRAITS.length, model.picks);
-  last = { picks, solution };
-  self.postMessage({ run, solution, final: true } satisfies FromWorker);
+    self.postMessage({ run, solution } satisfies FromWorker);
+    return solution;
+  };
+  // Going on from the answers before is quick and within a few points; from scratch, the result doesn't depend on what came before.
+  const quick = last && last.picks.length <= picks.length && last.picks.every((p, i) => p === picks[i]);
+  const solution = work(quick ? last!.solution : undefined);
   const done = new Set(skip);
   for (let i = 0; i < want; i++) {
     if (await stale()) return;
@@ -39,4 +39,5 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     if (question) done.add(questionKey(question));
     self.postMessage({ run, question } satisfies FromWorker);
   }
+  if (quick && !(await stale(PAUSE))) work();
 };

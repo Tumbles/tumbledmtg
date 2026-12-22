@@ -48,7 +48,6 @@ export function TraitCompare({ start }: { start: TraitData }) {
       if ("solution" in m) {
         const { data: d, model: mod } = sent.current;
         setSolved({ data: d, model: mod, solution: m.solution });
-        if (!m.final) return;
         post<{ saved: boolean }>({ op: "result", key: answersKey(d), result: toResult(d, mod, m.solution) }).then((r) => {
           // A newer answer from this tab saves its own scores; otherwise another tab changed something.
           if (!r.saved && m.run === run.current && !acting.current) setError("Your answers changed in another tab. Reload this page.");

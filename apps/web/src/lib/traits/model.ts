@@ -1,4 +1,4 @@
-import type { Solution, SolverDeck, SolverPick } from "./solver";
+import { scaled, type Solution, type SolverDeck, type SolverPick } from "./solver";
 import { TRAITS, type TraitResult } from "./list";
 
 export interface VersionInfo {
@@ -118,8 +118,9 @@ export function currentGroups(data: { latest: TraitData["latest"]; gone: number[
   return new Set(Object.entries(data.latest).flatMap(([card, version]) => (gone.has(Number(card)) ? [] : [groups.get(version)!])));
 }
 
-/** Two versions of one card whose answer isn't known yet. Each has been in a compared deck, or is the current version of a card that has. */
-export function versionQuestion(data: TraitData): { a: number; b: number } | null {
+/** Two versions of one card whose answer isn't known yet. Each has been in a compared deck, or is the current version of a card that has.
+ * `scores` tells whether a version's card has a score: with none, the answer would change nothing yet, so it isn't asked. */
+export function versionQuestion(data: TraitData, scores: (version: number) => boolean = () => true): { a: number; b: number } | null {
   const { versions } = data;
   const { find, apart } = joined(versions, data.links);
   const compared = new Set(activePicks(data).flatMap((p) => [p.hi.deck, p.lo.deck]));
@@ -137,7 +138,7 @@ export function versionQuestion(data: TraitData): { a: number; b: number } | nul
     if (now !== undefined && !gone.has(card) && !roots.has(find(versions[now]!.cls))) roots.set(find(versions[now]!.cls), now);
     const all = [...roots].sort((x, y) => versions[x[1]]!.no - versions[y[1]]!.no);
     for (let i = 0; i < all.length; i++) for (let k = i + 1; k < all.length; k++) {
-      if (!apart.has(`${all[i]![0]}:${all[k]![0]}`)) return { a: all[i]![1], b: all[k]![1] };
+      if (!apart.has(`${all[i]![0]}:${all[k]![0]}`) && (scores(all[i]![1]) || scores(all[k]![1]))) return { a: all[i]![1], b: all[k]![1] };
     }
   }
   return null;
@@ -180,6 +181,15 @@ export function buildModel(data: TraitData): Model {
     picks: activePicks(data).map((p) => ({ weight: p.weight, hi: side(p.hi), lo: side(p.lo), equal: p.equal }))
       .filter((p) => [p.hi, p.lo].every((s) => s.trait >= 0 && s.deck >= 0)),
   };
+}
+
+/** Scoring cards listed on the Scores tab: those that round to at least 1 for some trait. */
+export function scoringGroups(model: Model, s: Solution): Set<number> {
+  return new Set(s.weights.flatMap((w) => {
+    const each = Array.from(w, (x, g) => x / model.scale[g]!);
+    const most = Math.max(0, ...each);
+    return each.flatMap((x, g) => (Math.round(100 * scaled(x, most)) > 0 ? [g] : []));
+  }));
 }
 
 /** What the rest of the site needs: per trait, what one copy of each card's current version adds. */

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Question } from "@/lib/traits/chooser";
 import { questionKey } from "@/lib/traits/chooser";
 import { TRAITS, WEIGHTS } from "@/lib/traits/list";
-import { activePicks, answersKey, buildModel, currentGroups, toResult, traitIndex, versionQuestion, type Model, type Side, type TraitData, type TraitDeck } from "@/lib/traits/model";
+import { activePicks, answersKey, buildModel, currentGroups, scoringGroups, toResult, traitIndex, versionQuestion, type Model, type Side, type TraitData, type TraitDeck } from "@/lib/traits/model";
 import { scaled, type Solution } from "@/lib/traits/solver";
 import { HoverArea } from "../hover";
 import { Mana } from "../mana";
@@ -26,8 +26,10 @@ export function TraitCompare({ start }: { start: TraitData }) {
   /** Index of the one trait to ask about; null for all of them. */
   const [only, setOnly] = useState<number | null>(null);
   const [hideOld, setHideOld] = useState(true);
-  const [solved, setSolved] = useState<{ model: Model; solution: Solution } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [solved, setSolved] = useState<{ data: TraitData; model: Model; solution: Solution } | null>(null);
+  const [saving, setBusy] = useState(false);
+  // Which question comes next depends on the scores, so nothing can be answered until they are up to date.
+  const busy = saving || solved?.data !== data;
   const [error, setError] = useState<string | null>(null);
   /** Version answers given on this visit since the last comparison, which Undo takes back first. */
   const [linked, setLinked] = useState(0);
@@ -47,7 +49,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
       if (m.run !== run.current || !sent.current) return;
       if ("solution" in m) {
         const { data: d, model: mod } = sent.current;
-        setSolved({ model: mod, solution: m.solution });
+        setSolved({ data: d, model: mod, solution: m.solution });
         post<{ saved: boolean }>({ op: "result", key: answersKey(d), result: toResult(d, mod, m.solution) }).then((r) => {
           // A newer answer from this tab saves its own scores; otherwise another tab changed something.
           if (!r.saved && m.run === run.current && !acting.current) setError("Your answers changed in another tab. Reload this page.");
@@ -93,7 +95,11 @@ export function TraitCompare({ start }: { start: TraitData }) {
 
   const picks = activePicks(data);
   const question = queue[0];
-  const versions = versionQuestion(data);
+  const versions = useMemo(() => {
+    if (!solved) return null;
+    const scoring = scoringGroups(solved.model, solved.solution);
+    return versionQuestion(data, (v) => scoring.has(solved.model.groups.get(v)!));
+  }, [data, solved]);
   const side = (s: Question["a"]): Side => ({ trait: TRAITS[s.trait]!.id, deck: data.decks[s.deck]!.version });
   const next = () => {
     queueRef.current = queueRef.current.slice(1);

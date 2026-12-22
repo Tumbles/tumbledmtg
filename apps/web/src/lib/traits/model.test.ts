@@ -25,6 +25,8 @@ describe("card versions in trait scores", () => {
     expect(versionQuestion(d)).toEqual({ a: 10, b: 12 });
     expect(versionQuestion({ ...d, links: [{ a: 10, b: 12, same: false }] })).toBeNull();
     expect(versionQuestion({ ...d, gone: [1] })).toBeNull();
+    expect(versionQuestion(d, () => false)).toBeNull();
+    expect(versionQuestion(d, (v) => v === 10)).toEqual({ a: 10, b: 12 });
   });
   it("are asked about once both were in compared decks, but not for wording or known answers", () => {
     expect(versionQuestion(data([], [[10], [11]]))).toBeNull();

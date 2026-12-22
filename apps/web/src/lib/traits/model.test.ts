@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { deckTraits } from "./list";
 import { buildModel, currentGroups, groupVersions, versionQuestion, type TraitData, type VersionInfo } from "./model";
 
 const v = (card: number, no: number, cls: number) => ({ card, no, cls }) as VersionInfo;
@@ -6,7 +7,7 @@ const v = (card: number, no: number, cls: number) => ({ card, no, cls }) as Vers
 const versions = { 10: v(1, 1, 10), 11: v(1, 2, 10), 12: v(1, 3, 12), 13: v(1, 4, 13), 20: v(2, 1, 20) };
 const data = (links: TraitData["links"], decks: number[][]): TraitData => ({
   versions, latest: {}, gone: [], links, excluded: [],
-  decks: decks.map((c, i) => ({ version: i, id: "", name: "", by: "", pool: true, legal: true, starred: false, cards: c.map((x) => [x, 4]) })),
+  decks: decks.map((c, i) => ({ version: i, id: "", name: "", by: "", pool: true, legal: true, starred: false, size: 60, cards: c.map((x) => [x, 4]) })),
   picks: decks.length > 1 ? [{ id: 1, weight: 1, equal: false, hi: { trait: "combo", deck: 0 }, lo: { trait: "combo", deck: 1 } }] : [],
 });
 
@@ -57,5 +58,17 @@ describe("old cards", () => {
     expect(current([], [])).toMatchObject({ 10: true, 12: true, 20: true });
     expect(current([{ a: 10, b: 12, same: false }], [])).toMatchObject({ 10: false, 12: true });
     expect(current([], [1])).toMatchObject({ 10: false, 12: false, 20: true });
+  });
+});
+
+describe("deck size", () => {
+  it("averages a deck of over 60 cards, on the comparison page and in the Analysis popup", () => {
+    const d = data([], [[10], [20]]);
+    d.decks[1]!.size = 120;
+    const m = buildModel(d);
+    expect([m.decks[0]!.amounts[0], m.decks[1]!.amounts[0]]).toEqual([1, 0.5]);
+    const scores = { combo: { top: 4, cards: { bolt: 1 } } };
+    const at = (rest: number) => deckTraits(scores, [{ name: "Bolt", count: 4 }, { name: "Other", count: rest }])[0];
+    expect([at(16), at(56), at(116)]).toEqual([1, 1, 0.5]);
   });
 });

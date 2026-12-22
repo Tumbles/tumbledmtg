@@ -1,7 +1,7 @@
 /**
  * Works out how much each card adds to each trait from Brett's comparisons.
  *
- * A deck's raw score for a trait is the sum of what its main-deck cards add, in proportion to their copies; a card never
+ * A deck's raw score for a trait is the sum of what its main-deck cards add, averaged over the deck's size; a card never
  * takes anything away. Each comparison asks for a gap of 1 between two raw scores. Among all answers that satisfy the
  * comparisons, the solver takes the one where few cards carry the score: a card costs the same however it is used, plus a
  * small extra (RIDGE) that only settles ties, so cards no comparison can tell apart share evenly. Raw scores are
@@ -14,7 +14,7 @@
  * Weights (10x, 2x, 1x, 0.1x) are used only if the comparisons can't all be satisfied at once.
  */
 export interface SolverDeck {
-  /** Card indexes and copies divided by `scale` of that card. */
+  /** Card indexes, and copies divided by `scale` of that card (fewer for a deck of over 60 cards, so its score is an average). */
   cards: Int32Array;
   amounts: Float64Array;
 }

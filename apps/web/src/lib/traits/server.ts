@@ -45,7 +45,7 @@ export async function traitData(db: Db): Promise<TraitData> {
     const key = JSON.stringify(cards);
     const pool = r.open && cards.length > 0 && !same.has(key);
     if (r.open) same.add(key);
-    return { version: r.version, id: r.id, name: r.name, by: r.by, pool, legal: isLegal(r.format, { categories: r.categories, entries: r.entries }), starred: starred.has(key), cards };
+    return { version: r.version, id: r.id, name: r.name, by: r.by, pool, legal: isLegal(r.format, { categories: r.categories, entries: r.entries }), starred: starred.has(key), size: r.entries.reduce((n, e) => n + (e.section === "main" ? e.count : 0), 0), cards };
   });
 
   const ids = [...new Set([...decks.flatMap((d) => d.cards.map((c) => c[0])), ...links.flatMap((l) => [l.versionA, l.versionB])])];

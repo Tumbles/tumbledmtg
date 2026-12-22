@@ -148,6 +148,13 @@
       "when": 1797914763799,
       "tag": "0020_trait_skips",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797915807501,
+      "tag": "0021_trait_equals",
+      "breakpoints": true
     }
   ]
 }

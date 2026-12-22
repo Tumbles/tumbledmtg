@@ -5,7 +5,7 @@
 .tc-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 12px 20px; }
 .tc-pair section { grid-row: 1; }
 .tc-pair section:nth-of-type(2) { grid-column: 3; }
-.tc-skip { grid-row: 1; grid-column: 2; padding-top: 36px; }
+.tc-equal { grid-row: 1; grid-column: 2; padding-top: 36px; }
 .tc-pair h3 { margin: 0 0 8px; text-align: center; overflow-wrap: anywhere; }
 .tc-buttons { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 12px; }
 .tc-buttons button { min-width: 58px; }
@@ -23,7 +23,7 @@
   .tc-pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
   .tc-pair section { grid-row: 2; }
   .tc-pair section:nth-of-type(2) { grid-column: 2; }
-  .tc-skip { grid-column: 1 / -1; padding: 0; text-align: center; }
+  .tc-equal { grid-column: 1 / -1; padding: 0; text-align: center; }
   .tc-pair .tc-cards { font-size: 13px; }
   .tc-pair .tc-cards .mana { display: none; }
   .tc-buttons button { min-width: 0; flex: 1 1 40%; }

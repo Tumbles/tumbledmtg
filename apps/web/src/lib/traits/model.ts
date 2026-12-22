@@ -39,13 +39,8 @@ export interface Pick {
   weight: number;
   hi: Side;
   lo: Side;
-}
-
-/** A comparison never to ask again, though it wasn't answered. */
-export interface Skip {
-  id: number;
-  a: Side;
-  b: Side;
+  /** "=": the two should be within 20 points of each other, and which is `hi` means nothing. */
+  equal: boolean;
 }
 
 export interface VersionLink {
@@ -63,7 +58,6 @@ export interface TraitData {
   gone: number[];
   picks: Pick[];
   links: VersionLink[];
-  skips: Skip[];
   /** Deck versions left out of the questions and the scores. */
   excluded: number[];
 }
@@ -183,7 +177,7 @@ export function buildModel(data: TraitData): Model {
     legal: data.decks.map((d) => d.legal),
     starred: data.decks.map((d) => d.starred),
     pool: data.decks.flatMap((d, i) => (d.pool && !data.excluded.includes(d.version) ? [i] : [])),
-    picks: activePicks(data).map((p) => ({ weight: p.weight, hi: side(p.hi), lo: side(p.lo) }))
+    picks: activePicks(data).map((p) => ({ weight: p.weight, hi: side(p.hi), lo: side(p.lo), equal: p.equal }))
       .filter((p) => [p.hi, p.lo].every((s) => s.trait >= 0 && s.deck >= 0)),
   };
 }

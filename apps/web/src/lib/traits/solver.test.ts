@@ -28,6 +28,17 @@ describe("trait solver", () => {
     expect(a!).toBeGreaterThan(b!);
     expect(scores([pick(0, 1, 2), pick(1, 0, 1), pick(1, 2, 1)])).toEqual(scores([pick(0, 1), pick(0, 1), pick(1, 0, 1), pick(1, 2, 1)]));
   });
+  const equal = (a: number, b: number): SolverPick => ({ ...pick(a, b), equal: true });
+  it("brings two decks within 20 points, whichever way round they are", () => {
+    expect(scores([pick(0, 1), equal(0, 2)])).toEqual([100, 0, 80, 0]);
+    expect(scores([pick(0, 1), equal(2, 0)])).toEqual([100, 0, 80, 0]);
+    expect(scores([equal(0, 1)])).toEqual([0, 0, 0, 0]);
+  });
+  it("keeps a higher deck higher when the two are also equal, without a conflict", () => {
+    const s = solve(decks, 5, 2, [pick(0, 1), equal(0, 1)]);
+    expect(s.conflict).toBe(false);
+    expect(scores([pick(0, 1), equal(0, 1)]).slice(0, 2)).toEqual([100, 80]);
+  });
   it("puts one trait above another for the same deck", () => {
     const cross: SolverPick = { weight: 1, hi: { trait: 1, deck: 1 }, lo: { trait: 0, deck: 1 } };
     const picks = [pick(0, 1), pick(1, 2), pick(3, 1, 1, 1), cross];

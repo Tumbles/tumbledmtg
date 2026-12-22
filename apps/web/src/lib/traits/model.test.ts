@@ -5,9 +5,9 @@ const v = (card: number, no: number, cls: number) => ({ card, no, cls }) as Vers
 // Card 1 has versions 10, 11 (wording of 10 only), 12 and 13; card 2 has version 20.
 const versions = { 10: v(1, 1, 10), 11: v(1, 2, 10), 12: v(1, 3, 12), 13: v(1, 4, 13), 20: v(2, 1, 20) };
 const data = (links: TraitData["links"], decks: number[][]): TraitData => ({
-  versions, latest: {}, gone: [], links, skips: [], excluded: [],
+  versions, latest: {}, gone: [], links, excluded: [],
   decks: decks.map((c, i) => ({ version: i, id: "", name: "", by: "", pool: true, legal: true, starred: false, cards: c.map((x) => [x, 4]) })),
-  picks: decks.length > 1 ? [{ id: 1, weight: 1, hi: { trait: "combo", deck: 0 }, lo: { trait: "combo", deck: 1 } }] : [],
+  picks: decks.length > 1 ? [{ id: 1, weight: 1, equal: false, hi: { trait: "combo", deck: 0 }, lo: { trait: "combo", deck: 1 } }] : [],
 });
 
 describe("card versions in trait scores", () => {

@@ -1,10 +1,11 @@
 import { boolean, integer, jsonb, pgTable, real, serial, text, timestamp, unique } from "drizzle-orm/pg-core";
 import type { TraitResult } from "@/lib/traits/list";
 
-/** One answer from the trait comparison page: the first side should score higher than the second. The traits or the decks are equal. */
+/** One answer from the trait comparison page: the first side should score higher than the second, or for `equal` the two should be within 20 points of each other. Both sides have the same trait or the same deck. */
 export const traitPick = pgTable("trait_pick", {
   id: serial("id").primaryKey(),
   weight: real("weight").notNull(),
+  equal: boolean("equal").notNull().default(false),
   hiTrait: text("hi_trait").notNull(),
   hiDeckVersionId: integer("hi_deck_version_id").notNull(),
   loTrait: text("lo_trait").notNull(),
@@ -28,16 +29,6 @@ export const traitVersionLink = pgTable(
 /** A deck Brett left out of trait scoring: it is never asked about and its comparisons don't count, until he includes it again. */
 export const traitExclusion = pgTable("trait_exclusion", {
   deckVersionId: integer("deck_version_id").primaryKey(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
-
-/** A comparison Brett skipped: it says nothing about the scores and is never asked again. The sides are in no particular order. */
-export const traitSkip = pgTable("trait_skip", {
-  id: serial("id").primaryKey(),
-  traitA: text("trait_a").notNull(),
-  deckVersionA: integer("deck_version_a").notNull(),
-  traitB: text("trait_b").notNull(),
-  deckVersionB: integer("deck_version_b").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

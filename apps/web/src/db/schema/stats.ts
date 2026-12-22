@@ -1,4 +1,17 @@
-import { boolean, index, integer, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, serial, text, timestamp } from "drizzle-orm/pg-core";
+
+/**
+ * A deck as it was in one game, held here so editing or deleting decks later changes nothing. `main` and `sideboard`
+ * are the cards as played (after sideboarding); null when they aren't known.
+ */
+export interface PlayedDeck {
+  deckId: string;
+  versionId: number;
+  versionNo: number;
+  name: string;
+  main: { name: string; count: number; art?: number }[] | null;
+  sideboard: { name: string; count: number; art?: number }[] | null;
+}
 
 /**
  * One row per finished game: the facts the player one / player two statistics are made from (lib/stats.ts). Kept
@@ -29,6 +42,8 @@ export const gameStat = pgTable(
     /** A person had the TumbleBot button playing for them at some point in the game. */
     seat1Bot: boolean("seat1_bot").notNull().default(false),
     seat2Bot: boolean("seat2_bot").notNull().default(false),
+    seat1Deck: jsonb("seat1_deck").$type<PlayedDeck>(),
+    seat2Deck: jsonb("seat2_deck").$type<PlayedDeck>(),
     /** A test account played: left out of the statistics. */
     excluded: boolean("excluded").notNull().default(false),
   },

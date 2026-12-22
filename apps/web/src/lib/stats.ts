@@ -1,7 +1,9 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { Db } from "@/db";
-import { gameStat, match, matchPlayer, statsRulesPeriod, statsSheet, user } from "@/db/schema";
-import type { Tx } from "./play";
+import { deck, deckVersion, gameStat, match, matchPlayer, statsRulesPeriod, statsSheet, user } from "@/db/schema";
+import type { PlayedDeck } from "@/db/schema/stats";
+import { siteUrl, type GameDeckCard } from "./game-server";
+import { gameDeck, type Tx } from "./play";
 
 /**
  * Player one / player two statistics: each finished game is recorded in `game_stat`, and the server sends the whole
@@ -13,6 +15,8 @@ export interface GameFacts {
   firstSeat?: number | null;
   emblems?: string | null;
   botUsed?: boolean[];
+  /** Each seat's deck as played in this game, by seat. */
+  decks?: { main: GameDeckCard[]; sideboard: GameDeckCard[] }[];
 }
 
 /** For this long after the spreadsheet is first filled, every new game is sent at once; afterwards once a day. */
@@ -25,16 +29,27 @@ const siteDay = (t: Date) => Math.floor((t.getTime() - 7 * 3_600_000) / 86_400_0
 export async function recordGameStat(tx: Tx, matchId: string, game: { gameNo: number; winnerSeat: number | null; reason: string; facts: GameFacts }, now = new Date()) {
   const [m] = await tx.select().from(match).where(eq(match.id, matchId));
   if (!m) return;
-  const players = await tx.select({ seat: matchPlayer.seat, userId: matchPlayer.userId, email: user.email })
-    .from(matchPlayer).leftJoin(user, eq(user.id, matchPlayer.userId)).where(eq(matchPlayer.matchId, matchId));
+  const players = await tx.select({
+    seat: matchPlayer.seat, userId: matchPlayer.userId, email: user.email, deckId: matchPlayer.deckId, versionId: matchPlayer.deckVersionId,
+    versionNo: deckVersion.versionNo, entries: deckVersion.entries, deckName: deck.name,
+  }).from(matchPlayer).leftJoin(user, eq(user.id, matchPlayer.userId)).leftJoin(deck, eq(deck.id, matchPlayer.deckId))
+    .leftJoin(deckVersion, eq(deckVersion.id, matchPlayer.deckVersionId)).where(eq(matchPlayer.matchId, matchId));
   // As sendMatch: a seat with no account in these matches is played by the AI
   const ai = (seat: number) => (m.source === "ai" || m.source === "tournament") && players.find((p) => p.seat === seat)?.userId === null;
   const { facts } = game;
   const emblems = facts.emblems ?? null;
+  const played = (seat: number): PlayedDeck | null => {
+    const p = players.find((x) => x.seat === seat);
+    if (!p?.deckId || p.versionId === null || p.versionNo === null) return null;
+    // Without the game server's list, the saved version is what was played only before any sideboarding
+    const list = facts.decks?.[seat - 1] ?? (game.gameNo === 1 && p.entries ? gameDeck(m.format, p.entries) : null);
+    return { deckId: p.deckId, versionId: p.versionId, versionNo: p.versionNo, name: p.deckName ?? "", main: list?.main ?? null, sideboard: list?.sideboard ?? null };
+  };
   await tx.insert(gameStat).values({
     matchId, gameNo: game.gameNo, endedAt: now, format: m.format, bestOf: m.bestOf, source: m.source, queue: m.queue, rated: m.rated,
     seat1Ai: ai(1), seat2Ai: ai(2), firstSeat: facts.firstSeat ?? null, winnerSeat: game.winnerSeat, reason: game.reason, emblems,
     seat1Bot: facts.botUsed?.[0] ?? false, seat2Bot: facts.botUsed?.[1] ?? false,
+    seat1Deck: played(1), seat2Deck: played(2),
     // Test accounts have addresses that can't exist
     excluded: players.some((p) => p.email?.endsWith(".invalid")),
   }).onConflictDoNothing();
@@ -136,12 +151,15 @@ export async function sheetTabs(db: Db, now = new Date()): Promise<Tab[]> {
   }
 
   const WINNER = { one: "Player One", two: "Player Two", draw: "Draw", unknown: "Unknown" };
-  const all: Tab["rows"] = [["Ended (Vancouver time)", "Rules period", "Players", "Sideboarding", "Kind of game", "Competitive", "How it ended", "Winner", "TumbleBot button used by", "Match", "Game"]];
+  const all: Tab["rows"] = [["Ended (Vancouver time)", "Rules period", "Players", "Sideboarding", "Kind of game", "Competitive", "How it ended", "Winner", "TumbleBot button used by", "Match", "Game", "Player One deck", "Player Two deck"]];
+  const link = (d: PlayedDeck | null) => (d ? `${siteUrl()}/decks/${d.deckId}?v=${d.versionNo}` : "");
   games.forEach((g, i) => {
     const f = facts[i]!;
     const bot = [g.seat1Bot, g.seat2Bot].map((used, s) => (used ? (g.firstSeat === null ? "A player" : g.firstSeat === s + 1 ? "Player One" : "Player Two") : null)).filter(Boolean);
     const how = { game_loss: "Game loss", concede: "Concession", timeout: "Timeout", disconnect: "Disconnect", draw: "Draw" }[g.reason] ?? g.reason;
-    all.push([localTime(g.endedAt), periodName(f.period), f.matchup, f.sideboard, f.source, f.competitive, how, WINNER[f.winner], bot.join(" and "), g.matchId, g.gameNo]);
+    all.push([localTime(g.endedAt), periodName(f.period), f.matchup, f.sideboard, f.source, f.competitive, how, WINNER[f.winner], bot.join(" and "), g.matchId, g.gameNo,
+      g.firstSeat === null ? "" : link(g.firstSeat === 1 ? g.seat1Deck : g.seat2Deck),
+      g.firstSeat === null ? "" : link(g.firstSeat === 1 ? g.seat2Deck : g.seat1Deck)]);
   });
   return [{ name: "Summary", rows: summary }, { name: "Breakdown", rows: breakdown }, { name: "Games", rows: all }];
 }

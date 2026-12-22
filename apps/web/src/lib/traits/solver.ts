@@ -7,7 +7,7 @@
  * small extra (RIDGE) that only settles ties, so cards no comparison can tell apart share evenly. Raw scores are
  * then divided by the most extreme compared deck's, so the size of the gap has no meaning of its own.
  *
- * An "=" comparison asks for two displayed scores at most 20 points apart, which is a fifth of the most extreme compared
+ * An "=" comparison asks for two displayed scores at most 5 points apart, which is a 20th of the most extreme compared
  * deck's raw score. The other comparisons are solved first, to find which decks are most extreme and by how much. Those decks
  * then stay on top, and all of them rise together only as far as the "=" comparisons can't be met otherwise. Without this, the
  * cheapest way to bring many decks closer together would be to raise a single one far above all others.
@@ -45,7 +45,7 @@ export interface Solution {
 }
 
 /** How far apart two "=" sides may be, on the 0 to 1 scale. */
-export const NEAR = 0.2;
+export const NEAR = 0.05;
 /** What raising the most extreme decks by 1 costs, on top of the cards it takes. A card costs 1. */
 const STRETCH = 5;
 const RIDGE = 0.1;
@@ -92,7 +92,7 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
   let raw: Float64Array[] = [];
   let weights: Float64Array[] = [];
 
-  const run = () => {
+  const run = (maxSweeps: number) => {
     // Traits compared with each other are measured against their own tops.
     const known = top.filter((t) => t > 0);
     const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1;
@@ -176,7 +176,8 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
   };
 
   for (let round = 0; ; round++) {
-    const now = run();
+    // Later rounds only follow small changes of the tops, so they needn't settle completely each time.
+    const now = run(round ? Math.min(500, maxSweeps) : maxSweeps);
     const moved = now.some((t, i) => Math.abs(t - top[i]!) > 0.01 * Math.max(t, 1e-9));
     if (!cross || !moved || round >= (opts.rounds ?? 20)) { top = now; break; }
     // Halfway steps keep the traits' tops from swinging back and forth.

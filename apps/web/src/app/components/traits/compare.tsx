@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Question } from "@/lib/traits/chooser";
 import { questionKey } from "@/lib/traits/chooser";
-import { TRAITS, WEIGHTS } from "@/lib/traits/list";
+import { EQUAL_WEIGHT, TRAITS, WEIGHTS } from "@/lib/traits/list";
 import { activePicks, answersKey, buildModel, currentGroups, scoringGroups, toResult, traitIndex, versionQuestion, type Model, type Side, type TraitData, type TraitDeck } from "@/lib/traits/model";
 import { scaled, type Solution } from "@/lib/traits/solver";
 import { HoverArea } from "../hover";
@@ -33,6 +33,8 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const [linked, setLinked] = useState(0);
   const model = useMemo(() => buildModel(data), [data]);
   const worker = useRef<Worker | null>(null);
+  /** Works the scores out from scratch meanwhile, which takes seconds. */
+  const thorough = useRef<Worker | null>(null);
   const run = useRef(0);
   const sent = useRef<{ data: TraitData; model: Model } | null>(null);
   const acting = useRef(false);
@@ -42,10 +44,13 @@ export function TraitCompare({ start }: { start: TraitData }) {
   useEffect(() => {
     const w = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
     worker.current = w;
-    w.onmessage = (e: MessageEvent<FromWorker>) => {
+    const t = new Worker(new URL("./worker.ts", import.meta.url), { type: "module" });
+    thorough.current = t;
+    t.onmessage = w.onmessage = (e: MessageEvent<FromWorker>) => {
       const m = e.data;
       if (m.run !== run.current || !sent.current) return;
       if ("solution" in m) {
+        if (m.thorough) w.postMessage({ adopt: m.solution, run: m.run } satisfies ToWorker);
         const { data: d, model: mod } = sent.current;
         setSolved({ data: d, model: mod, solution: m.solution });
         post<{ saved: boolean }>({ op: "result", key: answersKey(d), result: toResult(d, mod, m.solution) }).then((r) => {
@@ -57,8 +62,8 @@ export function TraitCompare({ start }: { start: TraitData }) {
         setQueue((old) => (old.some((x) => questionKey(x) === questionKey(q)) ? old : [...old, q]));
       } else setNone(true);
     };
-    w.onerror = () => setError("The score calculation stopped. Reload the page.");
-    return () => w.terminate();
+    t.onerror = w.onerror = () => setError("The score calculation stopped. Reload the page.");
+    return () => { w.terminate(); t.terminate(); };
   }, []);
 
   const choose = useCallback((trait: number | null) => {
@@ -81,6 +86,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
     sent.current = { data, model };
     run.current++;
     setNone(false);
+    if (run.current > 1) thorough.current?.postMessage({ run: run.current, model: rest, skip: [], want: 0, only: null, thorough: true } satisfies ToWorker);
     worker.current?.postMessage({ run: run.current, model: rest, skip: [...asked, ...waiting], want: Math.max(0, 3 - waiting.length), only } satisfies ToWorker);
   }, [data, model, only]);
 
@@ -157,7 +163,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
     </div>
   );
 
-  const equalButton = question && <div className="tc-equal"><button type="button" disabled={busy} aria-label="Equal" title="These should be within 20 points of each other (1x)" onClick={() => answer(question.a, question.b, 1, true)}>=</button></div>;
+  const equalButton = question && <div className="tc-equal"><button type="button" disabled={busy} aria-label="Equal" title="These should be within 5 points of each other (0.1x)" onClick={() => answer(question.a, question.b, EQUAL_WEIGHT, true)}>=</button></div>;
 
   let body;
   if (versions) {

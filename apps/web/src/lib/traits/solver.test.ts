@@ -29,22 +29,22 @@ describe("trait solver", () => {
     expect(scores([pick(0, 1, 2), pick(1, 0, 1), pick(1, 2, 1)])).toEqual(scores([pick(0, 1), pick(0, 1), pick(1, 0, 1), pick(1, 2, 1)]));
   });
   const equal = (a: number, b: number): SolverPick => ({ ...pick(a, b), equal: true });
-  it("brings two decks within 20 points, whichever way round they are", () => {
-    expect(scores([pick(0, 1), equal(0, 2)])).toEqual([100, 0, 80, 0]);
-    expect(scores([pick(0, 1), equal(2, 0)])).toEqual([100, 0, 80, 0]);
+  it("brings two decks within 5 points, whichever way round they are", () => {
+    expect(scores([pick(0, 1), equal(0, 2)])).toEqual([100, 0, 95, 0]);
+    expect(scores([pick(0, 1), equal(2, 0)])).toEqual([100, 0, 95, 0]);
     expect(scores([equal(0, 1)])).toEqual([0, 0, 0, 0]);
   });
   it("keeps a higher deck higher when the two are also equal, without a conflict", () => {
     const s = solve(decks, 5, 2, [pick(0, 1), equal(0, 1)]);
     expect(s.conflict).toBe(false);
-    expect(scores([pick(0, 1), equal(0, 1)]).slice(0, 2)).toEqual([100, 80]);
+    expect(scores([pick(0, 1), equal(0, 1)]).slice(0, 2)).toEqual([100, 95]);
   });
   it("doesn't lift one of several tied top decks above the others to bring the rest closer", () => {
     const many = Array.from({ length: 8 }, (_, c) => deck(c));
     const s = solve(many, 8, 1, [pick(0, 4), pick(1, 5), pick(4, 6), pick(5, 7), equal(2, 4), equal(3, 5), equal(2, 6)]);
     const at = (d: number) => scaled(s.raw[0]![d]!, s.top[0]!);
     expect([s.conflict, Math.round(100 * at(0)), Math.round(100 * at(1))]).toEqual([false, 100, 100]);
-    expect(Math.abs(at(2) - at(6))).toBeLessThan(0.21);
+    expect(Math.abs(at(2) - at(6))).toBeLessThan(0.055);
   });
   it("puts one trait above another for the same deck", () => {
     const cross: SolverPick = { weight: 1, hi: { trait: 1, deck: 1 }, lo: { trait: 0, deck: 1 } };

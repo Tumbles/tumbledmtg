@@ -7,7 +7,7 @@ import { cardPictureUrl, findCard } from "../cards";
 import { isLegal } from "../decks";
 import { PlayError } from "../play";
 import { isAdmin } from "../tournaments";
-import { isCrossTrait, isTrait, TRAITS, WEIGHTS, type TraitResult, type TraitScores } from "./list";
+import { EQUAL_WEIGHT, isCrossTrait, isTrait, TRAITS, WEIGHTS, type TraitResult, type TraitScores } from "./list";
 import { answersKey, type TraitData } from "./model";
 
 /** The comparison page belongs to Brett's account alone; other admins don't see it. */
@@ -103,7 +103,7 @@ async function sides(db: Db, first: unknown, second: unknown) {
 export async function addPick(db: Db, b: Record<string, unknown>): Promise<{ id: number }> {
   const equal = b.equal === true;
   const weight = Number(b.weight);
-  if (equal ? weight !== 1 : !(WEIGHTS as readonly number[]).includes(weight)) throw new PlayError("Unknown weight.");
+  if (equal ? weight !== EQUAL_WEIGHT : !(WEIGHTS as readonly number[]).includes(weight)) throw new PlayError("Unknown weight.");
   const [hi, lo] = await sides(db, b.hi, b.lo);
   const [row] = await db.insert(traitPick).values({ weight, equal, hiTrait: hi.trait, hiDeckVersionId: hi.deck, loTrait: lo.trait, loDeckVersionId: lo.deck }).returning({ id: traitPick.id });
   return row!;

@@ -7,6 +7,8 @@ export const TRAITS = [
   { id: "tribal", name: "Tribal", color: null },
 ] as const;
 export const WEIGHTS = [10, 2, 1, 0.1] as const;
+/** The weight every "=" has. */
+export const EQUAL_WEIGHT = 0.1;
 export const isTrait = (id: unknown): id is string => TRAITS.some((t) => t.id === id);
 export const isCrossTrait = (id: unknown) => TRAITS.some((t) => t.id === id && t.color);
 

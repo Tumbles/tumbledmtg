@@ -8,7 +8,7 @@ export const TRAITS = [
   { id: "theme", name: "Theme", color: null },
 ] as const;
 export const WEIGHTS = [10, 2, 1, 0.1] as const;
-/** The least every deck's scores for the core traits (those with a `color`) should sum to; as strong as a 1x comparison. Applies once every core trait has comparisons. */
+/** The least every deck's scores for the core traits (those with a `color`) should sum to; as strong as a 1x comparison. */
 export const CORE_SUM = 22;
 /** The weight every "=" has. */
 export const EQUAL_WEIGHT = 0.1;

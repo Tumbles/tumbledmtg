@@ -12,8 +12,14 @@
  * then stay on top, and all of them rise together only as far as the "=" comparisons can't be met otherwise. Without this, the
  * cheapest way to bring many decks closer together would be to raise a single one far above all others.
  *
+ * Raw scores are larger in a trait with more comparisons. So that a displayed point costs the same in every trait, a trait's costs
+ * are divided by the height of its most extreme deck.
+ *
  * A card that scores for one core trait costs more in the others (`solvePressed`), so it carries several only if the
  * comparisons call for it.
+ *
+ * A trait in which no deck was ever answered to be higher has no most extreme deck. The average height of the other traits' most
+ * extreme decks stands in for it.
  *
  * Every deck's displayed scores for the core traits should also sum to at least `Floor.least`, a rule as strong as a 1x comparison.
  *
@@ -48,7 +54,7 @@ export interface Solution {
   weights: Float64Array[];
   /** Raw score per trait and deck. */
   raw: Float64Array[];
-  /** Raw score of the most extreme compared deck, per trait; 0 if the trait has no comparisons. */
+  /** Raw score of the most extreme compared deck, per trait, or what stands in for it. */
   top: number[];
   /** Per trait, the most extreme decks by every comparison except "=", and their raw score. */
   base: { decks: number[]; top: number }[];
@@ -77,14 +83,15 @@ export const scaled = (raw: number, top: number) => (top > 1e-9 ? Math.min(1, Ma
 
 export function solve(decks: readonly SolverDeck[], cardCount: number, traitCount: number, picks: readonly SolverPick[], opts: { start?: Float64Array; top?: number[]; base?: Solution["base"]; sweeps?: number; rounds?: number; conflict?: boolean; costs?: Float64Array; first?: Start; floor?: Floor } = {}): Solution {
   const equals = picks.some((p) => p.equal);
+  const ranked = Array.from({ length: traitCount }, (_, t) => picks.some((p) => !p.equal && p.hi.trait === t));
   let base = opts.base ?? [];
   let ended = opts.first;
   if (equals && !base.length) {
     const first = solve(decks, cardCount, traitCount, picks.filter((p) => !p.equal), { floor: opts.floor, costs: opts.costs, start: opts.first?.y, top: opts.first?.top, conflict: opts.first?.conflict });
     ended = { y: first.y, top: first.top, conflict: first.conflict };
     base = first.top.map((top, t) => ({
-      top,
-      decks: top > 1e-9 ? [...new Set(picks.flatMap((p) => (p.equal ? [] : [p.hi, p.lo])).filter((x) => x.trait === t && first.raw[t]![x.deck]! >= 0.99 * top).map((x) => x.deck))].sort((x, y) => x - y) : [],
+      top: ranked[t] ? top : 0,
+      decks: ranked[t] && top > 1e-9 ? [...new Set(picks.flatMap((p) => (p.equal ? [] : [p.hi, p.lo])).filter((x) => x.trait === t && first.raw[t]![x.deck]! >= 0.99 * top).map((x) => x.deck))].sort((x, y) => x - y) : [],
     }));
   }
   type Side = SolverPick["hi"];
@@ -126,12 +133,14 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
     // Traits compared with each other are measured against their own tops.
     const known = top.filter((t) => t > 0);
     const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1;
-    // A trait without comparisons has no scores to add to a deck's sum.
-    const least = demands.map((d) => (d.floor ? (known.length ? opts.floor!.least * mean : 0) : d.across && d.near ? -NEAR * mean : d.least));
-    const cols = demands.map(({ terms, across, stretch, floor }) => {
+    const level = top.map((t) => (cross && t > 0 ? mean / t : 1));
+    const traitOf = (f: number) => (f >= extra ? f - extra : Math.floor(f / cardCount));
+    const cost = costs.map((c, f) => c * level[traitOf(f)]!);
+    const ridge = Float64Array.from(costs, (_, f) => RIDGE * level[traitOf(f)]!);
+    const least = demands.map((d) => (d.floor ? opts.floor!.least * mean : d.across && d.near ? -NEAR * mean : d.least));
+    const cols = demands.map(({ terms, across, stretch }) => {
       const m = new Map<number, number>();
       for (const [side, factor] of terms) {
-        if (floor && !(top[side.trait]! > 0)) continue;
         const d = decks[side.deck]!;
         const k = factor * (across && top[side.trait]! > 0 ? mean / top[side.trait]! : 1);
         for (let i = 0; i < d.cards.length; i++) {
@@ -143,7 +152,7 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
       const e = [...m].filter(([, v]) => Math.abs(v) > 1e-12);
       return { ids: Int32Array.from(e, (x) => x[0]), vals: Float64Array.from(e, (x) => x[1]) };
     });
-    const limit = (k: number) => (conflict ? FORCE * demands[k]!.weight : 1e6);
+    const limit = (k: number) => (conflict ? FORCE * demands[k]!.weight * (demands[k]!.across || !demands[k]!.terms.length ? 1 : level[demands[k]!.terms[0]![0].trait]!) : 1e6);
     const reset = () => {
       G.fill(0);
       for (let k = 0; k < N; k++) {
@@ -171,8 +180,9 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
           let g = least[k]!;
           let h = 0;
           for (let i = 0; i < ids.length; i++) {
-            const r = G[ids[i]!]! - costs[ids[i]!]!;
-            if (r > 0) { g -= (vals[i]! * r) / RIDGE; h += (vals[i]! * vals[i]!) / RIDGE; }
+            const r = G[ids[i]!]! - cost[ids[i]!]!;
+            const s = ridge[ids[i]!]!;
+            if (r > 0) { g -= (vals[i]! * r) / s; h += (vals[i]! * vals[i]!) / s; }
           }
           if (step === 0) worst = Math.max(worst, y[k]! <= 0 ? Math.max(0, g) : y[k]! >= max ? Math.max(0, -g) : Math.abs(g));
           const next = Math.min(max, Math.max(0, y[k]! + (h > 1e-9 ? g / h : Math.sign(g) * 0.5)));
@@ -194,7 +204,7 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
     }
     weights = Array.from({ length: traitCount }, (_, t) => {
       const w = new Float64Array(cardCount);
-      for (let c = 0; c < cardCount; c++) w[c] = Math.max(0, (G[t * cardCount + c]! - costs[t * cardCount + c]!) / RIDGE);
+      for (let c = 0; c < cardCount; c++) w[c] = Math.max(0, (G[t * cardCount + c]! - cost[t * cardCount + c]!) / ridge[t * cardCount + c]!);
       return w;
     });
     raw = weights.map((w) => Float64Array.from(decks, (d) => {
@@ -203,7 +213,7 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
       return s;
     }));
     const now = Array.from({ length: traitCount }, () => 0);
-    for (const p of picks) for (const s of [p.hi, p.lo]) now[s.trait] = Math.max(now[s.trait]!, raw[s.trait]![s.deck]!);
+    for (const p of picks) for (const s of [p.hi, p.lo]) if (ranked[s.trait]) now[s.trait] = Math.max(now[s.trait]!, raw[s.trait]![s.deck]!);
     return now;
   };
 
@@ -214,6 +224,11 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
     if (!cross || !moved || round >= (opts.rounds ?? 20)) { top = now; break; }
     // Halfway steps keep the traits' tops from swinging back and forth.
     top = now.map((t, i) => (round > 2 && top[i]! > 0 && t > 0 ? Math.sqrt(t * top[i]!) : t));
+  }
+  if (floors) {
+    const known = top.filter((t) => t > 0);
+    const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1;
+    top = top.map((t, i) => (ranked[i] ? t : mean));
   }
   return { weights, raw, top, base, y, conflict, costs: opts.costs, first: ended };
 }

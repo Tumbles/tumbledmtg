@@ -1,7 +1,7 @@
 import type { FieldKey, Node, Op, OrderKey, ParsedQuery } from "./ast";
 
 const KEYS: Record<string, FieldKey | "order" | "dir"> = {
-  name: "name", n: "name",
+  name: "name", n: "name", title: "name",
   o: "text", oracle: "text", text: "text",
   t: "type", type: "type",
   c: "color", color: "color", colour: "color",
@@ -118,10 +118,10 @@ class Parser {
       }
     }
     if (this.s[this.i] === '"' || (this.s[this.i] === "'" && this.s.indexOf("'", this.i + 1) !== -1)) {
-      return { type: "name", value: this.readQuoted() };
+      return { type: "word", value: this.readQuoted() };
     }
     const word = this.readBare();
-    return word ? { type: "name", value: word } : null;
+    return word ? { type: "word", value: word } : null;
   }
 
   private finishTerm(rawKey: string, op: Op): Node | null {

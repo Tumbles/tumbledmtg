@@ -41,5 +41,6 @@ export function comparator(order: OrderKey, dir: "asc" | "desc"): (a: IndexedCar
     }
   };
   const sign = dir === "desc" ? -1 : 1;
-  return (a, b) => sign * (primary(a, b) || defaultCompare(a, b));
+  // Basic lands come after everything else, whatever the sort or direction.
+  return (a, b) => Number(a.isBasic) - Number(b.isBasic) || sign * (primary(a, b) || defaultCompare(a, b));
 }

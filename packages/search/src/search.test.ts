@@ -7,12 +7,14 @@ const index = buildIndex(cardsFileSchema.parse(fixture).cards);
 const names = (q: string) => search(index, q).cards.map((c) => c.name);
 
 describe("terms", () => {
-  it("bare words match the name, all words required", () => {
-    expect(names("test bear")).toEqual(["Test Bear"]);
-    expect(names("giant")).toEqual(["Test Giant Spider", "Test Giant"]);
+  it("bare words match the card text, name: and title: the name", () => {
+    expect(names("flying")).toEqual(names("o:flying"));
+    expect(names("name:test name:bear")).toEqual(["Test Bear"]);
+    expect(names("name:giant")).toEqual(["Test Giant Spider", "Test Giant"]);
+    expect(names("title:giant")).toEqual(names("name:giant"));
   });
   it("quoted phrases and exact names", () => {
-    expect(names('"giant spider"')).toEqual(["Test Giant Spider"]);
+    expect(names('name:"giant spider"')).toEqual(["Test Giant Spider"]);
     expect(names('!"test giant"')).toEqual(["Test Giant"]);
     expect(names("!test")).toEqual([]);
   });
@@ -88,7 +90,7 @@ describe("boolean logic", () => {
     expect(names("-(t:creature or t:land) mv=1")).toEqual(["Test Bolt", "Test Ring"]);
   });
   it("OR is only an operator as a standalone word", () => {
-    expect(parseQuery("orc").root).toEqual({ type: "name", value: "orc" });
+    expect(parseQuery("orc").root).toEqual({ type: "word", value: "orc" });
   });
   it("empty query matches everything in default order", () => {
     expect(search(index, "").cards).toHaveLength(24);
@@ -111,12 +113,18 @@ describe("ordering", () => {
   it("default order: nonlands first, then mana value, mono before multi, WUBRG", () => {
     const all = names("");
     expect(all.indexOf("Test Bolt")).toBeLessThan(all.indexOf("Test Forest"));
-    expect(all.at(-1)).toBe("Test Tower");
+    expect(all.indexOf("Test Tower")).toBeLessThan(all.indexOf("Test Forest"));
     // mv 2: mono in WUBRG order, then multi, then colourless
     const mv2 = names("mv=2 -t:land");
     expect(mv2).toEqual([
       "Test Counterspell", "Test Bear", "Test Moth", "Test Hybrid Knight", "Test Rakdos Imp", "Test Wall",
     ]);
+  });
+  it("basic lands come last in every order and direction", () => {
+    for (const q of ["", "order:name", "order:name dir:desc", "dir:desc", "t:land order:mv dir:desc"]) {
+      const basic = search(index, q).cards.map((c) => c.supertypes.includes("Basic"));
+      expect(basic.slice(basic.indexOf(true)).every(Boolean), q).toBe(true);
+    }
   });
   it("order: and dir:", () => {
     expect(names("t:creature c:g order:name").slice(0, 2)).toEqual(["Test Bear", "Test Elf"]);

@@ -1,10 +1,12 @@
 "use client";
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import type { SiteCard } from "@tbld/cards";
 import { artLabel, highestArt, sectionTotal, type Category, type DeckState, type Place, type Row, type SectionDef } from "@tbld/rules";
 import { search, type IndexedCard, type SearchIndex } from "@tbld/search";
 import { hideHover, showHover } from "../hover";
 import { Mana } from "../mana";
+import { ColourFilter, FilterButton, StatsFilter, TagList, TypeFilter } from "../card-filters";
+import { filterQuery, filtersActive, NO_FILTERS, orderedTags, statBounds, statsActive, typeOptions, withTag, type Filters } from "@/lib/card-filters";
 
 /** Back face picture of a card that really has one (a double-faced card); adventures and other single-faced cards give null. */
 export function realBackSha(c: SiteCard): string | null {
@@ -74,77 +76,20 @@ export function artName(card: SiteCard | undefined, art: string | null | undefin
 
 // ---------- Pool ----------
 
-export interface Filters {
-  colors: string[];
-  colorMode: "playable" | "exact" | "including";
-  types: string[];
-  mvs: number[];
-}
-export const NO_FILTERS: Filters = { colors: [], colorMode: "playable", types: [], mvs: [] };
-
-/** The filter buttons as a query that results must also match. `is:online` and no basic lands are always applied. */
-export function filterQuery(f: Filters): string {
-  const parts = ["is:online", "-t:basic"];
-  if (f.colors.length) {
-    const letters = f.colors.filter((c) => c !== "C").join("").toLowerCase();
-    const colourless = f.colors.includes("C");
-    if (!letters) parts.push("c:c");
-    else if (f.colorMode === "playable") parts.push(`c<=${letters}`);
-    else parts.push(colourless ? `(${f.colorMode === "exact" ? "c=" : "c>="}${letters} or c:c)` : `${f.colorMode === "exact" ? "c=" : "c>="}${letters}`);
-  }
-  if (f.types.length) parts.push(`(${f.types.map((t) => `t:"${t}"`).join(" or ")})`);
-  if (f.mvs.length) parts.push(`(${f.mvs.map((v) => (v >= 7 ? "mv>=7" : `mv=${v}`)).join(" or ")})`);
-  return parts.join(" ");
-}
-
-function FilterButton({ label, active, children }: { label: string; active: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
-  return (
-    <div className="filter" ref={ref}>
-      <button type="button" className={cx("secondary", active && "active")} onClick={() => setOpen(!open)}>{label}</button>
-      {open && <div className="popup">{children}</div>}
-    </div>
-  );
-}
-
-export function Chips<T extends string | number>({ options, value, onChange, render }: { options: readonly T[]; value: T[]; onChange: (v: T[]) => void; render?: (o: T) => ReactNode }) {
-  return (
-    <div className="chips">
-      {options.map((o) => (
-        <button key={String(o)} type="button" className={cx("chip", value.includes(o) && "on")} onClick={() => onChange(value.includes(o) ? value.filter((x) => x !== o) : [...value, o])}>
-          {render ? render(o) : String(o)}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-export const COLOURS = ["W", "U", "B", "R", "G", "C"] as const;
-export const MVS = [0, 1, 2, 3, 4, 5, 6, 7] as const;
+/** What the deckbuilders list: cards that can be played online, without basic lands, narrowed by the filter buttons. */
+export const poolQuery = (f: Filters) => `is:online -t:basic ${filterQuery(f)}`;
 
 export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | null; counts: Map<string, number> }) {
   const [q, setQ] = useState("");
   const [f, setF] = useState<Filters>(NO_FILTERS);
   const dq = useDeferredValue(q);
-  const also = filterQuery(f);
+  const also = poolQuery(f);
   const result = useMemo(() => (pool ? search(pool.index, dq, also) : null), [pool, dq, also]);
   const [limit, setLimit] = useState(150);
   useEffect(() => setLimit(150), [dq, also]);
-  const typeOptions = useMemo(() => {
-    const n = new Map<string, number>();
-    for (const c of pool?.cards ?? []) {
-      if (c.status !== "implemented") continue;
-      for (const t of [...c.types, ...c.supertypes.filter((s) => s !== "Basic")]) n.set(t, (n.get(t) ?? 0) + 1);
-    }
-    return [...n].sort((a, b) => b[1] - a[1]).map(([t]) => t);
-  }, [pool]);
+  const types = useMemo(() => typeOptions((pool?.cards ?? []).filter((c) => c.status === "implemented")), [pool]);
+  const tags = useMemo(() => (pool ? orderedTags(pool.index) : []), [pool]);
+  const bounds = useMemo(() => statBounds(pool?.cards ?? []), [pool]);
 
   const over = (e: DragEvent) => {
     if (dnd.current?.kind !== "row") return;
@@ -163,26 +108,13 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
     <aside className="db-pool" onDragOver={over} onDrop={dropped}>
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search, e.g. t:creature mv<=3" aria-label="Search the card pool" autoFocus />
       <div className="filters">
-        <FilterButton label="Colour" active={f.colors.length > 0}>
-          <Chips options={COLOURS} value={f.colors} onChange={(colors) => setF({ ...f, colors })} render={(c) => <Mana cost={`{${c}}`} />} />
-          <div className="modes">
-            {(["playable", "exact", "including"] as const).map((m) => (
-              <label key={m} className="radio">
-                <input type="radio" checked={f.colorMode === m} onChange={() => setF({ ...f, colorMode: m })} />
-                {m === "playable" ? "Playable in these colours" : m === "exact" ? "Exactly these colours" : "Including these colours"}
-              </label>
-            ))}
-          </div>
+        <FilterButton label="Color" active={f.colors.length > 0}><ColourFilter f={f} onChange={setF} /></FilterButton>
+        <FilterButton label="Type" active={f.types.length + f.notTypes.length > 0}><TypeFilter f={f} onChange={setF} options={types} /></FilterButton>
+        <FilterButton label="Stats" active={statsActive(f)}><StatsFilter f={f} onChange={setF} bounds={bounds} /></FilterButton>
+        <FilterButton label="Tags" active={/(^|\s)-?(is|tag):/i.test(q)}>
+          {(close) => <TagList tags={tags} onPick={(t, exclude) => { setQ((cur) => withTag(cur, t, exclude)); close(); }} />}
         </FilterButton>
-        <FilterButton label="Type" active={f.types.length > 0}>
-          <Chips options={typeOptions} value={f.types} onChange={(types) => setF({ ...f, types })} />
-        </FilterButton>
-        <FilterButton label="Mana value" active={f.mvs.length > 0}>
-          <Chips options={MVS} value={f.mvs} onChange={(mvs) => setF({ ...f, mvs })} render={(v) => (v >= 7 ? "7+" : v)} />
-        </FilterButton>
-        {(f.colors.length > 0 || f.types.length > 0 || f.mvs.length > 0) && (
-          <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear</button>
-        )}
+        {filtersActive(f) && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear</button>}
       </div>
       <div className="small muted">
         {result ? `${result.cards.length.toLocaleString("en-US")} cards` : "Loading cards…"}

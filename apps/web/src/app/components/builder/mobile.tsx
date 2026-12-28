@@ -13,7 +13,9 @@ import {
   AutosavesDialog, AUTOSAVE_MS, ExportDialog, ImportDialog, initial, json, LoadDialog, MAX_HISTORY, Modal, SignInDialog, snap, usePool,
   type BuilderProps, type Meta,
 } from "./builder";
-import { Chips, COLOURS, filterQuery, MVS, NO_FILTERS, realBackSha, type Filters } from "./lists";
+import { poolQuery, realBackSha } from "./lists";
+import { ColourFilter, StatsFilter, TagList, TypeFilter } from "../card-filters";
+import { filtersActive, NO_FILTERS, orderedTags, statBounds, statsActive, typeOptions, withTag, type Filters } from "@/lib/card-filters";
 import { addLocalAutosave, localAutosaves, newLocalId, putLocalDeck, removeLocalDeck, switchBuilder } from "./local";
 import "./builder.css";
 import "./mobile.css";
@@ -76,30 +78,17 @@ export default function MobileBuilder(props: BuilderProps) {
   const [f, setF] = useState<Filters>(NO_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const dq = useDeferredValue(q);
-  const also = filterQuery(f);
+  const also = poolQuery(f);
   const result = useMemo(() => (pool ? search(pool.index, dq, also) : null), [pool, dq, also]);
   const [limit, setLimit] = useState(100);
   useEffect(() => setLimit(100), [dq, also]);
-  const typeOptions = useMemo(() => {
-    const n = new Map<string, number>();
-    for (const c of pool?.cards ?? []) {
-      if (c.status !== "implemented") continue;
-      for (const t of [...c.types, ...c.supertypes.filter((s) => s !== "Basic")]) n.set(t, (n.get(t) ?? 0) + 1);
-    }
-    return [...n].sort((a, b) => b[1] - a[1]).map(([t]) => t);
-  }, [pool]);
-  // Same order as the search page's Tags menu: NEW, ADDED, CHANGED, content tags, then tags that are also card types.
+  const types = useMemo(() => typeOptions((pool?.cards ?? []).filter((c) => c.status === "implemented")), [pool]);
+  const [statsOpen, setStatsOpen] = useState(false);
+  const bounds = useMemo(() => statBounds(pool?.cards ?? []), [pool]);
   const [tagsOpen, setTagsOpen] = useState(false);
-  const tags = useMemo(() => {
-    if (!pool) return [];
-    const { entries, allTags } = pool.index;
-    const first = ["new", "added", "changed"];
-    const typeWords = new Set(entries.flatMap((e) => e.typeLc.split(/[^\p{L}]+/u).filter(Boolean)));
-    const rest = [...allTags].filter((t) => !first.includes(t)).sort();
-    return [...first.filter((t) => allTags.has(t)), ...rest.filter((t) => !typeWords.has(t)), ...rest.filter((t) => typeWords.has(t))];
-  }, [pool]);
-  const addTag = (t: string) => {
-    setQ((cur) => `${cur.trimEnd()} is:${t}`.trimStart());
+  const tags = useMemo(() => (pool ? orderedTags(pool.index) : []), [pool]);
+  const addTag = (t: string, exclude: boolean) => {
+    setQ((cur) => withTag(cur, t, exclude));
     setTagsOpen(false);
   };
   const basics = useMemo(() => {
@@ -579,7 +568,7 @@ export default function MobileBuilder(props: BuilderProps) {
 
   function addTab() {
     const places = format.sections.flatMap((s) => (deck.sections[s.id]?.categories ?? []).map((c) => ({ value: `${s.id}|${c.id}`, label: `${s.label} › ${c.name}` })));
-    const active = f.colors.length > 0 || f.types.length > 0 || f.mvs.length > 0;
+    const active = filtersActive(f);
     return (
       <div className="mb-add">
         <label className="mb-field">Adding to
@@ -595,22 +584,15 @@ export default function MobileBuilder(props: BuilderProps) {
         </div>
         {filtersOpen && (
           <div className="mb-filters">
-            <b>Colour</b>
-            <Chips options={COLOURS} value={f.colors} onChange={(colors) => setF({ ...f, colors })} render={(c) => <Mana cost={`{${c}}`} />} />
-            {(["playable", "exact", "including"] as const).map((m) => (
-              <label key={m} className="radio"><input type="radio" checked={f.colorMode === m} onChange={() => setF({ ...f, colorMode: m })} />
-                {m === "playable" ? "Playable in these colours" : m === "exact" ? "Exactly these colours" : "Including these colours"}</label>
-            ))}
+            <b>Color</b>
+            <ColourFilter f={f} onChange={setF} />
             <b>Type</b>
-            <Chips options={typeOptions} value={f.types} onChange={(types) => setF({ ...f, types })} />
-            <b>Mana value</b>
-            <Chips options={MVS} value={f.mvs} onChange={(mvs) => setF({ ...f, mvs })} render={(v) => (v >= 7 ? "7+" : v)} />
-            <b>Tags</b>
+            <TypeFilter f={f} onChange={setF} options={types} />
+            <button type="button" className={cx("mb-btn", (statsOpen || statsActive(f)) && "on")} onClick={() => setStatsOpen((o) => !o)}>Stats ▾</button>
+            {statsOpen && <StatsFilter f={f} onChange={setF} bounds={bounds} />}
             <button type="button" className={cx("mb-btn", tagsOpen && "on")} onClick={() => setTagsOpen((o) => !o)}>Tags ▾</button>
             {tagsOpen && (
-              <div className="chips mb-tags">
-                {tags.map((t) => <button key={t} type="button" className="chip" onClick={() => addTag(t)}>{t.toUpperCase()}</button>)}
-              </div>
+              <TagList tags={tags} onPick={addTag} className="chips mb-tags" />
             )}
             {active && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear filters</button>}
           </div>

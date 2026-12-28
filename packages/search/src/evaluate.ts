@@ -51,10 +51,8 @@ export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = n
       const kid = compile(node.child, warn, allTags);
       return (c) => !kid(c);
     }
-    case "name": {
-      const v = node.value.toLowerCase();
-      return (c) => c.names.some((n) => n.includes(v));
-    }
+    case "word":
+      return textMatch([node.value]);
     case "exact": {
       const v = node.value.toLowerCase();
       return (c) => c.names.includes(v);
@@ -62,6 +60,12 @@ export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = n
     case "term":
       return compileTerm(node, warn, allTags);
   }
+}
+
+/** Every needle appears in the card text; `~` stands for the card's own name. */
+function textMatch(values: string[]): Compiled {
+  const needles = values.map((s) => s.toLowerCase().replace(/\s+/g, " "));
+  return (c) => needles.every((n) => c.textLc.includes(n.replaceAll("~", c.nameLc)));
 }
 
 function compileTerm(node: Extract<Node, { type: "term" }>, warn: Warn, allTags: ReadonlySet<string>): Compiled {
@@ -78,10 +82,8 @@ function compileTerm(node: Extract<Node, { type: "term" }>, warn: Warn, allTags:
       if (op === "!=") return (c) => !c.names.includes(v);
       return ignore(`name does not support "${op}"`);
     }
-    case "text": {
-      const needles = (node.list ?? [value]).map((s) => s.toLowerCase().replace(/\s+/g, " "));
-      return (c) => needles.every((n) => c.textLc.includes(n.replaceAll("~", c.nameLc)));
-    }
+    case "text":
+      return textMatch(node.list ?? [value]);
     case "type": {
       const v = value.toLowerCase();
       if (op !== ":" && op !== "=") return ignore(`t does not support "${op}"`);

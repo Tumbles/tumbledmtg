@@ -55,6 +55,7 @@ export interface IndexedCard {
   tags: Set<string>;
   symbols: number[][];
   isLand: boolean;
+  isBasic: boolean;
 }
 
 export function indexCard(card: SiteCard): IndexedCard {
@@ -76,6 +77,7 @@ export function indexCard(card: SiteCard): IndexedCard {
     tags: new Set(card.tags.map((t) => t.toLowerCase())),
     symbols: costSymbols(card.cost),
     isLand: card.types.includes("Land"),
+    isBasic: card.types.includes("Land") && card.supertypes.includes("Basic"),
   };
 }
 

@@ -1,0 +1,53 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { filterParams, filtersActive, NO_FILTERS, statsActive, withTag, type Bounds, type Filters } from "@/lib/card-filters";
+import { ColourFilter, FilterButton, StatsFilter, TagList, TypeFilter } from "./card-filters";
+
+const box = () => document.querySelector<HTMLInputElement>('.searchbar input[name="q"]');
+
+/** The search page's filter buttons. Their state lives in the URL, so paging, reloading and links keep it. */
+export function SearchFilters({ filters, hasQ, types, tags, bounds }: { filters: Filters; hasQ: boolean; types: string[]; tags: string[]; bounds: Bounds }) {
+  const router = useRouter();
+  const [f, setF] = useState(filters);
+  const fromUrl = JSON.stringify(filterParams(filters));
+  const sent = useRef(fromUrl);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // The URL changed by itself (back button, a link): show what it says
+  useEffect(() => {
+    if (fromUrl === sent.current) return;
+    sent.current = fromUrl;
+    setF(filters);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromUrl]);
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const change = (next: Filters) => {
+    setF(next);
+    clearTimeout(timer.current);
+    // A short wait, so dragging a slider doesn't search at every step
+    timer.current = setTimeout(() => {
+      const params = filterParams(next);
+      sent.current = JSON.stringify(params);
+      const q = box()?.value ?? "";
+      const qs = new URLSearchParams({ ...(q || hasQ ? { q } : {}), ...params }).toString();
+      router.replace(qs ? `/search?${qs}` : "/search", { scroll: false });
+    }, 250);
+  };
+  const addTag = (tag: string, exclude: boolean) => {
+    const el = box();
+    if (!el) return;
+    el.value = withTag(el.value, tag, exclude);
+    el.focus();
+  };
+
+  return (
+    <div className="filterbar">
+      <FilterButton label="Color" active={f.colors.length > 0}><ColourFilter f={f} onChange={change} /></FilterButton>
+      <FilterButton label="Type" active={f.types.length + f.notTypes.length > 0}><TypeFilter f={f} onChange={change} options={types} /></FilterButton>
+      <FilterButton label="Stats" active={statsActive(f)}><StatsFilter f={f} onChange={change} bounds={bounds} /></FilterButton>
+      <FilterButton label="Tags" active={false}>{(close) => <TagList tags={tags} onPick={(t, x) => { addTag(t, x); close(); }} />}</FilterButton>
+      {filtersActive(f) && <button type="button" className="link" onClick={() => change(NO_FILTERS)}>Clear</button>}
+    </div>
+  );
+}

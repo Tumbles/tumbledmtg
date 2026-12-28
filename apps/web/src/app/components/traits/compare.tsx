@@ -218,18 +218,6 @@ export function TraitCompare({ start }: { start: TraitData }) {
     body = (
       <>
         <h2 className="tc-ask">Should these two versions of {b.name} count as the same card for scoring?</h2>
-        {a.rules && b.rules && (
-          <ul className="tc-changes">
-            {changes(a.rules, b.rules).map((c) => (
-              <li key={c.label}>
-                <b>{c.label}</b>{" "}
-                {c.pieces
-                  ? c.pieces.map((p, i) => <Fragment key={i}>{p.kind === "old" ? <del>{p.text}</del> : p.kind === "new" ? <ins>{p.text}</ins> : p.text} </Fragment>)
-                  : /cost$/i.test(c.label) ? <>{c.from ? <Mana cost={c.from} /> : "none"} → {c.to ? <Mana cost={c.to} /> : "none"}</> : `${c.from || "none"} → ${c.to || "none"}`}
-              </li>
-            ))}
-          </ul>
-        )}
         <div className="tc-versions">
           {[a, b].map((v) => (
             <figure key={v.no}>
@@ -245,6 +233,18 @@ export function TraitCompare({ start }: { start: TraitData }) {
           <button type="button" disabled={busy} onClick={() => link(true)}>Same card</button>
           <button type="button" disabled={busy} onClick={() => link(false)}>Different cards</button>
         </div>
+        {a.rules && b.rules && (
+          <ul className="tc-changes">
+            {changes(a.rules, b.rules).map((c) => (
+              <li key={c.label}>
+                <b>{c.label}</b>{" "}
+                {c.pieces
+                  ? c.pieces.map((p, i) => <Fragment key={i}>{p.kind === "old" ? <del>{p.text}</del> : p.kind === "new" ? <ins>{p.text}</ins> : p.text} </Fragment>)
+                  : /cost$/i.test(c.label) ? <>{c.from ? <Mana cost={c.from} /> : "none"} → {c.to ? <Mana cost={c.to} /> : "none"}</> : `${c.from || "none"} → ${c.to || "none"}`}
+              </li>
+            ))}
+          </ul>
+        )}
       </>
     );
   } else if (!question) body = <p className="muted">{none ? `There are no more ${only === null ? "" : `${TRAITS[only]!.name} `}questions to ask${lockedTo ? ` about the locked ${lockedTo.kind}` : ""}.` : "Choosing a question…"}</p>;

@@ -3,9 +3,9 @@
  *
  * A deck's raw score for a trait is the sum of what its main-deck cards add, averaged over the deck's size; a card never
  * takes anything away. Each comparison asks for a gap of 1 between two raw scores. Among all answers that satisfy the
- * comparisons, the solver takes the one where few cards carry the score: a card costs the same however it is used, plus a
- * small extra (RIDGE) that only settles ties, so cards no comparison can tell apart share evenly. Raw scores are
- * then divided by the most extreme compared deck's, so the size of the gap has no meaning of its own.
+ * comparisons, the solver takes the one with the least weight on cards, counting heavy use of one card for more than the same
+ * weight spread over several (RIDGE). So cards that explain a comparison equally well share it. Raw scores are then divided
+ * by the most extreme compared deck's, so the size of the gap has no meaning of its own.
  *
  * An "=" comparison asks for two displayed scores at most 5 points apart, which is a 20th of the most extreme compared
  * deck's raw score. The other comparisons are solved first, to find which decks are most extreme and by how much. Those decks
@@ -57,9 +57,11 @@ export interface Solution {
 export const NEAR = 0.05;
 /** What raising the most extreme decks by 1 costs, on top of the cards it takes. A card costs 1. */
 const STRETCH = 5;
-const RIDGE = 0.1;
-/** How hard a 1x comparison can pull once the comparisons conflict. Reaching it is also the sign that they do. */
-const FORCE = 300;
+/** What makes weight spread out: 0.1 left it on few cards, which predicted Brett's own comparisons less well (70% against 75%). */
+const RIDGE = 5;
+/** How hard a 1x comparison can pull once the comparisons conflict. Reaching it is also the sign that they do,
+ * so it must be far above what comparisons that can all be met ever need, which grows with RIDGE. */
+const FORCE = 3000 * RIDGE;
 
 /** Displayed score, 0 to 1. */
 export const scaled = (raw: number, top: number) => (top > 1e-9 ? Math.min(1, Math.max(0, raw / top)) : 0);

@@ -72,7 +72,7 @@ export const activePicks = (data: { picks: Pick[]; excluded: number[] }) =>
 
 /** Identifies the answers a result was worked out from, so an old browser tab can't overwrite newer scores. The number goes up when the calculation itself changes. */
 export const answersKey = (d: { picks: { id: number }[]; links: VersionLink[]; excluded: number[] }) =>
-  JSON.stringify([6, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
+  JSON.stringify([7, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
 
 /** Classes answered "same" joined together, and the pairs of those answered "different". */
 function joined(versions: Versions, links: readonly VersionLink[]) {
@@ -194,9 +194,12 @@ export function cardScores(model: Model, s: Solution, trait: number): number[] {
   return each.map((x) => scaled(x, most));
 }
 
-/** Scoring cards in the list of scores: those that round to at least 1 for some trait. */
+/** From this score up, a card's versions are asked about. Most cards score a little, and asking about all of those would take over a hundred questions. */
+const ASK_FROM = 10;
+
+/** Scoring cards that score enough for some trait to ask about their versions. */
 export function scoringGroups(model: Model, s: Solution): Set<number> {
-  return new Set(s.weights.flatMap((_, t) => cardScores(model, s, t).flatMap((x, g) => (Math.round(100 * x) > 0 ? [g] : []))));
+  return new Set(s.weights.flatMap((_, t) => cardScores(model, s, t).flatMap((x, g) => (Math.round(100 * x) >= ASK_FROM ? [g] : []))));
 }
 
 /** What the rest of the site needs: per trait, what one copy of each card's current version adds. */

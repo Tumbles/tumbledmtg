@@ -110,13 +110,24 @@ export function orderedTags({ entries, allTags }: SearchIndex): string[] {
   return [...first.filter((t) => allTags.has(t)), ...rest.filter((t) => !typeWords.has(t)), ...rest.filter((t) => typeWords.has(t))];
 }
 
-/** The query with `is:tag` (or `-is:tag`) at the end, replacing any earlier term for the same tag. */
+const tagTerm = (tag: string) => (/\s/.test(tag) ? `"${tag}"` : tag);
+
+/** How the query already filters by a tag: "on" (searched for), "not" (left out) or null. */
+export function tagState(query: string, tag: string): "on" | "not" | null {
+  const t = tagTerm(tag);
+  const words = query.toLowerCase().split(/\s+/);
+  if (words.includes(`-is:${t}`) || words.includes(`-tag:${t}`)) return "not";
+  return words.includes(`is:${t}`) || words.includes(`tag:${t}`) ? "on" : null;
+}
+
+/** Picking a tag: adds `is:tag` (or `-is:tag`), replacing the opposite term; picking what is already there removes it. */
 export function withTag(query: string, tag: string, exclude: boolean): string {
-  const t = /\s/.test(tag) ? `"${tag}"` : tag;
+  const t = tagTerm(tag);
   const rest = query
     .split(/(\s+)/)
     .filter((w) => ![`is:${t}`, `tag:${t}`, `-is:${t}`, `-tag:${t}`].includes(w.toLowerCase()))
     .join("")
     .trim();
+  if (tagState(query, tag) === (exclude ? "not" : "on")) return rest;
   return `${rest} ${exclude ? "-" : ""}is:${t}`.trimStart();
 }

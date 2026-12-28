@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { COLOR_MODES, COLOURS, STATS, type Bounds, type Filters, type Range } from "@/lib/card-filters";
+import { COLOR_MODES, COLOURS, STATS, tagState, type Bounds, type Filters, type Range } from "@/lib/card-filters";
 import { Mana } from "./mana";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -140,13 +140,13 @@ export function StatsFilter({ f, onChange, bounds }: Props & { bounds: Bounds })
   );
 }
 
-/** The tags: click to search for one, right click to leave it out. */
-export function TagList({ tags, onPick, className = "taglist" }: { tags: string[]; onPick: (tag: string, exclude: boolean) => void; className?: string }) {
+/** The tags: click to search for one, right click to leave it out; the same again takes it off. Those already in `query` are marked. */
+export function TagList({ tags, query, onPick, className = "taglist" }: { tags: string[]; query: string; onPick: (tag: string, exclude: boolean) => void; className?: string }) {
   const bind = useExclude();
   return (
     <div className={className}>
       {tags.map((t) => (
-        <button key={t} type="button" className={cx("excludable", className === "taglist" ? false : "chip")} {...bind(() => onPick(t, false), () => onPick(t, true))}>
+        <button key={t} type="button" className={cx("excludable", className !== "taglist" && "chip", tagState(query, t))} {...bind(() => onPick(t, false), () => onPick(t, true))}>
           {t.toUpperCase()}
         </button>
       ))}

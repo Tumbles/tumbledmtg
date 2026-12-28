@@ -112,7 +112,7 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
         <FilterButton label="Type" active={f.types.length + f.notTypes.length > 0}><TypeFilter f={f} onChange={setF} options={types} /></FilterButton>
         <FilterButton label="Stats" active={statsActive(f)}><StatsFilter f={f} onChange={setF} bounds={bounds} /></FilterButton>
         <FilterButton label="Tags" active={/(^|\s)-?(is|tag):/i.test(q)}>
-          {(close) => <TagList tags={tags} onPick={(t, exclude) => { setQ((cur) => withTag(cur, t, exclude)); close(); }} />}
+          {(close) => <TagList tags={tags} query={q} onPick={(t, exclude) => { setQ((cur) => withTag(cur, t, exclude)); close(); }} />}
         </FilterButton>
         {filtersActive(f) && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear</button>}
       </div>

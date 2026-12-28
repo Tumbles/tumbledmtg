@@ -46,7 +46,7 @@ export function SearchFilters({ filters, hasQ, types, tags, bounds }: { filters:
       <FilterButton label="Color" active={f.colors.length > 0}><ColourFilter f={f} onChange={change} /></FilterButton>
       <FilterButton label="Type" active={f.types.length + f.notTypes.length > 0}><TypeFilter f={f} onChange={change} options={types} /></FilterButton>
       <FilterButton label="Stats" active={statsActive(f)}><StatsFilter f={f} onChange={change} bounds={bounds} /></FilterButton>
-      <FilterButton label="Tags" active={false}>{(close) => <TagList tags={tags} onPick={(t, x) => { addTag(t, x); close(); }} />}</FilterButton>
+      <FilterButton label="Tags" active={false}>{(close) => <TagList tags={tags} query={box()?.value ?? ""} onPick={(t, x) => { addTag(t, x); close(); }} />}</FilterButton>
       {filtersActive(f) && <button type="button" className="link" onClick={() => change(NO_FILTERS)}>Clear</button>}
     </div>
   );

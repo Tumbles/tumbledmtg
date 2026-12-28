@@ -592,7 +592,7 @@ export default function MobileBuilder(props: BuilderProps) {
             {statsOpen && <StatsFilter f={f} onChange={setF} bounds={bounds} />}
             <button type="button" className={cx("mb-btn", tagsOpen && "on")} onClick={() => setTagsOpen((o) => !o)}>Tags ▾</button>
             {tagsOpen && (
-              <TagList tags={tags} onPick={addTag} className="chips mb-tags" />
+              <TagList tags={tags} query={q} onPick={addTag} className="chips mb-tags" />
             )}
             {active && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear filters</button>}
           </div>

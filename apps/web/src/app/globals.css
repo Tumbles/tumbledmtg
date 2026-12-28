@@ -301,6 +301,8 @@ label.radio { display: flex; gap: 6px; align-items: center; color: var(--text); 
 .taglist { max-height: 55vh; overflow-y: auto; display: grid; }
 .taglist button { text-align: left; background: none; border: 0; color: var(--text); padding: 5px 8px; }
 .taglist button:hover { background: var(--line); }
+.taglist button.on { background: #2e362e; color: var(--accent); }
+.taglist button.not { color: var(--danger); text-decoration: line-through; }
 .range { --thumb: 18px; display: grid; gap: 2px; font-size: 13px; color: var(--text); }
 .range-head { display: flex; justify-content: space-between; gap: 10px; }
 .range-track { position: relative; height: 28px; margin: 0 2px; }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { scaled, solve, type SolverDeck, type SolverPick } from "./solver";
+import { chooseQuestion } from "./chooser";
+import { scaled, solve, solvePressed, type SolverDeck, type SolverPick } from "./solver";
 
 const deck = (...cards: number[]): SolverDeck => ({ cards: Int32Array.from(cards), amounts: Float64Array.from(cards, () => 1) });
 // Card 0 is in every deck; the others tell the decks apart.
@@ -45,6 +46,26 @@ describe("trait solver", () => {
     const at = (d: number) => scaled(s.raw[0]![d]!, s.top[0]!);
     expect([s.conflict, Math.round(100 * at(0)), Math.round(100 * at(1))]).toEqual([false, 100, 100]);
     expect(Math.abs(at(2) - at(6))).toBeLessThan(0.055);
+  });
+  it("moves a second trait onto other cards when the comparisons allow it", () => {
+    // Trait 0 needs card 1. Trait 1 could use card 1 or 2, which only ever appear together there.
+    const both = [deck(0, 1), deck(0, 1, 2), deck(0)];
+    const picks = [pick(0, 2), pick(1, 2, 1, 1)];
+    const plain = solve(both, 3, 2, picks).weights[1]!;
+    const s = solvePressed(both, 3, 2, picks, [0, 1], [4, 4, 4]);
+    expect(plain[1]).toBeCloseTo(plain[2]!, 2);
+    expect(s.weights[0]![1]!).toBeGreaterThan(0.9);
+    expect(s.weights[1]![1]!).toBeLessThan(0.2 * s.weights[1]![2]!);
+  });
+  it("asks only about the locked deck", async () => {
+    const picks = [pick(0, 1), pick(1, 2)];
+    const solution = solve(decks, 5, 2, picks);
+    const skip = new Set<string>();
+    for (let i = 0; i < 4; i++) {
+      const q = await chooseQuestion({ decks, cardCount: 5, traitCount: 2, pool: [0, 1, 2, 3], legal: decks.map(() => true), starred: decks.map(() => false), crossTraits: [0, 1], picks, solution, skip, locked: 3 });
+      expect([q!.a.deck, q!.b.deck]).toContain(3);
+      skip.add([q!.a, q!.b].map((x) => `${x.trait}:${x.deck}`).sort().join("|"));
+    }
   });
   it("puts one trait above another for the same deck", () => {
     const cross: SolverPick = { weight: 1, hi: { trait: 1, deck: 1 }, lo: { trait: 0, deck: 1 } };

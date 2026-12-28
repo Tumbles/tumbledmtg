@@ -24,6 +24,10 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const [none, setNone] = useState(false);
   /** Index of the one trait to ask about; null for all of them. */
   const [only, setOnly] = useState<number | null>(null);
+  /** Deck version that every comparison must involve. */
+  const [lockedTo, setLockedTo] = useState<number | null>(null);
+  const lockedAt = lockedTo === null || data.excluded.includes(lockedTo) ? -1 : data.decks.findIndex((d) => d.version === lockedTo && d.pool);
+  const locked = lockedAt < 0 ? null : lockedAt;
   const [solved, setSolved] = useState<{ data: TraitData; model: Model; solution: Solution } | null>(null);
   const [saving, setBusy] = useState(false);
   /** Whether a version question comes first, decided once per answer. More exact scores that arrive later don't change what is being asked. */
@@ -79,6 +83,21 @@ export function TraitCompare({ start }: { start: TraitData }) {
     setOnly(trait);
     try { localStorage.setItem("traits.only", trait === null ? "" : TRAITS[trait]!.id); } catch { /* storage is off */ }
   }, []);
+  const lock = useCallback((version: number | null) => {
+    if (version !== null) {
+      const at = start.decks.findIndex((d) => d.version === version);
+      queueRef.current = queueRef.current.filter((q) => q.a.deck === at || q.b.deck === at);
+      setQueue(queueRef.current);
+    }
+    setLockedTo(version);
+    try { localStorage.setItem("traits.locked", String(version ?? "")); } catch { /* storage is off */ }
+  }, [start]);
+  useEffect(() => {
+    try {
+      const v = Number(localStorage.getItem("traits.locked"));
+      if (start.decks.some((d) => d.version === v && d.pool && !start.excluded.includes(v))) lock(v);
+    } catch { /* storage is off */ }
+  }, [lock, start]);
   useEffect(() => {
     try {
       const i = traitIndex(localStorage.getItem("traits.only") ?? "");
@@ -87,15 +106,14 @@ export function TraitCompare({ start }: { start: TraitData }) {
   }, [choose]);
 
   useEffect(() => {
-    const { groups: _, ...rest } = model;
     const asked = model.picks.map((p) => questionKey({ a: p.hi, b: p.lo }));
     const waiting = queueRef.current.map(questionKey);
     sent.current = { data, model };
     run.current++;
     setNone(false);
-    if (run.current > 1) thorough.current?.postMessage({ run: run.current, model: rest, skip: [], want: 0, only: null, thorough: true } satisfies ToWorker);
-    worker.current?.postMessage({ run: run.current, model: rest, skip: [...asked, ...waiting], want: Math.max(0, 3 - waiting.length), only } satisfies ToWorker);
-  }, [data, model, only]);
+    if (run.current > 1) thorough.current?.postMessage({ run: run.current, model, skip: [], want: 0, only: null, locked: null, thorough: true } satisfies ToWorker);
+    worker.current?.postMessage({ run: run.current, model, skip: [...asked, ...waiting], want: Math.max(0, 3 - waiting.length), only, locked } satisfies ToWorker);
+  }, [data, model, only, locked]);
 
   const act = useCallback(async (fn: () => Promise<void>) => {
     acting.current = true;
@@ -151,6 +169,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const exclude = (deck: TraitDeck, excluded: boolean) => act(async () => {
     await post({ op: "exclude", deck: deck.version, excluded });
     if (excluded) {
+      if (deck.version === lockedTo) lock(null);
       const at = data.decks.indexOf(deck);
       queueRef.current = queueRef.current.filter((q) => q.a.deck !== at && q.b.deck !== at);
       setQueue(queueRef.current);
@@ -191,7 +210,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
         </div>
       </>
     );
-  } else if (!question) body = <p className="muted">{none ? only === null ? "There are no more questions to ask." : `There are no more ${TRAITS[only]!.name} questions to ask.` : "Choosing a question…"}</p>;
+  } else if (!question) body = <p className="muted">{none ? `There are no more ${only === null ? "" : `${TRAITS[only]!.name} `}questions to ask${locked === null ? "" : " about the locked deck"}.` : "Choosing a question…"}</p>;
   else if (question.a.trait === question.b.trait) {
     const t = TRAITS[question.a.trait]!;
     body = (
@@ -242,6 +261,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
         <span className="muted small">{picks.length} {picks.length === 1 ? "comparison" : "comparisons"}{solved?.solution.conflict ? " · some conflict, so weights decide" : ""}</span>
         <button type="button" className="link" disabled={busy || (!picks.length && !linked)} onClick={undo}>Undo last</button>
       </div>
+      {locked !== null && <p className="tc-locked small">Every comparison includes <b>{data.decks[locked]!.name}</b>. <button type="button" className="link small" onClick={() => lock(null)}>Unlock</button></p>}
       {error && <p className="error">{error}</p>}
       {body}
       {data.excluded.length > 0 && (
@@ -253,7 +273,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
         </section>
       )}
     </div>
-    <Scores data={data} solved={solved} />
+    <Scores data={data} solved={solved} locked={locked === null ? null : lockedTo} lock={lock} />
     </div>
   );
 }
@@ -281,7 +301,7 @@ function DeckCards({ deck, data }: { deck: TraitDeck; data: TraitData }) {
 const pct = (x: number) => Math.round(100 * x);
 
 /** The present scores of decks or cards for one trait, beside the comparisons. */
-function Scores({ data, solved }: { data: TraitData; solved: { model: Model; solution: Solution } | null }) {
+function Scores({ data, solved, locked, lock }: { data: TraitData; solved: { model: Model; solution: Solution } | null; locked: number | null; lock: (version: number | null) => void }) {
   const [trait, setTrait] = useState(0);
   const [kind, setKind] = useState<"decks" | "cards">("decks");
   const [hideOld, setHideOld] = useState(true);
@@ -318,7 +338,11 @@ function Scores({ data, solved }: { data: TraitData; solved: { model: Model; sol
       {head}
       {kind === "decks" ? (
         <div className="tc-list">
-          {decks.map(({ d, x }) => <div key={d.version} className="tc-row"><b>{pct(x)}</b><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link></div>)}
+          {decks.map(({ d, x }) => <div key={d.version} className="tc-row"><b>{pct(x)}</b><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link>
+            <button type="button" className="tc-lock" aria-pressed={d.version === locked} aria-label={`Lock ${d.name}`} title={d.version === locked ? "Stop including this deck in every comparison" : "Include this deck in every comparison"} onClick={() => lock(d.version === locked ? null : d.version)}>
+              <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d={d.version === locked ? "M5 7V5a3 3 0 0 1 6 0v2" : "M5 7V4.5a3 3 0 0 1 5.8-1"} /></svg>
+            </button>
+          </div>)}
           {!decks.length && <p className="muted small">None yet.</p>}
         </div>
       ) : (

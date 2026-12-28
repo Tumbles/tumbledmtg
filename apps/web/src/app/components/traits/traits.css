@@ -41,3 +41,9 @@
   .tc-page { grid-template-columns: minmax(0, 1fr); }
   .tc-scores { position: static; max-height: none; border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 14px; }
 }
+.tc-locked { margin: 0; }
+.tc-row a { flex: 1; min-width: 0; }
+.tc-lock { flex: none; width: 24px; height: 22px; padding: 3px; margin-right: 4px; background: none; border: 1px solid transparent; border-radius: 4px; color: var(--muted); line-height: 0; }
+.tc-lock svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.tc-lock:hover, .tc-lock[aria-pressed="true"] { color: var(--accent); border-color: currentColor; background: none; }
+.tc-lock[aria-pressed="true"] rect { fill: currentColor; }

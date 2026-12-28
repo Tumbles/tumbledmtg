@@ -38,6 +38,8 @@ export interface ChooserInput {
   highBonus?: number;
   /** Ask only which of two decks is higher for this trait. */
   only?: number | null;
+  /** Ask only questions that involve this deck. */
+  locked?: number | null;
   /** Traits that may be compared with each other. */
   crossTraits: readonly number[];
   picks: readonly SolverPick[];
@@ -102,13 +104,14 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     found.push({ q, v: guess(q) });
   };
   const only = inp.only ?? null;
+  const locked = inp.locked ?? null;
   for (let t = 0; t < inp.traitCount; t++) if (only === null || only === t) for (let i = 0; i < (only === null ? 500 : 2500); i++) {
-    const a = pick(pool);
+    const a = locked ?? pick(pool);
     const b = pick(pool);
     if (a !== b) consider({ a: { trait: t, deck: a }, b: { trait: t, deck: b } });
   }
   if (only === null && crossTraits.length > 1) for (let i = 0; i < 500; i++) {
-    const deck = pick(pool);
+    const deck = locked ?? pick(pool);
     const t = pick(crossTraits);
     const u = pick(crossTraits);
     if (t !== u) consider({ a: { trait: t, deck }, b: { trait: u, deck } });
@@ -125,7 +128,7 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
 
   const before = solution.raw.map((r, t) => pool.map((d) => scaled(r[d]!, solution.top[t]!)));
   const change = (hi: Question["a"], lo: Question["a"]) => {
-    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, base: solution.base, sweeps: 60, rounds: 0, conflict: solution.conflict });
+    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, base: solution.base, sweeps: 60, rounds: 0, conflict: solution.conflict, costs: solution.costs });
     let sum = 0;
     for (let t = 0; t < inp.traitCount; t++) pool.forEach((d, i) => { sum += Math.abs(scaled(s.raw[t]![d]!, s.top[t]!) - before[t]![i]!); });
     return sum;

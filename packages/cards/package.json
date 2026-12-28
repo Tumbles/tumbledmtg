@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./changes": "./src/changes.ts",
     "./versioning": "./src/versioning.ts",
     "./fixture": "./fixtures/sample-cards.json",
     "./pool": "./src/pool.ts",

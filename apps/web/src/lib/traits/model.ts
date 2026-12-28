@@ -1,3 +1,4 @@
+import type { Rules } from "@tbld/cards/changes";
 import { scaled, type Solution, type SolverDeck, type SolverPick } from "./solver";
 import { sizeFactor, starWeight, TRAITS, type TraitResult } from "./list";
 
@@ -12,6 +13,8 @@ export interface VersionInfo {
   pic2: string | null;
   /** Rules of the back face, to tell whether two versions differ there; "" without one. */
   back: string;
+  /** What the card does, only for cards with versions that differ in it. */
+  rules?: Rules;
   land: boolean;
   from: string;
 }

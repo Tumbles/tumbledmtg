@@ -51,3 +51,6 @@
 /* The page is 1100px wide; on a wider screen the list runs on into the empty space beside it, so long deck names fit on one line. */
 @media (min-width: 1150px) { .tc-scores { margin-right: calc(-1 * clamp(0px, (100vw - 1100px) / 2 - 20px, 150px)); } }
 .tc-cards .pts { flex: none; width: 28px; text-align: right; }
+.tc-changes { list-style: none; margin: 0 auto 14px; padding: 0; max-width: 624px; text-align: center; line-height: 1.5; }
+.tc-changes del { color: #f08a80; }
+.tc-changes ins { color: var(--accent); text-decoration: none; font-weight: 600; }

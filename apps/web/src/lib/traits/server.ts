@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { Rules } from "@tbld/cards/changes";
 import { backKey, functionalKey } from "@tbld/cards/versioning";
 import type { StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
@@ -18,6 +19,8 @@ export async function isTraitOwner(db: Db, userId: string | undefined): Promise<
 }
 
 const ownerName = sql<string>`coalesce(${user.displayUsername}, ${user.username}, ${user.name}, ${legacyUser.username}, '')`;
+
+const face = (f: Omit<Rules, "back">): Rules => ({ cost: f.cost, typeLine: f.typeLine, power: f.power, toughness: f.toughness, text: f.text, back: null });
 
 /** Everything the comparison page needs: public Standard lists (main decks only), their card versions and the answers so far. */
 export async function traitData(db: Db): Promise<TraitData> {
@@ -69,6 +72,11 @@ export async function traitData(db: Db): Promise<TraitData> {
       back: backKey(v.data),
       land: /\bland\b/i.test(v.data.typeLine.split("//")[0]!),
     };
+  }
+  const classes = new Map<number, Set<number>>();
+  for (const v of Object.values(versions)) classes.set(v.card, (classes.get(v.card) ?? new Set()).add(v.cls));
+  for (const { id, data: { backFace, ...front } } of [...inDecks, ...newest]) {
+    if (classes.get(versions[id]!.card)!.size > 1) versions[id]!.rules = { ...face(front), back: backFace && face(backFace) };
   }
   return {
     decks, versions,

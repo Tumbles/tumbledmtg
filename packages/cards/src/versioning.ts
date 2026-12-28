@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { normText } from "./changes";
 import type { SiteCard } from "./schema";
 
 /** The fields whose change creates a new card version (plus the picture). */
@@ -57,32 +58,6 @@ export function decideVersion(
     ? "unchanged"
     : "new-version";
 }
-
-const normText = (t: string) =>
-  t
-    .replace(/\([^)]*\)/g, " ")
-    .replace(/\[[^\]]*\]/g, " ")
-    .toLowerCase()
-    // Wording-only rules updates: old and new templating compare equal.
-    .replace(/\b(?:enters|comes into) (?:play|the battlefield)\b|\bcomes into play\b/g, "enters")
-    .replace(/\b(?:leaves|leave) (?:play|the battlefield)\b/g, "leaves")
-    .replace(/\bis put into a graveyard from (?:play|the battlefield)\b/g, "dies")
-    .replace(/\bare put into a graveyard from (?:play|the battlefield)\b/g, "die")
-    .replace(/\b(?:into|onto) (?:play|the battlefield)\b/g, "onto the battlefield")
-    .replace(/\bin play\b/g, "on the battlefield")
-    .replace(/\bconverted mana cost\b/g, "mana value")
-    .replace(/\bhis or her\b/g, "their")
-    .replace(/\bhim or her\b/g, "them")
-    .replace(/\bhe or she\b/g, "they")
-    .replace(/\bcreature (tokens?)\b/g, "$1")
-    .replace(/\bto cast\b/g, " ")
-    .replace(/\belected\b/g, "chosen")
-    .replace(/['\u2018\u2019]/g, "")
-    .replace(/(^|\s)[-*\u2013\u2014\u2022]+(?=\s|$)/g, " ")
-    // "Escape-W" is "Escape\u2014W"; the minus in "-1/-1" follows a space or a slash.
-    .replace(/(?<=\p{L})-(?=[\p{L}\p{N}{])|(?<=\p{N})-(?=[\p{L}{])/gu, " ")
-    .replace(/[^\p{L}\p{N}+\-/*{}]+/gu, " ")
-    .trim();
 
 const backFields = ({ backFace: b }: SiteCard) =>
   b && {

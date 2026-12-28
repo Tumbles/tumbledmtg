@@ -1,6 +1,7 @@
 "use client";
+import { changes } from "@tbld/cards/changes";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Question } from "@/lib/traits/chooser";
 import { questionKey } from "@/lib/traits/chooser";
 import { EQUAL_WEIGHT, TRAITS, WEIGHTS } from "@/lib/traits/list";
@@ -217,6 +218,18 @@ export function TraitCompare({ start }: { start: TraitData }) {
     body = (
       <>
         <h2 className="tc-ask">Should these two versions of {b.name} count as the same card for scoring?</h2>
+        {a.rules && b.rules && (
+          <ul className="tc-changes">
+            {changes(a.rules, b.rules).map((c) => (
+              <li key={c.label}>
+                <b>{c.label}</b>{" "}
+                {c.pieces
+                  ? c.pieces.map((p, i) => <Fragment key={i}>{p.kind === "old" ? <del>{p.text}</del> : p.kind === "new" ? <ins>{p.text}</ins> : p.text} </Fragment>)
+                  : /cost$/i.test(c.label) ? <>{c.from ? <Mana cost={c.from} /> : "none"} → {c.to ? <Mana cost={c.to} /> : "none"}</> : `${c.from || "none"} → ${c.to || "none"}`}
+              </li>
+            ))}
+          </ul>
+        )}
         <div className="tc-versions">
           {[a, b].map((v) => (
             <figure key={v.no}>

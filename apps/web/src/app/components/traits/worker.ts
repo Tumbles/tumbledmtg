@@ -3,7 +3,7 @@ import { TRAITS } from "@/lib/traits/list";
 import type { Model } from "@/lib/traits/model";
 import { solve, solvePressed, type Solution } from "@/lib/traits/solver";
 
-type Work = { run: number; model: Model; skip: string[]; want: number; only: number | null; locked: number | null; thorough?: boolean };
+type Work = { run: number; model: Model; skip: string[]; want: number; only: number | null; locked: number[] | null; thorough?: boolean };
 /** `adopt`: a solution the other worker found from scratch for that run, to go on from. */
 export type ToWorker = Work | { adopt: Solution; run: number };
 export type FromWorker = { run: number; solution: Solution; thorough: boolean } | { run: number; question: Question | null };

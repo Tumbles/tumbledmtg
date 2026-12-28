@@ -18,16 +18,16 @@ async function post<T>(data: object): Promise<T> {
   return out as T;
 }
 
+/** The deck or card that every comparison must involve: that deck, or any deck with that card. */
+type Lock = { kind: "deck" | "card"; version: number };
+
 export function TraitCompare({ start }: { start: TraitData }) {
   const [data, setData] = useState(start);
   const [queue, setQueue] = useState<Question[]>([]);
   const [none, setNone] = useState(false);
   /** Index of the one trait to ask about; null for all of them. */
   const [only, setOnly] = useState<number | null>(null);
-  /** Deck version that every comparison must involve. */
-  const [lockedTo, setLockedTo] = useState<number | null>(null);
-  const lockedAt = lockedTo === null || data.excluded.includes(lockedTo) ? -1 : data.decks.findIndex((d) => d.version === lockedTo && d.pool);
-  const locked = lockedAt < 0 ? null : lockedAt;
+  const [lockedTo, setLockedTo] = useState<Lock | null>(null);
   const [solved, setSolved] = useState<{ data: TraitData; model: Model; solution: Solution } | null>(null);
   const [saving, setBusy] = useState(false);
   /** Whether a version question comes first, decided once per answer. More exact scores that arrive later don't change what is being asked. */
@@ -83,21 +83,32 @@ export function TraitCompare({ start }: { start: TraitData }) {
     setOnly(trait);
     try { localStorage.setItem("traits.only", trait === null ? "" : TRAITS[trait]!.id); } catch { /* storage is off */ }
   }, []);
-  const lock = useCallback((version: number | null) => {
-    if (version !== null) {
-      const at = start.decks.findIndex((d) => d.version === version);
-      queueRef.current = queueRef.current.filter((q) => q.a.deck === at || q.b.deck === at);
-      setQueue(queueRef.current);
-    }
-    setLockedTo(version);
-    try { localStorage.setItem("traits.locked", String(version ?? "")); } catch { /* storage is off */ }
-  }, [start]);
+  const lock = useCallback((to: Lock | null) => {
+    setLockedTo(to);
+    try { localStorage.setItem("traits.locked", to ? `${to.kind}:${to.version}` : ""); } catch { /* storage is off */ }
+  }, []);
   useEffect(() => {
     try {
-      const v = Number(localStorage.getItem("traits.locked"));
-      if (start.decks.some((d) => d.version === v && d.pool && !start.excluded.includes(v))) lock(v);
+      const [kind, id] = (localStorage.getItem("traits.locked") ?? "").split(":");
+      const version = Number(id);
+      if (kind === "deck" && start.decks.some((d) => d.version === version && d.pool && !start.excluded.includes(version))) setLockedTo({ kind, version });
+      if (kind === "card" && start.versions[version]) setLockedTo({ kind, version });
     } catch { /* storage is off */ }
-  }, [lock, start]);
+  }, [start]);
+  /** The decks of which every comparison must involve one; null without a lock. */
+  const locked = useMemo(() => {
+    if (!lockedTo) return null;
+    const card = model.groups.get(lockedTo.version);
+    return model.pool.filter((i) => (lockedTo.kind === "deck" ? data.decks[i]!.version === lockedTo.version : data.decks[i]!.cards.some(([v]) => model.groups.get(v) === card)));
+  }, [lockedTo, data, model]);
+  const lockedRef = useRef(locked);
+  lockedRef.current = locked;
+  useEffect(() => {
+    const among = lockedRef.current;
+    if (!among) return;
+    queueRef.current = queueRef.current.filter((q) => among.includes(q.a.deck) || among.includes(q.b.deck));
+    setQueue(queueRef.current);
+  }, [lockedTo]);
   useEffect(() => {
     try {
       const i = traitIndex(localStorage.getItem("traits.only") ?? "");
@@ -180,7 +191,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const exclude = (deck: TraitDeck, excluded: boolean) => act(async () => {
     await post({ op: "exclude", deck: deck.version, excluded });
     if (excluded) {
-      if (deck.version === lockedTo) lock(null);
+      if (lockedTo?.kind === "deck" && deck.version === lockedTo.version) lock(null);
       const at = data.decks.indexOf(deck);
       queueRef.current = queueRef.current.filter((q) => q.a.deck !== at && q.b.deck !== at);
       setQueue(queueRef.current);
@@ -221,7 +232,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
         </div>
       </>
     );
-  } else if (!question) body = <p className="muted">{none ? `There are no more ${only === null ? "" : `${TRAITS[only]!.name} `}questions to ask${locked === null ? "" : " about the locked deck"}.` : "Choosing a question…"}</p>;
+  } else if (!question) body = <p className="muted">{none ? `There are no more ${only === null ? "" : `${TRAITS[only]!.name} `}questions to ask${lockedTo ? ` about the locked ${lockedTo.kind}` : ""}.` : "Choosing a question…"}</p>;
   else if (question.a.trait === question.b.trait) {
     const t = TRAITS[question.a.trait]!;
     // Versions that count as the same card for scoring are the same card here too.
@@ -276,7 +287,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
         <span className="muted small">{picks.length} {picks.length === 1 ? "comparison" : "comparisons"}{solved?.solution.conflict ? " · some conflict, so weights decide" : ""}</span>
         <button type="button" className="link" disabled={busy || (!picks.length && !linked)} onClick={undo}>Undo last</button>
       </div>
-      {locked !== null && <p className="tc-locked small">Every comparison includes <b>{data.decks[locked]!.name}</b>. <button type="button" className="link small" onClick={() => lock(null)}>Unlock</button></p>}
+      {lockedTo && <p className="tc-locked small">Every comparison includes {lockedTo.kind === "deck" ? <b>{data.decks.find((d) => d.version === lockedTo.version)!.name}</b> : <>a deck with <b>{data.versions[lockedTo.version]!.name}</b></>}. <button type="button" className="link small" onClick={() => lock(null)}>Unlock</button></p>}
       {error && <p className="error">{error}</p>}
       {body}
       {data.excluded.length > 0 && (
@@ -288,7 +299,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
         </section>
       )}
     </div>
-    <Scores data={data} solved={solved} locked={locked === null ? null : lockedTo} lock={lock} />
+    <Scores data={data} solved={solved} locked={lockedTo} lock={lock} />
     </div>
   );
 }
@@ -314,10 +325,18 @@ function DeckCards({ deck, data, points, shared }: { deck: TraitDeck; data: Trai
   );
 }
 
+function LockButton({ name, what, on, set }: { name: string; what: string; on: boolean; set: (on: boolean) => void }) {
+  return (
+    <button type="button" className="tc-lock" aria-pressed={on} aria-label={`Lock ${name}`} title={on ? `Stop including ${what} in every comparison` : `Include ${what} in every comparison`} onClick={() => set(!on)}>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d={on ? "M5 7V5a3 3 0 0 1 6 0v2" : "M5 7V4.5a3 3 0 0 1 5.8-1"} /></svg>
+    </button>
+  );
+}
+
 const pct = (x: number) => Math.round(100 * x);
 
 /** The present scores of decks or cards for one trait, beside the comparisons. */
-function Scores({ data, solved, locked, lock }: { data: TraitData; solved: { model: Model; solution: Solution } | null; locked: number | null; lock: (version: number | null) => void }) {
+function Scores({ data, solved, locked, lock }: { data: TraitData; solved: { model: Model; solution: Solution } | null; locked: Lock | null; lock: (to: Lock | null) => void }) {
   const [trait, setTrait] = useState(0);
   const [kind, setKind] = useState<"decks" | "cards">("decks");
   const [hideOld, setHideOld] = useState(true);
@@ -352,11 +371,9 @@ function Scores({ data, solved, locked, lock }: { data: TraitData; solved: { mod
     <aside className="tc-scores">
       {head}
       {kind === "decks" ? (
-        <div className="tc-list tc-decks">
+        <div className="tc-list tc-lines">
           {decks.map(({ d, x }) => <div key={d.version} className="tc-row">
-            <button type="button" className="tc-lock" aria-pressed={d.version === locked} aria-label={`Lock ${d.name}`} title={d.version === locked ? "Stop including this deck in every comparison" : "Include this deck in every comparison"} onClick={() => lock(d.version === locked ? null : d.version)}>
-              <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d={d.version === locked ? "M5 7V5a3 3 0 0 1 6 0v2" : "M5 7V4.5a3 3 0 0 1 5.8-1"} /></svg>
-            </button>
+            <LockButton name={d.name} what="this deck" on={locked?.kind === "deck" && locked.version === d.version} set={(on) => lock(on ? { kind: "deck", version: d.version } : null)} />
             <b>{pct(x)}</b><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link>
           </div>)}
           {!decks.length && <p className="muted small">None yet.</p>}
@@ -364,8 +381,11 @@ function Scores({ data, solved, locked, lock }: { data: TraitData; solved: { mod
       ) : (
         <>
           <label className="tc-old small"><input type="checkbox" checked={hideOld} onChange={(e) => setHideOld(e.target.checked)} /> Hide old cards{hidden > 0 && <span className="muted"> ({hidden} hidden)</span>}</label>
-          <HoverArea className="tc-list">
-            {cards.map(({ id, x, old }) => <div key={id} className="tc-row" data-name={data.versions[id]!.name} data-pic={data.versions[id]!.pic ?? ""}><b>{pct(x)}</b><span>{data.versions[id]!.name}{old && " (old)"}</span></div>)}
+          <HoverArea className="tc-list tc-lines">
+            {cards.map(({ id, x, old }) => <div key={id} className="tc-row" data-name={data.versions[id]!.name} data-pic={data.versions[id]!.pic ?? ""}>
+              <LockButton name={data.versions[id]!.name} what="a deck with this card" on={locked?.kind === "card" && model.groups.get(locked.version) === model.groups.get(id)} set={(on) => lock(on ? { kind: "card", version: id } : null)} />
+              <b>{pct(x)}</b><span>{data.versions[id]!.name}{old && " (old)"}</span>
+            </div>)}
             {!cards.length && <p className="muted small">None yet.</p>}
           </HoverArea>
         </>

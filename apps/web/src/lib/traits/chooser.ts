@@ -38,8 +38,8 @@ export interface ChooserInput {
   highBonus?: number;
   /** Ask only which of two decks is higher for this trait. */
   only?: number | null;
-  /** Ask only questions that involve this deck. */
-  locked?: number | null;
+  /** Ask only questions that involve one of these decks. */
+  locked?: readonly number[] | null;
   /** Traits that may be compared with each other. */
   crossTraits: readonly number[];
   picks: readonly SolverPick[];
@@ -58,7 +58,8 @@ export interface ChooserInput {
 export async function chooseQuestion(inp: ChooserInput): Promise<Question | null> {
   const { decks, pool, picks, solution, crossTraits } = inp;
   const rnd = inp.random ?? Math.random;
-  if (pool.length < 2) return null;
+  const locked = inp.locked ?? null;
+  if (pool.length < 2 || locked?.length === 0) return null;
   const at = (s: { trait: number; deck: number }) => scaled(solution.raw[s.trait]![s.deck]!, solution.top[s.trait]!);
 
   // How many decks play each card: a comparison about widely played cards moves more decks.
@@ -104,14 +105,13 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     found.push({ q, v: guess(q) });
   };
   const only = inp.only ?? null;
-  const locked = inp.locked ?? null;
   for (let t = 0; t < inp.traitCount; t++) if (only === null || only === t) for (let i = 0; i < (only === null ? 500 : 2500); i++) {
-    const a = locked ?? pick(pool);
+    const a = pick(locked ?? pool);
     const b = pick(pool);
     if (a !== b) consider({ a: { trait: t, deck: a }, b: { trait: t, deck: b } });
   }
   if (only === null && crossTraits.length > 1) for (let i = 0; i < 500; i++) {
-    const deck = locked ?? pick(pool);
+    const deck = pick(locked ?? pool);
     const t = pick(crossTraits);
     const u = pick(crossTraits);
     if (t !== u) consider({ a: { trait: t, deck }, b: { trait: u, deck } });

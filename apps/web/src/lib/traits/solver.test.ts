@@ -57,13 +57,13 @@ describe("trait solver", () => {
     expect(s.weights[0]![1]!).toBeGreaterThan(0.9);
     expect(s.weights[1]![1]!).toBeLessThan(0.2 * s.weights[1]![2]!);
   });
-  it("asks only about the locked deck", async () => {
+  it("asks only about the locked decks", async () => {
     const picks = [pick(0, 1), pick(1, 2)];
     const solution = solve(decks, 5, 2, picks);
     const skip = new Set<string>();
     for (let i = 0; i < 4; i++) {
-      const q = await chooseQuestion({ decks, cardCount: 5, traitCount: 2, pool: [0, 1, 2, 3], legal: decks.map(() => true), starred: decks.map(() => false), crossTraits: [0, 1], picks, solution, skip, locked: 3 });
-      expect([q!.a.deck, q!.b.deck]).toContain(3);
+      const q = await chooseQuestion({ decks, cardCount: 5, traitCount: 2, pool: [0, 1, 2, 3], legal: decks.map(() => true), starred: decks.map(() => false), crossTraits: [0, 1], picks, solution, skip, locked: [2, 3] });
+      expect(q!.a.deck > 1 || q!.b.deck > 1).toBe(true);
       skip.add([q!.a, q!.b].map((x) => `${x.trait}:${x.deck}`).sort().join("|"));
     }
   });

@@ -342,11 +342,12 @@ function Scores({ data, solved, locked, lock }: { data: TraitData; solved: { mod
     <aside className="tc-scores">
       {head}
       {kind === "decks" ? (
-        <div className="tc-list">
-          {decks.map(({ d, x }) => <div key={d.version} className="tc-row"><b>{pct(x)}</b><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link>
+        <div className="tc-list tc-decks">
+          {decks.map(({ d, x }) => <div key={d.version} className="tc-row">
             <button type="button" className="tc-lock" aria-pressed={d.version === locked} aria-label={`Lock ${d.name}`} title={d.version === locked ? "Stop including this deck in every comparison" : "Include this deck in every comparison"} onClick={() => lock(d.version === locked ? null : d.version)}>
               <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d={d.version === locked ? "M5 7V5a3 3 0 0 1 6 0v2" : "M5 7V4.5a3 3 0 0 1 5.8-1"} /></svg>
             </button>
+            <b>{pct(x)}</b><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link>
           </div>)}
           {!decks.length && <p className="muted small">None yet.</p>}
         </div>

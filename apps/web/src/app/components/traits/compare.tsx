@@ -222,6 +222,8 @@ export function TraitCompare({ start }: { start: TraitData }) {
             <figure key={v.no}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {v.pic ? <img src={v.pic} alt={v.name} /> : <div className="nopic">{v.name}</div>}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {a.back !== b.back && (v.pic2 ? <img src={v.pic2} alt={`Back of ${v.name}`} /> : <div className="nopic">No back on record</div>)}
               <figcaption className="muted small">From {v.from}</figcaption>
             </figure>
           ))}

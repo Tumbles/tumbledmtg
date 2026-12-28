@@ -77,9 +77,24 @@ const normText = (t: string) =>
     .replace(/\bcreature (tokens?)\b/g, "$1")
     .replace(/\bto cast\b/g, " ")
     .replace(/\belected\b/g, "chosen")
-    .replace(/(^|\s)[-\u2013\u2014\u2022]+(?=\s|$)/g, " ")
+    .replace(/['\u2018\u2019]/g, "")
+    .replace(/(^|\s)[-*\u2013\u2014\u2022]+(?=\s|$)/g, " ")
+    // "Escape-W" is "Escape\u2014W"; the minus in "-1/-1" follows a space or a slash.
+    .replace(/(?<=\p{L})-(?=[\p{L}\p{N}{])|(?<=\p{N})-(?=[\p{L}{])/gu, " ")
     .replace(/[^\p{L}\p{N}+\-/*{}]+/gu, " ")
     .trim();
+
+const backFields = ({ backFace: b }: SiteCard) =>
+  b && {
+    cost: b.cost,
+    typeLine: b.typeLine.toLowerCase().replace(/\s+/g, " ").trim(),
+    power: b.power,
+    toughness: b.toughness,
+    text: normText(b.text),
+  };
+
+/** functionalKey of the back alone; "" for a card without one. */
+export const backKey = (c: SiteCard): string => (c.backFace ? stable(backFields(c)) : "");
 
 /** Like gameHash, but ignores reminder text in brackets or parentheses, case, spacing and punctuation. */
 export function functionalKey(c: SiteCard): string {
@@ -91,12 +106,6 @@ export function functionalKey(c: SiteCard): string {
     toughness: f.toughness,
     text: normText(f.text),
     layout: f.layout,
-    backFace: f.backFace && {
-      cost: f.backFace.cost,
-      typeLine: f.backFace.typeLine.toLowerCase().replace(/\s+/g, " ").trim(),
-      power: f.backFace.power,
-      toughness: f.backFace.toughness,
-      text: normText(f.backFace.text),
-    },
+    backFace: backFields(c),
   });
 }

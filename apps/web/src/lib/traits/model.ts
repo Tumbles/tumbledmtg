@@ -10,6 +10,8 @@ export interface VersionInfo {
   cost: string;
   pic: string | null;
   pic2: string | null;
+  /** Rules of the back face, to tell whether two versions differ there; "" without one. */
+  back: string;
   land: boolean;
   from: string;
 }

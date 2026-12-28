@@ -18,9 +18,9 @@
 .tc-cards .line { display: flex; gap: 8px; align-items: center; padding: 1px 0; }
 .tc-cards .n { width: 22px; text-align: right; color: var(--muted); flex: none; }
 .tc-cards .name { flex: 1; min-width: 0; }
-.tc-versions { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; }
-.tc-versions figure { margin: 0; text-align: center; }
-.tc-versions img, .tc-versions .nopic { max-width: min(300px, 42vw); border-radius: 12px; }
+.tc-versions { display: flex; gap: 24px; justify-content: center; }
+.tc-versions figure { margin: 0; text-align: center; width: min(300px, 42vw); }
+.tc-versions img, .tc-versions .nopic { width: 100%; margin-bottom: 8px; border-radius: 12px; }
 .tc-row { display: flex; gap: 10px; padding: 1px 0; }
 .tc-row b { width: 32px; text-align: right; flex: none; }
 @media (max-width: 600px) {

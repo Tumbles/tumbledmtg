@@ -1,5 +1,5 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
-import { functionalKey } from "@tbld/cards/versioning";
+import { backKey, functionalKey } from "@tbld/cards/versioning";
 import type { StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
 import { card, cardVersion, deck, deckVersion, legacyUser, traitExclusion, traitPick, traitResult, traitVersionLink, user } from "@/db/schema";
@@ -66,6 +66,7 @@ export async function traitData(db: Db): Promise<TraitData> {
     versions[v.id] = {
       card: v.card, no: v.no, cls: classOf.get(key)!, name: v.data.name, cost: v.data.cost, from: v.from,
       pic: cardPictureUrl(v.data.picture) ?? null, pic2: back && back !== v.data.picture ? (cardPictureUrl(back) ?? null) : null,
+      back: backKey(v.data),
       land: /\bland\b/i.test(v.data.typeLine.split("//")[0]!),
     };
   }

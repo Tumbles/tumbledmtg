@@ -305,7 +305,7 @@ function DeckCards({ deck, data, points, shared }: { deck: TraitDeck; data: Trai
           <div className="cat">{i ? "Lands" : "Spells"} ({list.reduce((n, r) => n + r.count, 0)})</div>
           {list.map((r) => (
             <div key={r.id} className={shared?.(r.id) ? "line shared" : "line"} data-name={r.v.name} data-pic={r.v.pic ?? ""} data-pic2={r.v.pic2 ?? undefined}>
-              <span className="n">{r.count}</span><span className="name">{r.v.name}</span><Mana cost={r.v.cost} />
+              <span className="n">{r.count}</span><span className="name">{r.v.name}</span><Mana cost={r.v.cost} /><b className="pts">{points(r.id) || ""}</b>
             </div>
           ))}
         </div>

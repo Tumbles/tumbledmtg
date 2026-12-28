@@ -78,6 +78,13 @@ describe("trait solver", () => {
       skip.add([q!.a, q!.b].map((x) => `${x.trait}:${x.deck}`).sort().join("|"));
     }
   });
+  it("isn't asked about copies of two decks that were just compared", async () => {
+    // Decks 0 to 2 are nearly the same, and so are 3 to 5; 6 and 7 are something else.
+    const many = [deck(0, 1, 2, 3), deck(0, 1, 2, 3, 8), deck(0, 1, 2, 3, 9), deck(4, 5, 6, 7), deck(4, 5, 6, 7, 10), deck(4, 5, 6, 7, 11), deck(12, 13, 14, 15), deck(16, 17, 18, 19)];
+    const picks = [pick(0, 3)];
+    const q = await chooseQuestion({ decks: many, cardCount: 20, traitCount: 1, pool: many.map((_, i) => i), legal: many.map(() => true), starred: many.map(() => false), crossTraits: [], picks, solution: solve(many, 20, 1, picks), skip: new Set(["0:0|0:3"]) });
+    expect(Math.max(q!.a.deck, q!.b.deck)).toBeGreaterThan(5);
+  });
   it("puts one trait above another for the same deck", () => {
     const cross: SolverPick = { weight: 1, hi: { trait: 1, deck: 1 }, lo: { trait: 0, deck: 1 } };
     const picks = [pick(0, 1), pick(1, 2), pick(3, 1, 1, 1), cross];

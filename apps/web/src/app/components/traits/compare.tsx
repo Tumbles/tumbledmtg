@@ -124,7 +124,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
     run.current++;
     setNone(false);
     if (run.current > 1) thorough.current?.postMessage({ run: run.current, model, skip: [], want: 0, only: null, locked: null, thorough: true } satisfies ToWorker);
-    worker.current?.postMessage({ run: run.current, model, skip: [...asked, ...waiting], want: Math.max(0, 3 - waiting.length), only, locked } satisfies ToWorker);
+    worker.current?.postMessage({ run: run.current, model, skip: [...asked, ...waiting], want: waiting.length ? 0 : 1, only, locked } satisfies ToWorker);
   }, [data, model, only, locked]);
 
   const act = useCallback(async (fn: () => Promise<void>) => {

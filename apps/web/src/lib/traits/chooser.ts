@@ -52,9 +52,60 @@ export interface ChooserInput {
   stop?: () => Promise<boolean>;
 }
 
+/** How much of a question the earlier ones leave open: 1 when it has nothing to do with them, near 0 when they settle it, such as
+ * the same comparison between two other copies of the decks. Only what was asked counts, not the answers. */
+function openness(decks: readonly SolverDeck[], cardCount: number, traitCount: number, asked: readonly Question[]): (q: Question) => number {
+  const row = (q: Question) => {
+    const m = new Map<number, number>();
+    for (const [side, sign] of [[q.a, 1], [q.b, -1]] as const) {
+      const d = decks[side.deck]!;
+      d.cards.forEach((c, i) => m.set(side.trait * cardCount + c, (m.get(side.trait * cardCount + c) ?? 0) + sign * d.amounts[i]!));
+    }
+    return [...m].filter(([, v]) => Math.abs(v) > 1e-12);
+  };
+  const dense = new Float64Array(cardCount * traitCount);
+  const rows = asked.map(row);
+  const n = rows.length;
+  const dots = (r: [number, number][]) => {
+    for (const [f, v] of r) dense[f] = v;
+    const out = Float64Array.from(rows, (x) => { let t = 0; for (const [f, v] of x) t += v * dense[f]!; return t; });
+    for (const [f] of r) dense[f] = 0;
+    return out;
+  };
+  // Cholesky factor of the products of all asked questions with each other.
+  const L: Float64Array[] = [];
+  const solveL = (k: Float64Array, upTo: number) => {
+    const z = new Float64Array(upTo);
+    for (let i = 0; i < upTo; i++) {
+      let t = k[i]!;
+      const l = L[i]!;
+      for (let j = 0; j < i; j++) t -= l[j]! * z[j]!;
+      z[i] = t / l[i]!;
+    }
+    return z;
+  };
+  for (let i = 0; i < n; i++) {
+    const k = dots(rows[i]!);
+    const z = solveL(k, i);
+    const l = new Float64Array(i + 1);
+    l.set(z);
+    l[i] = Math.sqrt(Math.max(1e-9, k[i]! + DOUBT - z.reduce((a, b) => a + b * b, 0)));
+    L.push(l);
+  }
+  return (q) => {
+    const r = row(q);
+    const size = r.reduce((a, [, v]) => a + v * v, 0);
+    if (size < 1e-9) return 0;
+    return Math.max(0, 1 - solveL(dots(r), n).reduce((a, b) => a + b * b, 0) / size) * size / (size + DOUBT);
+  };
+}
+
+/** How far one answer is from settling its own question; a question's own size is the sum of its squared differences in cards, about 20. */
+const DOUBT = 5;
+
 /**
  * The question expected to move the scores the most: for each answer, how far every deck's scores would move, weighed by how
- * likely that answer looks now. A quick estimate picks the best candidates out of thousands; those are solved for real.
+ * likely that answer looks now, and by how much the earlier questions leave open. A quick estimate picks the best candidates out of thousands; those are solved for real.
  */
 export async function chooseQuestion(inp: ChooserInput): Promise<Question | null> {
   const { decks, pool, picks, solution, crossTraits } = inp;
@@ -89,8 +140,9 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     const high = 1 + (inp.highBonus ?? HIGH_BONUS) * Math.max(at(q.a), at(q.b));
     return high * each(q.a.deck) * (q.a.deck === q.b.deck ? 1 : each(q.b.deck));
   };
-  const guess = (q: Question) => {
-    const gap = Math.abs(at(q.a) - at(q.b));
+  const left = openness(decks, inp.cardCount, inp.traitCount, picks.map((p) => ({ a: p.hi, b: p.lo })));
+  const guess = (q: Question, open: number) => {
+    const gap = Math.abs(at(q.a) - at(q.b)) / Math.sqrt(open + 0.01);
     const step = 0.1;
     const wrong = 1 - chance(gap);
     const fresh = 1 / (1 + (seen.get(`${q.a.trait}:${q.a.deck}`) ?? 0)) + 1 / (1 + (seen.get(`${q.b.trait}:${q.b.deck}`) ?? 0));
@@ -98,12 +150,13 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
   };
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)]!;
   const tried = new Set<string>(inp.skip);
-  const found: { q: Question; v: number }[] = [];
+  const found: { q: Question; v: number; open: number }[] = [];
   const consider = (q: Question) => {
     const k = questionKey(q);
     if (tried.has(k)) return;
     tried.add(k);
-    found.push({ q, v: guess(q) });
+    const open = left(q);
+    found.push({ q, open, v: guess(q, open) * open });
   };
   const only = inp.only ?? null;
   for (let t = 0; t < inp.traitCount; t++) if (only === null || only === t) for (let i = 0; i < (only === null ? 500 : 2500); i++) {
@@ -136,10 +189,10 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
   };
   let best: Question | null = null;
   let most = -1;
-  for (const { q } of short) {
+  for (const { q, open } of short) {
     if (await inp.stop?.()) return null;
-    const p = chance(at(q.a) - at(q.b));
-    const v = (p * change(q.a, q.b) + (1 - p) * change(q.b, q.a)) * lean(q);
+    const p = chance((at(q.a) - at(q.b)) / Math.sqrt(open + 0.01));
+    const v = (p * change(q.a, q.b) + (1 - p) * change(q.b, q.a)) * lean(q) * open;
     if (v > most) { most = v; best = q; }
   }
   return best;

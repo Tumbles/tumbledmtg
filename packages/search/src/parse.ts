@@ -1,7 +1,7 @@
 import type { FieldKey, Node, Op, OrderKey, ParsedQuery } from "./ast";
 
 const KEYS: Record<string, FieldKey | "order" | "dir"> = {
-  name: "name", n: "name", title: "name",
+  name: "name", n: "name", card: "name", title: "title",
   o: "text", oracle: "text", text: "text",
   t: "type", type: "type",
   c: "color", color: "color", colour: "color",

@@ -37,18 +37,19 @@ function numberOf(value: string, c: IndexedCard): number | null {
   return toNumber(value);
 }
 
-export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = new Set()): Compiled {
+/** `deckTitle` is given by the deck search, where title: means the deck's title; card searches leave it out and title: means the card's name. */
+export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = new Set(), deckTitle?: () => string): Compiled {
   switch (node.type) {
     case "and": {
-      const kids = node.children.map((n) => compile(n, warn, allTags));
+      const kids = node.children.map((n) => compile(n, warn, allTags, deckTitle));
       return (c) => kids.every((k) => k(c));
     }
     case "or": {
-      const kids = node.children.map((n) => compile(n, warn, allTags));
+      const kids = node.children.map((n) => compile(n, warn, allTags, deckTitle));
       return (c) => kids.some((k) => k(c));
     }
     case "not": {
-      const kid = compile(node.child, warn, allTags);
+      const kid = compile(node.child, warn, allTags, deckTitle);
       return (c) => !kid(c);
     }
     case "word":
@@ -58,7 +59,7 @@ export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = n
       return (c) => c.names.includes(v);
     }
     case "term":
-      return compileTerm(node, warn, allTags);
+      return compileTerm(node, warn, allTags, deckTitle);
   }
 }
 
@@ -68,13 +69,22 @@ function textMatch(values: string[]): Compiled {
   return (c) => needles.every((n) => c.textLc.includes(n.replaceAll("~", c.nameLc)));
 }
 
-function compileTerm(node: Extract<Node, { type: "term" }>, warn: Warn, allTags: ReadonlySet<string>): Compiled {
+function compileTerm(node: Extract<Node, { type: "term" }>, warn: Warn, allTags: ReadonlySet<string>, deckTitle?: () => string): Compiled {
   const { key, op, value } = node;
   const ignore = (why: string): Compiled => {
     warn(why);
     return () => true;
   };
   switch (key) {
+    case "title":
+      if (deckTitle) {
+        const v = value.toLowerCase();
+        if (op === ":") return () => deckTitle().toLowerCase().includes(v);
+        if (op === "=") return () => deckTitle().toLowerCase() === v;
+        if (op === "!=") return () => deckTitle().toLowerCase() !== v;
+        return ignore(`title does not support "${op}"`);
+      }
+    // Without a deck, title: is another way to write name:
     case "name": {
       const v = value.toLowerCase();
       if (op === ":") return (c) => c.names.some((n) => n.includes(v));

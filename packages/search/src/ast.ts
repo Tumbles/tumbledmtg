@@ -1,6 +1,6 @@
 export type Op = ":" | "=" | "!=" | "<" | "<=" | ">" | ">=";
 
-export type FieldKey = "name" | "text" | "type" | "color" | "mv" | "pow" | "tou" | "rarity" | "is";
+export type FieldKey = "name" | "title" | "text" | "type" | "color" | "mv" | "pow" | "tou" | "rarity" | "is";
 
 export type Node =
   | { type: "and"; children: Node[] }

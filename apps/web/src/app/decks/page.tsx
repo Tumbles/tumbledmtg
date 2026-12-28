@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FORMATS, getFormat } from "@tbld/rules";
-import { search } from "@tbld/search";
+import { searchDecks } from "@tbld/search";
 import { CollapsibleSection } from "../components/decks/collapsible-section";
 import { LocalDecks } from "../components/decks/local-decks";
 import { getDb } from "@/db";
@@ -57,11 +57,8 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
   const mine = me ? await listMyDecks(db, me.id).catch(() => []) : [];
   let pub = await listPublicDecks(db, format in FORMATS ? format : undefined).catch(() => [] as DeckSummary[]);
   if (minStars) pub = pub.filter((d) => d.stars >= minStars);
-  const r = q.trim() ? search(getPool().index, q) : null;
-  if (r) {
-    const names = new Set(r.cards.map((c) => c.name));
-    pub = pub.filter((d) => d.entries.some((e) => e.section !== "maybe" && names.has(e.name)));
-  }
+  const r = q.trim() ? searchDecks(getPool().index, q, pub, (d) => ({ title: d.name, cards: d.entries.filter((e) => e.section !== "maybe").map((e) => e.name) })) : null;
+  if (r) pub = r.decks;
 
   return (
     <>
@@ -77,7 +74,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
       )}
       <h2>Published decklists</h2>
       <form className="searchbar" action="/decks" method="get" role="search">
-        <input type="search" name="q" defaultValue={q} placeholder="Decks that play a card, e.g. t:dragon" aria-label="Search decks by card" />
+        <input type="search" name="q" defaultValue={q} placeholder="Decks that play a card, e.g. t:dragon, card:bolt, title:myr" aria-label="Search decks by card or title" />
         {format && <input type="hidden" name="format" value={format} />}
         {minStars > 0 && <input type="hidden" name="stars" value={minStars} />}
         <button type="submit">Search</button>

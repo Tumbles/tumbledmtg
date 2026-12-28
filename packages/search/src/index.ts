@@ -1,5 +1,5 @@
 import type { SiteCard } from "@tbld/cards";
-import type { ParsedQuery } from "./ast";
+import type { Node, ParsedQuery } from "./ast";
 import { compile } from "./evaluate";
 import { indexCard, type IndexedCard } from "./index-cards";
 import { comparator } from "./order";
@@ -39,4 +39,37 @@ export function search(index: SearchIndex, query: string, also?: string): Search
     .sort(comparator(parsed.order, parsed.dir))
     .map((e) => e.card);
   return { cards, warnings, parsed };
+}
+
+/** True when the query asks nothing about cards, only about deck titles. */
+function onlyTitles(node: Node): boolean {
+  if (node.type === "and" || node.type === "or") return node.children.every(onlyTitles);
+  if (node.type === "not") return onlyTitles(node.child);
+  return node.type === "term" && node.key === "title";
+}
+
+/**
+ * The decks page's search: title: matches the deck's title, and the other terms must all fit one card in the deck.
+ * A query of title: terms alone also finds decks with no cards in the pool.
+ */
+export function searchDecks<D>(index: SearchIndex, query: string, decks: readonly D[], read: (deck: D) => { title: string; cards: readonly string[] }): { decks: D[]; warnings: string[] } {
+  const parsed = parseQuery(query);
+  const warnings = [...parsed.warnings];
+  const root = parsed.root;
+  if (!root) return { decks: [...decks], warnings };
+  let title = "";
+  const test = compile(root, (m) => warnings.push(m), index.allTags, () => title);
+  const byName = new Map(index.entries.map((e) => [e.card.name, e]));
+  // A title-only test never looks at the card it is given
+  const noCard = onlyTitles(root) ? index.entries[0] : undefined;
+  const found = decks.filter((d) => {
+    const deck = read(d);
+    title = deck.title;
+    if (noCard) return test(noCard);
+    return deck.cards.some((name) => {
+      const card = byName.get(name);
+      return card !== undefined && test(card);
+    });
+  });
+  return { decks: found, warnings };
 }

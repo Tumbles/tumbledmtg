@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cardsFileSchema } from "@tbld/cards";
 import fixture from "@tbld/cards/fixture";
-import { buildIndex, parseQuery, search } from "./index";
+import { buildIndex, parseQuery, search, searchDecks } from "./index";
 
 const index = buildIndex(cardsFileSchema.parse(fixture).cards);
 const names = (q: string) => search(index, q).cards.map((c) => c.name);
@@ -153,5 +153,23 @@ describe("five-colour lands", () => {
   it("are playable in every colour", () => {
     expect(n("c<=g")).toEqual(["Any Land"]);
     expect(n("c<=wu")).toEqual(["Duo Land", "Any Land"]);
+  });
+});
+
+describe("deck search", () => {
+  const decks = [
+    { title: "Giant Stompy", cards: ["Test Giant", "Test Elf"] },
+    { title: "Blue Skies", cards: ["Test Angel"] },
+    { title: "Empty giant", cards: [] },
+  ];
+  const titles = (q: string) => searchDecks(index, q, decks, (d) => d).decks.map((d) => d.title);
+  it("title: matches the deck title and combines with card terms", () => {
+    expect(titles("title:GIANT")).toEqual(["Giant Stompy", "Empty giant"]);
+    expect(titles('title:"blue sk"')).toEqual(["Blue Skies"]);
+    expect(titles("-title:giant")).toEqual(["Blue Skies"]);
+    expect(titles("title:giant t:elf")).toEqual(["Giant Stompy"]);
+    expect(titles("title:skies or t:elf")).toEqual(["Giant Stompy", "Blue Skies"]);
+    expect(titles("name:angel")).toEqual(["Blue Skies"]);
+    expect(titles("card:angel")).toEqual(["Blue Skies"]);
   });
 });

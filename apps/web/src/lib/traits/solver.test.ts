@@ -92,6 +92,13 @@ describe("trait solver", () => {
     const q = await chooseQuestion({ decks: row, cardCount: 18, traitCount: 1, pool: row.map((_, i) => i), legal: row.map(() => true), starred: row.map(() => false), crossTraits: [], picks, solution: solve(row, 18, 1, picks), skip: new Set(["0:5|0:6", "0:5|0:7", "0:5|0:8"]), only: 0, locked: [5] });
     expect([q!.a.deck, q!.b.deck].find((x) => x !== 5)!).toBeLessThan(5);
   });
+  it("has no question left about a locked deck that nothing can move", async () => {
+    // Deck 1 beat 2 and lost to 0, and 3 plays the same cards as 2.
+    const row = [deck(0), deck(1), deck(2), deck(2)];
+    const picks = [...Array.from({ length: 8 }, () => pick(1, 2)), ...Array.from({ length: 8 }, () => pick(1, 3)), pick(0, 1)];
+    const q = await chooseQuestion({ decks: row, cardCount: 3, traitCount: 1, pool: [0, 1, 2, 3], legal: row.map(() => true), starred: row.map(() => false), crossTraits: [], picks, solution: solve(row, 3, 1, picks), skip: new Set(["0:0|0:1", "0:1|0:2", "0:1|0:3"]), only: 0, locked: [1] });
+    expect(q).toBeNull();
+  });
   it("puts one trait above another for the same deck", () => {
     const cross: SolverPick = { weight: 1, hi: { trait: 1, deck: 1 }, lo: { trait: 0, deck: 1 } };
     const picks = [pick(0, 1), pick(1, 2), pick(3, 1, 1, 1), cross];

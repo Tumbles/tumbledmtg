@@ -50,11 +50,11 @@ export interface ChooserInput {
 }
 
 /**
- * How likely the first side of a question is to be the higher one. Fitted to 382 of Brett's answers, each predicted from those
+ * How likely the first side of a question is to be the higher one. Fitted to 589 of Brett's answers, each predicted from those
  * before it. A score alone says little, because the solver never gives more than the answers call for: a side that has only won so
  * far often belongs much higher, and a side that keeps losing rarely beats anything above it. What counts:
  * the gap between the scores (hardly more for a large gap than for a medium one), the share of comparisons each side won, and
- * whether a side already lost to, or beat, something the other one's score is above or below.
+ * how far above something a side lost to, or below something it beat, the other side scores. The more a side has won, the more the last counts.
  */
 function beliefs(at: (s: Question["a"]) => number, picks: readonly SolverPick[]): (q: Question) => number {
   type Record = { won: number; lost: number; beat: number; lostTo: number };
@@ -76,8 +76,9 @@ function beliefs(at: (s: Question["a"]) => number, picks: readonly SolverPick[])
     const [a, b] = [of(q.a), of(q.b)];
     const [x, y] = [at(q.a), at(q.b)];
     const gap = x - y;
-    return 1 / (1 + Math.exp(-(0.58 * (gap / (Math.abs(gap) + 0.1)) + 2.06 * (share(a) - share(b))
-      + 1.55 * (Number(b.lostTo <= x) - Number(a.lostTo <= y)) + 0.42 * (Number(a.beat >= y) - Number(b.beat >= x)))));
+    const by = (d: number) => (d > 0 ? d / (d + 0.05) : 0);
+    return 1 / (1 + Math.exp(-(0.58 * (gap / (Math.abs(gap) + 0.1)) + 2.01 * (share(a) - share(b))
+      + 1.19 * (by(x - b.lostTo) - by(y - a.lostTo)) + 0.63 * (by(a.beat - y) * Math.log1p(a.won) - by(b.beat - x) * Math.log1p(b.won)))));
   };
 }
 
@@ -132,16 +133,22 @@ function openness(decks: readonly SolverDeck[], cardCount: number, traitCount: n
 /** How far one answer is from settling its own question; a question's own size is the sum of its squared differences in cards, about 20. */
 const DOUBT = 5;
 
+/** With one deck locked, a question must be expected to move that deck's score by at least this much; otherwise the deck is settled. */
+const LEAST_MOVE = 0.01;
+
 /**
  * The question expected to move the scores the most: for each answer, how far every deck's scores would move, weighed by how
  * likely that answer looks now, and by how much the earlier questions leave open. A
  * question whose answer looks certain counts for less still, since a very unlikely answer would move the scores enormously. A quick estimate picks the best candidates out of thousands; those are solved for real.
+ * With one deck locked, only how far that deck's own score would move counts, and there is no question once that is next to nothing.
  */
 export async function chooseQuestion(inp: ChooserInput): Promise<Question | null> {
   const { decks, pool, picks, solution, crossTraits } = inp;
   const rnd = inp.random ?? Math.random;
   const locked = inp.locked ?? null;
   if (pool.length < 2 || locked?.length === 0) return null;
+  /** The one deck all questions are about. */
+  const own = locked?.length === 1 ? locked[0]! : null;
   const at = (s: { trait: number; deck: number }) => scaled(solution.raw[s.trait]![s.deck]!, solution.top[s.trait]!);
 
   // How many decks play each card: a comparison about widely played cards moves more decks.
@@ -177,6 +184,7 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     const step = 0.1;
     const pa = first(q);
     const wrong = at(q.a) >= at(q.b) ? 1 - pa : pa;
+    if (own !== null) return wrong * (gap + 0.05);
     const fresh = 1 / (1 + (seen.get(`${q.a.trait}:${q.a.deck}`) ?? 0)) + 1 / (1 + (seen.get(`${q.b.trait}:${q.b.deck}`) ?? 0));
     return (wrong * (gap + step) + (1 - wrong) * Math.max(0, step - gap)) * reach(q) * (0.5 + fresh) * lean(q) * 4 * wrong * (1 - wrong);
   };
@@ -188,7 +196,7 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     if (tried.has(k)) return;
     tried.add(k);
     const open = left(q);
-    found.push({ q, open, v: guess(q) * open });
+    found.push({ q, open, v: own === null ? guess(q) * open : guess(q) });
   };
   const only = inp.only ?? null;
   for (let t = 0; t < inp.traitCount; t++) if (only === null || only === t) for (let i = 0; i < (only === null ? 500 : 2500); i++) {
@@ -215,6 +223,7 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
   const before = solution.raw.map((r, t) => pool.map((d) => scaled(r[d]!, solution.top[t]!)));
   const change = (hi: Question["a"], lo: Question["a"]) => {
     const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, base: solution.base, sweeps: 60, rounds: 0, conflict: solution.conflict, costs: solution.costs, floor: inp.floor });
+    if (own !== null) return [...new Set([hi.trait, lo.trait])].reduce((n, t) => n + Math.abs(scaled(s.raw[t]![own]!, s.top[t]!) - at({ trait: t, deck: own })), 0);
     let sum = 0;
     for (let t = 0; t < inp.traitCount; t++) pool.forEach((d, i) => { sum += Math.abs(scaled(s.raw[t]![d]!, s.top[t]!) - before[t]![i]!); });
     return sum;
@@ -224,7 +233,9 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
   for (const { q, open } of short) {
     if (await inp.stop?.()) return null;
     const p = first(q);
-    const v = (p * change(q.a, q.b) + (1 - p) * change(q.b, q.a)) * lean(q) * open * 4 * p * (1 - p);
+    const moved = p * change(q.a, q.b) + (1 - p) * change(q.b, q.a);
+    if (own !== null && moved < LEAST_MOVE) continue;
+    const v = own === null ? moved * lean(q) * open * 4 * p * (1 - p) : moved;
     if (v > most) { most = v; best = q; }
   }
   return best;

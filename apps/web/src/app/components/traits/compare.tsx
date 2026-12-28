@@ -247,8 +247,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
         )}
       </>
     );
-  } else if (!question && none && lockedTo?.kind === "deck") body = <p className="muted">This deck's {only === null ? "scores are" : `${TRAITS[only]!.name} score is`} settled for now. No other comparison is likely to move {only === null ? "them" : "it"}. Unlock the deck or lock another one to go on.</p>;
-  else if (!question) body = <p className="muted">{none ? `There are no more ${only === null ? "" : `${TRAITS[only]!.name} `}questions to ask${lockedTo ? ` about the locked ${lockedTo.kind}` : ""}.` : "Choosing a question…"}</p>;
+  } else if (!question) body = <p className="muted">{none ? `There are no more ${only === null ? "" : `${TRAITS[only]!.name} `}questions to ask${lockedTo ? ` about the locked ${lockedTo.kind}` : ""}.` : "Choosing a question…"}</p>;
   else if (question.a.trait === question.b.trait) {
     const t = TRAITS[question.a.trait]!;
     // Versions that count as the same card for scoring are the same card here too.

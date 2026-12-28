@@ -133,14 +133,11 @@ function openness(decks: readonly SolverDeck[], cardCount: number, traitCount: n
 /** How far one answer is from settling its own question; a question's own size is the sum of its squared differences in cards, about 20. */
 const DOUBT = 5;
 
-/** With one deck locked, a question must be expected to move that deck's score by at least this much; otherwise the deck is settled. */
-const LEAST_MOVE = 0.01;
-
 /**
  * The question expected to move the scores the most: for each answer, how far every deck's scores would move, weighed by how
  * likely that answer looks now, and by how much the earlier questions leave open. A
  * question whose answer looks certain counts for less still, since a very unlikely answer would move the scores enormously. A quick estimate picks the best candidates out of thousands; those are solved for real.
- * With one deck locked, only how far that deck's own score would move counts, and there is no question once that is next to nothing.
+ * With one deck locked, only how far that deck's own score would move counts, however little that is.
  */
 export async function chooseQuestion(inp: ChooserInput): Promise<Question | null> {
   const { decks, pool, picks, solution, crossTraits } = inp;
@@ -234,7 +231,6 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     if (await inp.stop?.()) return null;
     const p = first(q);
     const moved = p * change(q.a, q.b) + (1 - p) * change(q.b, q.a);
-    if (own !== null && moved < LEAST_MOVE) continue;
     const v = own === null ? moved * lean(q) * open * 4 * p * (1 - p) : moved;
     if (v > most) { most = v; best = q; }
   }

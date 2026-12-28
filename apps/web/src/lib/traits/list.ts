@@ -4,7 +4,6 @@ export const TRAITS = [
   { id: "aggro", name: "Aggro", color: "#ef8a34" },
   { id: "control", name: "Control", color: "#3d6fe0" },
   { id: "midrange", name: "Midrange", color: "#2f8f4e" },
-  { id: "tempo", name: "Tempo", color: "#e0c341" },
   { id: "theme", name: "Theme", color: null },
 ] as const;
 export const WEIGHTS = [10, 2, 1, 0.1] as const;

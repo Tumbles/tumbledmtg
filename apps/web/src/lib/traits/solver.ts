@@ -18,7 +18,7 @@
  * A card that scores for one core trait costs more in the others (`solvePressed`), so it carries several only if the
  * comparisons call for it.
  *
- * A trait in which no deck was ever answered to be higher has no most extreme deck. The average height of the other traits' most
+ * A trait in which no deck was ever answered to be higher than another has no most extreme deck. The average height of the other traits' most
  * extreme decks stands in for it.
  *
  * Every deck's displayed scores for the core traits should also sum to at least `Floor.least`, a rule as strong as a 1x comparison.
@@ -83,7 +83,7 @@ export const scaled = (raw: number, top: number) => (top > 1e-9 ? Math.min(1, Ma
 
 export function solve(decks: readonly SolverDeck[], cardCount: number, traitCount: number, picks: readonly SolverPick[], opts: { start?: Float64Array; top?: number[]; base?: Solution["base"]; sweeps?: number; rounds?: number; conflict?: boolean; costs?: Float64Array; first?: Start; floor?: Floor } = {}): Solution {
   const equals = picks.some((p) => p.equal);
-  const ranked = Array.from({ length: traitCount }, (_, t) => picks.some((p) => !p.equal && p.hi.trait === t));
+  const ranked = Array.from({ length: traitCount }, (_, t) => picks.some((p) => !p.equal && p.hi.trait === t && p.lo.trait === t));
   let base = opts.base ?? [];
   let ended = opts.first;
   if (equals && !base.length) {

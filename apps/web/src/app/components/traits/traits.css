@@ -47,3 +47,4 @@
 .tc-lock svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .tc-lock:hover, .tc-lock[aria-pressed="true"] { color: var(--accent); border-color: currentColor; background: none; }
 .tc-lock[aria-pressed="true"] rect { fill: currentColor; }
+.tc-cards .line.shared { opacity: 0.35; }

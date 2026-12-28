@@ -213,6 +213,10 @@ export function TraitCompare({ start }: { start: TraitData }) {
   } else if (!question) body = <p className="muted">{none ? `There are no more ${only === null ? "" : `${TRAITS[only]!.name} `}questions to ask${locked === null ? "" : " about the locked deck"}.` : "Choosing a question…"}</p>;
   else if (question.a.trait === question.b.trait) {
     const t = TRAITS[question.a.trait]!;
+    // Versions that count as the same card for scoring are the same card here too.
+    const cardsOf = (at: number) => new Set(data.decks[at]!.cards.map(([v]) => model.groups.get(v)!));
+    const [inA, inB] = [cardsOf(question.a.deck), cardsOf(question.b.deck)];
+    const shared = (version: number) => inA.has(model.groups.get(version)!) && inB.has(model.groups.get(version)!);
     body = (
       <>
         <h2 className="tc-ask">Which is more {t.name}?</h2>
@@ -224,7 +228,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
                 <h3><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link></h3>
                 {buttons(d.name, me!, other!, me === question.b)}
                 {excludeButton(d)}
-                <DeckCards deck={d} data={data} />
+                <DeckCards deck={d} data={data} shared={shared} />
               </section>
             );
           })}
@@ -278,7 +282,8 @@ export function TraitCompare({ start }: { start: TraitData }) {
   );
 }
 
-function DeckCards({ deck, data }: { deck: TraitDeck; data: TraitData }) {
+/** `shared`: whether the deck it is compared with has the card too, which greys it out. */
+function DeckCards({ deck, data, shared }: { deck: TraitDeck; data: TraitData; shared?: (version: number) => boolean }) {
   const value = (cost: string) => [...cost.split("//")[0]!.matchAll(/\{([^}]+)\}/g)].reduce((n, m) => n + (/^\d+/.test(m[1]!) ? Number.parseInt(m[1]!, 10) : m[1] === "X" ? 0 : 1), 0);
   const rows = deck.cards.map(([id, count]) => ({ id, count, v: data.versions[id]! }))
     .sort((a, b) => Number(a.v.land) - Number(b.v.land) || value(a.v.cost) - value(b.v.cost) || a.v.name.localeCompare(b.v.name));
@@ -288,7 +293,7 @@ function DeckCards({ deck, data }: { deck: TraitDeck; data: TraitData }) {
         <div key={i}>
           <div className="cat">{i ? "Lands" : "Spells"} ({list.reduce((n, r) => n + r.count, 0)})</div>
           {list.map((r) => (
-            <div key={r.id} className="line" data-name={r.v.name} data-pic={r.v.pic ?? ""} data-pic2={r.v.pic2 ?? undefined}>
+            <div key={r.id} className={shared?.(r.id) ? "line shared" : "line"} data-name={r.v.name} data-pic={r.v.pic ?? ""} data-pic2={r.v.pic2 ?? undefined}>
               <span className="n">{r.count}</span><span className="name">{r.v.name}</span><Mana cost={r.v.cost} />
             </div>
           ))}

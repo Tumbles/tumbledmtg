@@ -6,9 +6,6 @@ export interface Question {
   b: { trait: number; deck: number };
 }
 
-/** How sure the present scores are that the higher side really is higher, for a gap on the 0 to 1 scale. */
-const chance = (gap: number) => 1 / (1 + Math.exp(-6 * gap));
-
 export const questionKey = (q: Question) => {
   const s = [q.a, q.b].map((x) => `${x.trait}:${x.deck}`).sort();
   return s.join("|");
@@ -50,6 +47,38 @@ export interface ChooserInput {
   random?: () => number;
   /** Checked between candidates: true gives up, because a newer answer is waiting. */
   stop?: () => Promise<boolean>;
+}
+
+/**
+ * How likely the first side of a question is to be the higher one. Fitted to 382 of Brett's answers, each predicted from those
+ * before it. A score alone says little, because the solver never gives more than the answers call for: a side that has only won so
+ * far often belongs much higher, and a side that keeps losing rarely beats anything above it. What counts:
+ * the gap between the scores (hardly more for a large gap than for a medium one), the share of comparisons each side won, and
+ * whether a side already lost to, or beat, something the other one's score is above or below.
+ */
+function beliefs(at: (s: Question["a"]) => number, picks: readonly SolverPick[]): (q: Question) => number {
+  type Record = { won: number; lost: number; beat: number; lostTo: number };
+  const records = new Map<string, Record>();
+  const of = (s: Question["a"]) => {
+    const k = `${s.trait}:${s.deck}`;
+    if (!records.has(k)) records.set(k, { won: 0, lost: 0, beat: -1, lostTo: 2 });
+    return records.get(k)!;
+  };
+  for (const p of picks) if (!p.equal) {
+    const [h, l] = [of(p.hi), of(p.lo)];
+    h.won++;
+    l.lost++;
+    h.beat = Math.max(h.beat, at(p.lo));
+    l.lostTo = Math.min(l.lostTo, at(p.hi));
+  }
+  const share = (r: Record) => (r.won - r.lost) / (r.won + r.lost + 2);
+  return (q) => {
+    const [a, b] = [of(q.a), of(q.b)];
+    const [x, y] = [at(q.a), at(q.b)];
+    const gap = x - y;
+    return 1 / (1 + Math.exp(-(0.58 * (gap / (Math.abs(gap) + 0.1)) + 2.06 * (share(a) - share(b))
+      + 1.55 * (Number(b.lostTo <= x) - Number(a.lostTo <= y)) + 0.42 * (Number(a.beat >= y) - Number(b.beat >= x)))));
+  };
 }
 
 /** How much of a question the earlier ones leave open: 1 when it has nothing to do with them, near 0 when they settle it, such as
@@ -105,7 +134,8 @@ const DOUBT = 5;
 
 /**
  * The question expected to move the scores the most: for each answer, how far every deck's scores would move, weighed by how
- * likely that answer looks now, and by how much the earlier questions leave open. A quick estimate picks the best candidates out of thousands; those are solved for real.
+ * likely that answer looks now, and by how much the earlier questions leave open. A
+ * question whose answer looks certain counts for less still, since a very unlikely answer would move the scores enormously. A quick estimate picks the best candidates out of thousands; those are solved for real.
  */
 export async function chooseQuestion(inp: ChooserInput): Promise<Question | null> {
   const { decks, pool, picks, solution, crossTraits } = inp;
@@ -141,12 +171,14 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     return high * each(q.a.deck) * (q.a.deck === q.b.deck ? 1 : each(q.b.deck));
   };
   const left = openness(decks, inp.cardCount, inp.traitCount, picks.map((p) => ({ a: p.hi, b: p.lo })));
-  const guess = (q: Question, open: number) => {
-    const gap = Math.abs(at(q.a) - at(q.b)) / Math.sqrt(open + 0.01);
+  const first = beliefs(at, picks);
+  const guess = (q: Question) => {
+    const gap = Math.abs(at(q.a) - at(q.b));
     const step = 0.1;
-    const wrong = 1 - chance(gap);
+    const pa = first(q);
+    const wrong = at(q.a) >= at(q.b) ? 1 - pa : pa;
     const fresh = 1 / (1 + (seen.get(`${q.a.trait}:${q.a.deck}`) ?? 0)) + 1 / (1 + (seen.get(`${q.b.trait}:${q.b.deck}`) ?? 0));
-    return (wrong * (gap + step) + (1 - wrong) * Math.max(0, step - gap)) * reach(q) * (0.5 + fresh) * lean(q);
+    return (wrong * (gap + step) + (1 - wrong) * Math.max(0, step - gap)) * reach(q) * (0.5 + fresh) * lean(q) * 4 * wrong * (1 - wrong);
   };
   const pick = <T,>(xs: readonly T[]) => xs[Math.floor(rnd() * xs.length)]!;
   const tried = new Set<string>(inp.skip);
@@ -156,7 +188,7 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     if (tried.has(k)) return;
     tried.add(k);
     const open = left(q);
-    found.push({ q, open, v: guess(q, open) * open });
+    found.push({ q, open, v: guess(q) * open });
   };
   const only = inp.only ?? null;
   for (let t = 0; t < inp.traitCount; t++) if (only === null || only === t) for (let i = 0; i < (only === null ? 500 : 2500); i++) {
@@ -191,8 +223,8 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
   let most = -1;
   for (const { q, open } of short) {
     if (await inp.stop?.()) return null;
-    const p = chance((at(q.a) - at(q.b)) / Math.sqrt(open + 0.01));
-    const v = (p * change(q.a, q.b) + (1 - p) * change(q.b, q.a)) * lean(q) * open;
+    const p = first(q);
+    const v = (p * change(q.a, q.b) + (1 - p) * change(q.b, q.a)) * lean(q) * open * 4 * p * (1 - p);
     if (v > most) { most = v; best = q; }
   }
   return best;

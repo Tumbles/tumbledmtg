@@ -85,6 +85,13 @@ describe("trait solver", () => {
     const q = await chooseQuestion({ decks: many, cardCount: 20, traitCount: 1, pool: many.map((_, i) => i), legal: many.map(() => true), starred: many.map(() => false), crossTraits: [], picks, solution: solve(many, 20, 1, picks), skip: new Set(["0:0|0:3"]) });
     expect(Math.max(q!.a.deck, q!.b.deck)).toBeGreaterThan(5);
   });
+  it("moves a deck that keeps winning on to higher ones", async () => {
+    // Deck 5 beat the three lowest; 0 to 2 are above it in turn.
+    const row = Array.from({ length: 9 }, (_, i) => deck(2 * i, 2 * i + 1));
+    const picks = [pick(0, 1), pick(1, 2), pick(2, 3), pick(3, 4), pick(5, 6), pick(5, 7), pick(5, 8), pick(4, 6), pick(4, 7)];
+    const q = await chooseQuestion({ decks: row, cardCount: 18, traitCount: 1, pool: row.map((_, i) => i), legal: row.map(() => true), starred: row.map(() => false), crossTraits: [], picks, solution: solve(row, 18, 1, picks), skip: new Set(["0:5|0:6", "0:5|0:7", "0:5|0:8"]), only: 0, locked: [5] });
+    expect([q!.a.deck, q!.b.deck].find((x) => x !== 5)!).toBeLessThan(5);
+  });
   it("puts one trait above another for the same deck", () => {
     const cross: SolverPick = { weight: 1, hi: { trait: 1, deck: 1 }, lo: { trait: 0, deck: 1 } };
     const picks = [pick(0, 1), pick(1, 2), pick(3, 1, 1, 1), cross];

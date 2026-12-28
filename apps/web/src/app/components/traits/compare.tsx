@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Question } from "@/lib/traits/chooser";
 import { questionKey } from "@/lib/traits/chooser";
 import { EQUAL_WEIGHT, TRAITS, WEIGHTS } from "@/lib/traits/list";
-import { activePicks, answersKey, buildModel, currentGroups, scoringGroups, toResult, traitIndex, versionQuestion, type Model, type Side, type TraitData, type TraitDeck } from "@/lib/traits/model";
+import { activePicks, answersKey, buildModel, cardScores, currentGroups, scoringGroups, toResult, traitIndex, versionQuestion, type Model, type Side, type TraitData, type TraitDeck } from "@/lib/traits/model";
 import { scaled, type Solution } from "@/lib/traits/solver";
 import { HoverArea } from "../hover";
 import { Mana } from "../mana";
@@ -127,6 +127,17 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const shown = useRef<{ question?: Question; versions: { a: number; b: number } | null }>({ versions: null });
   if (decided) shown.current = { question: queue[0], versions: ask.versions };
   const { question, versions } = shown.current;
+  // Decklists are sorted by the scores from when the question came up, so they don't move while it is on screen.
+  const asked = question ? questionKey(question) : "";
+  const sorting = useRef<{ asked: string; from: typeof solved }>({ asked: "", from: null });
+  if (sorting.current.asked !== asked || !sorting.current.from) sorting.current = { asked, from: solved };
+  const sortBy = sorting.current.from;
+  /** Points of a card for the traits being asked about, added together. */
+  const points = useMemo(() => {
+    if (!sortBy || !asked) return () => 0;
+    const traits = [...new Set(asked.split("|").map((x) => Number.parseInt(x, 10)))].map((t) => cardScores(sortBy.model, sortBy.solution, t));
+    return (version: number) => Math.round(100 * traits.reduce((n, x) => n + x[sortBy.model.groups.get(version)!]!, 0));
+  }, [sortBy, asked]);
   const side = (s: Question["a"]): Side => ({ trait: TRAITS[s.trait]!.id, deck: data.decks[s.deck]!.version });
   const next = () => {
     queueRef.current = queueRef.current.slice(1);
@@ -228,7 +239,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
                 <h3><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link></h3>
                 {buttons(d.name, me!, other!, me === question.b)}
                 {excludeButton(d)}
-                <DeckCards deck={d} data={data} shared={shared} />
+                <DeckCards deck={d} data={data} points={points} shared={shared} />
               </section>
             );
           })}
@@ -249,7 +260,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
           {equalButton}
         </div>
         {excludeButton(d)}
-        <DeckCards deck={d} data={data} />
+        <DeckCards deck={d} data={data} points={points} />
       </>
     );
   }
@@ -282,11 +293,11 @@ export function TraitCompare({ start }: { start: TraitData }) {
   );
 }
 
-/** `shared`: whether the deck it is compared with has the card too, which greys it out. */
-function DeckCards({ deck, data, shared }: { deck: TraitDeck; data: TraitData; shared?: (version: number) => boolean }) {
+/** Highest `points` first, then by mana cost. `shared`: whether the deck it is compared with has the card too, which greys it out. */
+function DeckCards({ deck, data, points, shared }: { deck: TraitDeck; data: TraitData; points: (version: number) => number; shared?: (version: number) => boolean }) {
   const value = (cost: string) => [...cost.split("//")[0]!.matchAll(/\{([^}]+)\}/g)].reduce((n, m) => n + (/^\d+/.test(m[1]!) ? Number.parseInt(m[1]!, 10) : m[1] === "X" ? 0 : 1), 0);
   const rows = deck.cards.map(([id, count]) => ({ id, count, v: data.versions[id]! }))
-    .sort((a, b) => Number(a.v.land) - Number(b.v.land) || value(a.v.cost) - value(b.v.cost) || a.v.name.localeCompare(b.v.name));
+    .sort((a, b) => Number(a.v.land) - Number(b.v.land) || points(b.id) - points(a.id) || value(a.v.cost) - value(b.v.cost) || a.v.name.localeCompare(b.v.name));
   return (
     <HoverArea className="tc-cards">
       {[rows.filter((r) => !r.v.land), rows.filter((r) => r.v.land)].map((list, i) => list.length > 0 && (
@@ -329,13 +340,12 @@ function Scores({ data, solved, locked, lock }: { data: TraitData; solved: { mod
   if (!solved) return <aside className="tc-scores">{head}<p className="muted">Working out the scores…</p></aside>;
   const { model, solution: s } = solved;
   const decks = data.decks.map((d, i) => ({ d, x: i < s.raw[trait]!.length ? scaled(s.raw[trait]![i]!, s.top[trait]!) : 0 })).filter((r) => r.d.pool && !data.excluded.includes(r.d.version) && pct(r.x) > 0).sort((a, b) => b.x - a.x);
-  // One row per scoring card, shown as its newest version. The strongest card is 100, measured per copy.
+  // One row per scoring card, shown as its newest version.
   const shown = new Map<number, number>();
   for (const [id, g] of model.groups) if (!shown.has(g) || data.versions[id]!.no > data.versions[shown.get(g)!]!.no) shown.set(g, id);
   const current = currentGroups(data, model.groups);
-  const per = [...shown].map(([g, id]) => ({ id, old: !current.has(g), x: s.weights[trait]![g]! / model.scale[g]! }));
-  const most = Math.max(0, ...per.map((c) => c.x));
-  const scoring = per.map((c) => ({ ...c, x: scaled(c.x, most) })).filter((c) => pct(c.x) > 0).sort((a, b) => b.x - a.x);
+  const scores = cardScores(model, s, trait);
+  const scoring = [...shown].map(([g, id]) => ({ id, old: !current.has(g), x: scores[g]! })).filter((c) => pct(c.x) > 0).sort((a, b) => b.x - a.x);
   const cards = hideOld ? scoring.filter((c) => !c.old) : scoring;
   const hidden = scoring.length - cards.length;
   return (

@@ -185,13 +185,16 @@ export function buildModel(data: TraitData): Model {
   };
 }
 
-/** Scoring cards listed on the Scores tab: those that round to at least 1 for some trait. */
+/** Every scoring card's score for a trait, 0 to 1. The strongest card is at 1, measured per copy. */
+export function cardScores(model: Model, s: Solution, trait: number): number[] {
+  const each = Array.from(s.weights[trait]!, (x, g) => x / model.scale[g]!);
+  const most = Math.max(0, ...each);
+  return each.map((x) => scaled(x, most));
+}
+
+/** Scoring cards in the list of scores: those that round to at least 1 for some trait. */
 export function scoringGroups(model: Model, s: Solution): Set<number> {
-  return new Set(s.weights.flatMap((w) => {
-    const each = Array.from(w, (x, g) => x / model.scale[g]!);
-    const most = Math.max(0, ...each);
-    return each.flatMap((x, g) => (Math.round(100 * scaled(x, most)) > 0 ? [g] : []));
-  }));
+  return new Set(s.weights.flatMap((_, t) => cardScores(model, s, t).flatMap((x, g) => (Math.round(100 * x) > 0 ? [g] : []))));
 }
 
 /** What the rest of the site needs: per trait, what one copy of each card's current version adds. */

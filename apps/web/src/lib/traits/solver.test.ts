@@ -19,6 +19,16 @@ describe("trait solver", () => {
   it("spaces a chain out from 0 to 100", () => {
     expect(scores([pick(0, 1), pick(1, 2)])).toEqual([100, 50, 0, 0]);
   });
+  it("raises decks whose scores sum to too little, and leaves a trait without comparisons out of it", () => {
+    const picks = [pick(0, 1), pick(1, 2)];
+    const s = solve(decks, 5, 2, picks, { floor: { decks: [0, 1, 2, 3], traits: [0, 1], least: 0.22 } });
+    const at = decks.map((_, d) => scaled(s.raw[0]![d]!, s.top[0]!));
+    for (const x of at) expect(x).toBeGreaterThan(0.215);
+    expect(at[0]!).toBeGreaterThan(at[1]!);
+    expect(at[1]!).toBeGreaterThan(at[2]!);
+    expect(s.conflict).toBe(false);
+    expect(Math.max(...s.weights[1]!)).toBe(0);
+  });
   it("ignores weights and repeats while nothing conflicts", () => {
     const base = scores([pick(0, 1), pick(1, 2)]);
     expect(scores([pick(0, 1, 0.1), pick(1, 2, 10)])).toEqual(base);

@@ -38,10 +38,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   if (await stale(thorough ? 1000 : 0)) return;
   // Going on from the answers before (one more, or one undone) is quick and very close; from scratch, the result doesn't depend on what came before.
   const picks = model.picks.map((p) => JSON.stringify(p));
-  const from = !thorough && last && picks.slice(0, last.picks.length).every((p, i) => p === last!.picks[i]) ? last : null;
+  const from = !thorough && last && String(last.model.floor.decks) === String(model.floor.decks) && picks.slice(0, last.picks.length).every((p, i) => p === last!.picks[i]) ? last : null;
   const solution = from
-    ? solve(model.decks, model.cardCount, TRAITS.length, model.picks, { start: from.solution.y, top: from.solution.top, base: from.solution.base, conflict: from.solution.conflict, costs: carried(from.solution.costs, from.model, model) })
-    : solvePressed(model.decks, model.cardCount, TRAITS.length, model.picks, cross, model.scale);
+    ? solve(model.decks, model.cardCount, TRAITS.length, model.picks, { start: from.solution.y, top: from.solution.top, base: from.solution.base, conflict: from.solution.conflict, costs: carried(from.solution.costs, from.model, model), floor: model.floor })
+    : solvePressed(model.decks, model.cardCount, TRAITS.length, model.picks, cross, model.scale, undefined, model.floor);
   last = { run, picks, solution, model };
   self.postMessage({ run, solution, thorough } satisfies FromWorker);
   const done = new Set(skip);

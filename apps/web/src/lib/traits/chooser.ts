@@ -1,4 +1,4 @@
-import { scaled, solve, type Solution, type SolverDeck, type SolverPick } from "./solver";
+import { scaled, solve, type Floor, type Solution, type SolverDeck, type SolverPick } from "./solver";
 
 /** A question for Brett: which side should score higher? Same trait and two decks, or the same deck and two traits. */
 export interface Question {
@@ -43,6 +43,7 @@ export interface ChooserInput {
   /** Traits that may be compared with each other. */
   crossTraits: readonly number[];
   picks: readonly SolverPick[];
+  floor?: Floor;
   solution: Solution;
   /** Questions already answered or waiting. */
   skip: ReadonlySet<string>;
@@ -128,7 +129,7 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
 
   const before = solution.raw.map((r, t) => pool.map((d) => scaled(r[d]!, solution.top[t]!)));
   const change = (hi: Question["a"], lo: Question["a"]) => {
-    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, base: solution.base, sweeps: 60, rounds: 0, conflict: solution.conflict, costs: solution.costs });
+    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, base: solution.base, sweeps: 60, rounds: 0, conflict: solution.conflict, costs: solution.costs, floor: inp.floor });
     let sum = 0;
     for (let t = 0; t < inp.traitCount; t++) pool.forEach((d, i) => { sum += Math.abs(scaled(s.raw[t]![d]!, s.top[t]!) - before[t]![i]!); });
     return sum;

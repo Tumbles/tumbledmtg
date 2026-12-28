@@ -15,6 +15,8 @@
  * A card that scores for one core trait costs more in the others (`solvePressed`), so it carries several only if the
  * comparisons call for it.
  *
+ * Every deck's displayed scores for the core traits should also sum to at least `Floor.least`, a rule as strong as a 1x comparison.
+ *
  * Weights (10x, 2x, 1x, 0.1x) are used only if the comparisons can't all be satisfied at once.
  */
 export interface SolverDeck {
@@ -30,6 +32,13 @@ export interface SolverPick {
   lo: { trait: number; deck: number };
   /** The two sides should be close instead, and which is `hi` means nothing. */
   equal?: boolean;
+}
+
+/** The rule that each of these decks' displayed scores for these traits sum to at least `least` (0 to 1 is one full score). */
+export interface Floor {
+  decks: readonly number[];
+  traits: readonly number[];
+  least: number;
 }
 
 type Start = Pick<Solution, "y" | "top" | "conflict">;
@@ -66,12 +75,12 @@ const FORCE = 3000 * RIDGE;
 /** Displayed score, 0 to 1. */
 export const scaled = (raw: number, top: number) => (top > 1e-9 ? Math.min(1, Math.max(0, raw / top)) : 0);
 
-export function solve(decks: readonly SolverDeck[], cardCount: number, traitCount: number, picks: readonly SolverPick[], opts: { start?: Float64Array; top?: number[]; base?: Solution["base"]; sweeps?: number; rounds?: number; conflict?: boolean; costs?: Float64Array; first?: Start } = {}): Solution {
+export function solve(decks: readonly SolverDeck[], cardCount: number, traitCount: number, picks: readonly SolverPick[], opts: { start?: Float64Array; top?: number[]; base?: Solution["base"]; sweeps?: number; rounds?: number; conflict?: boolean; costs?: Float64Array; first?: Start; floor?: Floor } = {}): Solution {
   const equals = picks.some((p) => p.equal);
   let base = opts.base ?? [];
   let ended = opts.first;
   if (equals && !base.length) {
-    const first = solve(decks, cardCount, traitCount, picks.filter((p) => !p.equal), { costs: opts.costs, start: opts.first?.y, top: opts.first?.top, conflict: opts.first?.conflict });
+    const first = solve(decks, cardCount, traitCount, picks.filter((p) => !p.equal), { floor: opts.floor, costs: opts.costs, start: opts.first?.y, top: opts.first?.top, conflict: opts.first?.conflict });
     ended = { y: first.y, top: first.top, conflict: first.conflict };
     base = first.top.map((top, t) => ({
       top,
@@ -80,8 +89,10 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
   }
   type Side = SolverPick["hi"];
   /** Each demand: the sum of its terms is at least `least`. `stretch`: how many times its trait's extra height counts. */
-  type Demand = { weight: number; terms: [side: Side, factor: number][]; across: boolean; least: number; near: boolean; stretch: [trait: number, factor: number] | null };
-  const demands: Demand[] = equals ? base.flatMap((x, trait) => x.decks.map((deck): Demand => ({ weight: 1, terms: [[{ trait, deck }, 1]], across: false, least: 0.99 * x.top, near: false, stretch: [trait, -1] }))) : [];
+  type Demand = { weight: number; terms: [side: Side, factor: number][]; across: boolean; least: number; near: boolean; stretch: [trait: number, factor: number] | null; floor?: boolean };
+  const floors = opts.floor?.decks.length ?? 0;
+  const demands: Demand[] = (opts.floor?.decks ?? []).map((deck) => ({ weight: 1, terms: opts.floor!.traits.map((trait) => [{ trait, deck }, 1]), across: true, least: 0, near: false, stretch: null, floor: true }));
+  if (equals) demands.push(...base.flatMap((x, trait) => x.decks.map((deck): Demand => ({ weight: 1, terms: [[{ trait, deck }, 1]], across: false, least: 0.99 * x.top, near: false, stretch: [trait, -1] }))));
   for (const p of picks) {
     const across = p.hi.trait !== p.lo.trait;
     if (!p.equal) demands.push({ weight: p.weight, terms: [[p.hi, 1], [p.lo, -1]], across, least: 1, near: false, stretch: null });
@@ -95,9 +106,12 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
   const own = N - picks.reduce((n, p) => n + (p.equal ? 2 : 1), 0);
   const y = new Float64Array(N);
   // With `first`, the most extreme decks may have changed, so only the comparisons' own values carry over.
-  if (opts.start) y.set(opts.first ? opts.start.subarray(opts.start.length - (N - own)) : opts.start.subarray(0, N), opts.first ? own : 0);
+  if (opts.start) {
+    y.set(opts.start.subarray(0, floors));
+    y.set(opts.first ? opts.start.subarray(opts.start.length - (N - own)) : opts.start.subarray(floors, N), opts.first ? own : floors);
+  }
   let top = opts.top ? [...opts.top] : Array.from({ length: traitCount }, () => 0);
-  const cross = picks.some((p) => p.hi.trait !== p.lo.trait);
+  const cross = floors > 0 || picks.some((p) => p.hi.trait !== p.lo.trait);
   const maxSweeps = opts.sweeps ?? 4000;
   const G = new Float64Array((cardCount + 1) * traitCount);
   /** The last entries aren't cards: how far each trait's most extreme decks are raised. */
@@ -112,10 +126,12 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
     // Traits compared with each other are measured against their own tops.
     const known = top.filter((t) => t > 0);
     const mean = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1;
-    const least = demands.map((d) => (d.across && d.near ? -NEAR * mean : d.least));
-    const cols = demands.map(({ terms, across, stretch }) => {
+    // A trait without comparisons has no scores to add to a deck's sum.
+    const least = demands.map((d) => (d.floor ? (known.length ? opts.floor!.least * mean : 0) : d.across && d.near ? -NEAR * mean : d.least));
+    const cols = demands.map(({ terms, across, stretch, floor }) => {
       const m = new Map<number, number>();
       for (const [side, factor] of terms) {
+        if (floor && !(top[side.trait]! > 0)) continue;
         const d = decks[side.deck]!;
         const k = factor * (across && top[side.trait]! > 0 ? mean / top[side.trait]! : 1);
         for (let i = 0; i < d.cards.length; i++) {
@@ -210,20 +226,20 @@ export const PRESSURE = 0.25;
  * grows with its scores in the others. Those scores depend on the costs in turn, so this goes back and forth a few times.
  * `scale`: copies that count as one full unit of each card; scores are per copy.
  */
-export function solvePressed(decks: readonly SolverDeck[], cardCount: number, traitCount: number, picks: readonly SolverPick[], traits: readonly number[], scale: ArrayLike<number>, pressure = PRESSURE): Solution {
+export function solvePressed(decks: readonly SolverDeck[], cardCount: number, traitCount: number, picks: readonly SolverPick[], traits: readonly number[], scale: ArrayLike<number>, pressure = PRESSURE, floor?: Floor): Solution {
   const cardScores = (s: Solution) => traits.map((t) => {
     const each = Float64Array.from(s.weights[t]!, (w, c) => w / scale[c]!);
     const most = each.reduce((a, b) => Math.max(a, b), 0);
     return each.map((x) => scaled(x, most));
   });
-  let s = solve(decks, cardCount, traitCount, picks);
+  let s = solve(decks, cardCount, traitCount, picks, { floor });
   let scores = cardScores(s);
   for (let round = 0; round < 5; round++) {
     const costs = new Float64Array((cardCount + 1) * traitCount).fill(1).fill(STRETCH, cardCount * traitCount);
     traits.forEach((t, i) => {
       for (let c = 0; c < cardCount; c++) costs[t * cardCount + c] = 1 + pressure * scores.reduce((sum, x, k) => sum + (k === i ? 0 : x[c]!), 0);
     });
-    s = solve(decks, cardCount, traitCount, picks, { costs, first: s.first, start: s.y, top: s.top, conflict: s.conflict });
+    s = solve(decks, cardCount, traitCount, picks, { floor, costs, first: s.first, start: s.y, top: s.top, conflict: s.conflict });
     const now = cardScores(s);
     // Halfway steps keep a card from swinging between two traits.
     scores = scores.map((x, i) => x.map((v, c) => (v + now[i]![c]!) / 2));

@@ -4,9 +4,12 @@ export const TRAITS = [
   { id: "aggro", name: "Aggro", color: "#ef8a34" },
   { id: "control", name: "Control", color: "#3d6fe0" },
   { id: "midrange", name: "Midrange", color: "#2f8f4e" },
+  { id: "tempo", name: "Tempo", color: "#e0c341" },
   { id: "tribal", name: "Tribal", color: null },
 ] as const;
 export const WEIGHTS = [10, 2, 1, 0.1] as const;
+/** The least every deck's scores for the core traits (those with a `color`) should sum to; as strong as a 1x comparison. */
+export const CORE_SUM = 22;
 /** The weight every "=" has. */
 export const EQUAL_WEIGHT = 0.1;
 /** What a comparison's weight is multiplied by, for the stars of the decks in it added together. */

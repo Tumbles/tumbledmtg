@@ -1,6 +1,6 @@
 import type { Rules } from "@tbld/cards/changes";
-import { scaled, type Solution, type SolverDeck, type SolverPick } from "./solver";
-import { sizeFactor, starWeight, TRAITS, type TraitResult } from "./list";
+import { scaled, type Floor, type Solution, type SolverDeck, type SolverPick } from "./solver";
+import { CORE_SUM, sizeFactor, starWeight, TRAITS, type TraitResult } from "./list";
 
 export interface VersionInfo {
   card: number;
@@ -77,7 +77,7 @@ export const activePicks = (data: { picks: Pick[]; excluded: number[] }) =>
 
 /** Identifies the answers a result was worked out from, so an old browser tab can't overwrite newer scores. The number goes up when the calculation itself changes. */
 export const answersKey = (d: { picks: { id: number }[]; links: VersionLink[]; excluded: number[] }) =>
-  JSON.stringify([7, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
+  JSON.stringify([8, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
 
 /** Classes answered "same" joined together, and the pairs of those answered "different". */
 function joined(versions: Versions, links: readonly VersionLink[]) {
@@ -163,6 +163,7 @@ export interface Model {
   /** Per deck: has at least one star. */
   starred: boolean[];
   picks: SolverPick[];
+  floor: Floor;
 }
 
 export const traitIndex = (id: string) => TRAITS.findIndex((t) => t.id === id);
@@ -184,6 +185,12 @@ export function buildModel(data: TraitData): Model {
   return {
     decks: counts.map((m, i) => ({ cards: Int32Array.from(m.keys()), amounts: Float64Array.from([...m], ([g, n]) => (n * sizeFactor(data.decks[i]!.size)) / scale[g]!) })),
     cardCount, scale, groups,
+    // Lists with the same main deck score the same, so one of them is enough.
+    floor: {
+      decks: [...new Map(data.decks.flatMap((d, i) => (data.excluded.includes(d.version) || !d.cards.length ? [] : [[JSON.stringify([...counts[i]!].sort((a, b) => a[0] - b[0])), i] as const]))).values()],
+      traits: TRAITS.flatMap((t, i) => (t.color ? [i] : [])),
+      least: CORE_SUM / 100,
+    },
     legal: data.decks.map((d) => d.legal),
     starred: data.decks.map((d) => d.stars > 0),
     pool: data.decks.flatMap((d, i) => (d.pool && !data.excluded.includes(d.version) ? [i] : [])),

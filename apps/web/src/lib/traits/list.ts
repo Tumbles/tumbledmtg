@@ -9,6 +9,8 @@ export const TRAITS = [
 export const WEIGHTS = [10, 2, 1, 0.1] as const;
 /** The weight every "=" has. */
 export const EQUAL_WEIGHT = 0.1;
+/** What a comparison's weight is multiplied by, for the stars of the decks in it added together. */
+export const starWeight = (stars: number) => 1 + stars / 2;
 export const isTrait = (id: unknown): id is string => TRAITS.some((t) => t.id === id);
 export const isCrossTrait = (id: unknown) => TRAITS.some((t) => t.id === id && t.color);
 

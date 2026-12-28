@@ -1,5 +1,5 @@
 import { scaled, type Solution, type SolverDeck, type SolverPick } from "./solver";
-import { sizeFactor, TRAITS, type TraitResult } from "./list";
+import { sizeFactor, starWeight, TRAITS, type TraitResult } from "./list";
 
 export interface VersionInfo {
   card: number;
@@ -23,8 +23,8 @@ export interface TraitDeck {
   pool: boolean;
   /** Follows the format's rules with today's cards. */
   legal: boolean;
-  /** This list, or another with the same main deck, has at least one star. */
-  starred: boolean;
+  /** Stars of this list, or of the most starred public one with the same main deck. */
+  stars: number;
   /** Cards in the main deck, including any without a known version. */
   size: number;
   /** Card version ID and copies. */
@@ -72,7 +72,7 @@ export const activePicks = (data: { picks: Pick[]; excluded: number[] }) =>
 
 /** Identifies the answers a result was worked out from, so an old browser tab can't overwrite newer scores. The number goes up when the calculation itself changes. */
 export const answersKey = (d: { picks: { id: number }[]; links: VersionLink[]; excluded: number[] }) =>
-  JSON.stringify([5, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
+  JSON.stringify([6, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
 
 /** Classes answered "same" joined together, and the pairs of those answered "different". */
 function joined(versions: Versions, links: readonly VersionLink[]) {
@@ -173,14 +173,16 @@ export function buildModel(data: TraitData): Model {
     return m;
   });
   const at = new Map(data.decks.map((d, i) => [d.version, i]));
+  // A comparison of two traits involves one deck, which counts once.
+  const stars = (p: Pick) => [...new Set([p.hi.deck, p.lo.deck])].reduce((n, v) => n + (data.decks[at.get(v) ?? -1]?.stars ?? 0), 0);
   const side = (s: Pick["hi"]) => ({ trait: traitIndex(s.trait), deck: at.get(s.deck) ?? -1 });
   return {
     decks: counts.map((m, i) => ({ cards: Int32Array.from(m.keys()), amounts: Float64Array.from([...m], ([g, n]) => (n * sizeFactor(data.decks[i]!.size)) / scale[g]!) })),
     cardCount, scale, groups,
     legal: data.decks.map((d) => d.legal),
-    starred: data.decks.map((d) => d.starred),
+    starred: data.decks.map((d) => d.stars > 0),
     pool: data.decks.flatMap((d, i) => (d.pool && !data.excluded.includes(d.version) ? [i] : [])),
-    picks: activePicks(data).map((p) => ({ weight: p.weight, hi: side(p.hi), lo: side(p.lo), equal: p.equal }))
+    picks: activePicks(data).map((p) => ({ weight: p.weight * starWeight(stars(p)), hi: side(p.hi), lo: side(p.lo), equal: p.equal }))
       .filter((p) => [p.hi, p.lo].every((s) => s.trait >= 0 && s.deck >= 0)),
   };
 }

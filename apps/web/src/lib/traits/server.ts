@@ -39,13 +39,14 @@ export async function traitData(db: Db): Promise<TraitData> {
     return [...m].sort((a, b) => a[0] - b[0]);
   };
   const same = new Set<string>();
-  const starred = new Set(rows.filter((r) => r.open && r.stars > 0).map((r) => JSON.stringify(main(r.entries))));
+  const stars = new Map<string, number>();
+  for (const r of rows) if (r.open) stars.set(JSON.stringify(main(r.entries)), Math.max(r.stars, stars.get(JSON.stringify(main(r.entries))) ?? 0));
   const decks = rows.map((r) => {
     const cards = main(r.entries);
     const key = JSON.stringify(cards);
     const pool = r.open && cards.length > 0 && !same.has(key);
     if (r.open) same.add(key);
-    return { version: r.version, id: r.id, name: r.name, by: r.by, pool, legal: isLegal(r.format, { categories: r.categories, entries: r.entries }), starred: starred.has(key), size: r.entries.reduce((n, e) => n + (e.section === "main" ? e.count : 0), 0), cards };
+    return { version: r.version, id: r.id, name: r.name, by: r.by, pool, legal: isLegal(r.format, { categories: r.categories, entries: r.entries }), stars: Math.max(r.stars, stars.get(key) ?? 0), size: r.entries.reduce((n, e) => n + (e.section === "main" ? e.count : 0), 0), cards };
   });
 
   const ids = [...new Set([...decks.flatMap((d) => d.cards.map((c) => c[0])), ...links.flatMap((l) => [l.versionA, l.versionB])])];

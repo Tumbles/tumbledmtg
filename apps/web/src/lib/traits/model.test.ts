@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckTraits } from "./list";
+import { deckTraits, TRAITS } from "./list";
 import { buildModel, currentGroups, groupVersions, versionQuestion, type TraitData, type VersionInfo } from "./model";
 
 const v = (card: number, no: number, cls: number) => ({ card, no, cls }) as VersionInfo;
@@ -34,6 +34,15 @@ describe("card versions in trait scores", () => {
     expect(versionQuestion(data([], [[11], [12], [13]]))).toEqual({ a: 11, b: 12 });
     expect(versionQuestion(data([{ a: 10, b: 12, same: false }], [[11], [12]]))).toBeNull();
     expect(versionQuestion(data([{ a: 10, b: 13, same: true }, { a: 13, b: 12, same: false }], [[10], [12]]))).toBeNull();
+  });
+});
+
+describe("the least sum of the core traits", () => {
+  it("waits until every core trait has comparisons", () => {
+    const d = data([], [[10], [20]]);
+    expect(buildModel(d).floor.decks).toEqual([]);
+    const picks = TRAITS.flatMap((t, id) => (t.color ? [{ ...d.picks[0]!, id, hi: { trait: t.id, deck: 0 }, lo: { trait: t.id, deck: 1 } }] : []));
+    expect(buildModel({ ...d, picks }).floor.decks).toEqual([0, 1]);
   });
 });
 

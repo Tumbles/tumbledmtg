@@ -52,7 +52,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("decks (needs TEST_DATABASE_URL)
     const mine = await d.getDeck(db, id, "u1");
     expect(mine!.placeholders).toEqual([zero]);
     expect(mine!.list.entries.some((e) => e.count === 0)).toBe(false);
+    // A new deck is private; others see the owner's rows at 0 neither then nor when it is shared
+    await db.update(s.deck).set({ visibility: "unlisted" }).where(eq(s.deck.id, id));
     expect((await d.getDeck(db, id, "u2"))!.placeholders).toEqual([]);
+    await db.update(s.deck).set({ visibility: "private" }).where(eq(s.deck.id, id));
     await d.saveDeck(db, "u1", id, input(4));
     expect((await d.getDeck(db, id, "u1"))!.placeholders).toEqual([]);
   });

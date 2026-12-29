@@ -47,6 +47,9 @@ export interface Floor {
   least: number;
 }
 
+/** What solves that differ only in their last comparison share, filled by the first of them. For solves of one round from the same start. */
+export interface Shared { cols?: { ids: Int32Array; vals: Float64Array }[] }
+
 type Start = Pick<Solution, "y" | "top" | "conflict">;
 
 export interface Solution {
@@ -81,7 +84,7 @@ const FORCE = 3000 * RIDGE;
 /** Displayed score, 0 to 1. */
 export const scaled = (raw: number, top: number) => (top > 1e-9 ? Math.min(1, Math.max(0, raw / top)) : 0);
 
-export function solve(decks: readonly SolverDeck[], cardCount: number, traitCount: number, picks: readonly SolverPick[], opts: { start?: Float64Array; top?: number[]; base?: Solution["base"]; sweeps?: number; rounds?: number; conflict?: boolean; costs?: Float64Array; first?: Start; floor?: Floor } = {}): Solution {
+export function solve(decks: readonly SolverDeck[], cardCount: number, traitCount: number, picks: readonly SolverPick[], opts: { start?: Float64Array; top?: number[]; base?: Solution["base"]; sweeps?: number; rounds?: number; conflict?: boolean; costs?: Float64Array; first?: Start; floor?: Floor; shared?: Shared } = {}): Solution {
   const equals = picks.some((p) => p.equal);
   const ranked = Array.from({ length: traitCount }, (_, t) => picks.some((p) => !p.equal && p.hi.trait === t && p.lo.trait === t));
   let base = opts.base ?? [];
@@ -138,7 +141,9 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
     const cost = costs.map((c, f) => c * level[traitOf(f)]!);
     const ridge = Float64Array.from(costs, (_, f) => RIDGE * level[traitOf(f)]!);
     const least = demands.map((d) => (d.floor ? opts.floor!.least * mean : d.across && d.near ? -NEAR * mean : d.least));
-    const cols = demands.map(({ terms, across, stretch }) => {
+    const ready = opts.shared?.cols ?? [];
+    const cols = demands.map(({ terms, across, stretch }, k) => {
+      if (ready[k]) return ready[k]!;
       const m = new Map<number, number>();
       for (const [side, factor] of terms) {
         const d = decks[side.deck]!;
@@ -152,6 +157,7 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
       const e = [...m].filter(([, v]) => Math.abs(v) > 1e-12);
       return { ids: Int32Array.from(e, (x) => x[0]), vals: Float64Array.from(e, (x) => x[1]) };
     });
+    if (opts.shared && !opts.shared.cols) opts.shared.cols = cols.slice(0, N - (picks[picks.length - 1]?.equal ? 2 : 1));
     const limit = (k: number) => (conflict ? FORCE * demands[k]!.weight * (demands[k]!.across || !demands[k]!.terms.length ? 1 : level[demands[k]!.terms[0]![0].trait]!) : 1e6);
     const reset = () => {
       G.fill(0);

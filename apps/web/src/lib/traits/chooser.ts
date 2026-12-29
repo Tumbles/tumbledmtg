@@ -1,4 +1,4 @@
-import { scaled, solve, type Floor, type Solution, type SolverDeck, type SolverPick } from "./solver";
+import { scaled, solve, type Floor, type Shared, type Solution, type SolverDeck, type SolverPick } from "./solver";
 
 /** A question for Brett: which side should score higher? Same trait and two decks, or the same deck and two traits. */
 export interface Question {
@@ -133,11 +133,15 @@ function openness(decks: readonly SolverDeck[], cardCount: number, traitCount: n
 /** How far one answer is from settling its own question; a question's own size is the sum of its squared differences in cards, about 20. */
 const DOUBT = 5;
 
+/** How many questions about a locked deck are tried. More than there are decks, so all of them when a trait is chosen. */
+const TRIES = 300;
+
 /**
  * The question expected to move the scores the most: for each answer, how far every deck's scores would move, weighed by how
  * likely that answer looks now, and by how much the earlier questions leave open. A
  * question whose answer looks certain counts for less still, since a very unlikely answer would move the scores enormously. A quick estimate picks the best candidates out of thousands; those are solved for real.
- * With one deck locked, only how far that deck's own score would move counts, however little that is.
+ * With one deck locked, only how far that deck's own score would move counts, however little that is. Every question about it is
+ * then tried with a short solve instead of the estimate, and the best of those are solved for real.
  */
 export async function chooseQuestion(inp: ChooserInput): Promise<Question | null> {
   const { decks, pool, picks, solution, crossTraits } = inp;
@@ -181,7 +185,6 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     const step = 0.1;
     const pa = first(q);
     const wrong = at(q.a) >= at(q.b) ? 1 - pa : pa;
-    if (own !== null) return wrong * (gap + 0.05);
     const fresh = 1 / (1 + (seen.get(`${q.a.trait}:${q.a.deck}`) ?? 0)) + 1 / (1 + (seen.get(`${q.b.trait}:${q.b.deck}`) ?? 0));
     return (wrong * (gap + step) + (1 - wrong) * Math.max(0, step - gap)) * reach(q) * (0.5 + fresh) * lean(q) * 4 * wrong * (1 - wrong);
   };
@@ -192,8 +195,8 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     const k = questionKey(q);
     if (tried.has(k)) return;
     tried.add(k);
-    const open = left(q);
-    found.push({ q, open, v: own === null ? guess(q) * open : guess(q) });
+    const open = own === null ? left(q) : 1;
+    found.push({ q, open, v: own === null ? guess(q) * open : rnd() });
   };
   const only = inp.only ?? null;
   for (let t = 0; t < inp.traitCount; t++) if (only === null || only === t) for (let i = 0; i < (only === null ? 500 : 2500); i++) {
@@ -207,30 +210,45 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
     const u = pick(crossTraits);
     if (t !== u) consider({ a: { trait: t, deck }, b: { trait: u, deck } });
   }
+  const before = solution.raw.map((r, t) => pool.map((d) => scaled(r[d]!, solution.top[t]!)));
+  const shared: Shared = {};
+  const change = (hi: Question["a"], lo: Question["a"], sweeps = 60) => {
+    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, base: solution.base, sweeps, rounds: 0, shared, conflict: solution.conflict, costs: solution.costs, floor: inp.floor });
+    if (own !== null) return [...new Set([hi.trait, lo.trait])].reduce((n, t) => n + Math.abs(scaled(s.raw[t]![own]!, s.top[t]!) - at({ trait: t, deck: own })), 0);
+    let sum = 0;
+    for (let t = 0; t < inp.traitCount; t++) pool.forEach((d, i) => { sum += Math.abs(scaled(s.raw[t]![d]!, s.top[t]!) - before[t]![i]!); });
+    return sum;
+  };
+  const expected = (q: Question, sweeps?: number) => {
+    const p = first(q);
+    return p * change(q.a, q.b, sweeps) + (1 - p) * change(q.b, q.a, sweeps);
+  };
   found.sort((x, y) => y.v - x.v);
+  if (own !== null) {
+    // In random order until here, so a random part of them if there are too many to try.
+    found.length = Math.min(found.length, TRIES);
+    for (const [i, x] of found.entries()) {
+      if (i % 10 === 0 && await inp.stop?.()) return null;
+      x.v = expected(x.q, 6);
+    }
+    found.sort((x, y) => y.v - x.v);
+    found.length = Math.min(found.length, 12);
+  }
   // The best few of every kind go through, so the estimate alone never decides between kinds.
   const kinds = new Map<string, number>();
   const short = found.filter(({ q }) => {
     const kind = q.a.trait === q.b.trait ? String(q.a.trait) : "cross";
     const n = kinds.get(kind) ?? 0;
     kinds.set(kind, n + 1);
-    return n < (only === null ? 5 : 25);
+    return own !== null || n < (only === null ? 5 : 25);
   });
 
-  const before = solution.raw.map((r, t) => pool.map((d) => scaled(r[d]!, solution.top[t]!)));
-  const change = (hi: Question["a"], lo: Question["a"]) => {
-    const s = solve(decks, inp.cardCount, inp.traitCount, [...picks, { weight: 1, hi, lo }], { start: solution.y, top: solution.top, base: solution.base, sweeps: 60, rounds: 0, conflict: solution.conflict, costs: solution.costs, floor: inp.floor });
-    if (own !== null) return [...new Set([hi.trait, lo.trait])].reduce((n, t) => n + Math.abs(scaled(s.raw[t]![own]!, s.top[t]!) - at({ trait: t, deck: own })), 0);
-    let sum = 0;
-    for (let t = 0; t < inp.traitCount; t++) pool.forEach((d, i) => { sum += Math.abs(scaled(s.raw[t]![d]!, s.top[t]!) - before[t]![i]!); });
-    return sum;
-  };
   let best: Question | null = null;
   let most = -1;
   for (const { q, open } of short) {
     if (await inp.stop?.()) return null;
     const p = first(q);
-    const moved = p * change(q.a, q.b) + (1 - p) * change(q.b, q.a);
+    const moved = expected(q);
     const v = own === null ? moved * lean(q) * open * 4 * p * (1 - p) : moved;
     if (v > most) { most = v; best = q; }
   }

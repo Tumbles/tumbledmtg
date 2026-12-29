@@ -92,6 +92,13 @@ describe("trait solver", () => {
     const q = await chooseQuestion({ decks: row, cardCount: 18, traitCount: 1, pool: row.map((_, i) => i), legal: row.map(() => true), starred: row.map(() => false), crossTraits: [], picks, solution: solve(row, 18, 1, picks), skip: new Set(["0:5|0:6", "0:5|0:7", "0:5|0:8"]), only: 0, locked: [5] });
     expect([q!.a.deck, q!.b.deck].find((x) => x !== 5)!).toBeLessThan(5);
   });
+  it("asks a locked deck about the one that would move it, not about decks at 0", async () => {
+    // Decks 1 and 2 are level: both lost to 0, and each beat one. The other 40 were never compared.
+    const row = Array.from({ length: 45 }, (_, i) => deck(i));
+    const picks = [pick(0, 1), pick(0, 2), pick(1, 3), pick(2, 4)];
+    const q = await chooseQuestion({ decks: row, cardCount: 45, traitCount: 1, pool: row.map((_, i) => i), legal: row.map(() => true), starred: row.map(() => false), crossTraits: [], picks, solution: solve(row, 45, 1, picks), skip: new Set(["0:0|0:1", "0:1|0:3"]), only: 0, locked: [1] });
+    expect([q!.a.deck, q!.b.deck].sort()).toEqual([1, 2]);
+  });
   it("still asks about a locked deck that nothing is likely to move", async () => {
     // Deck 1 beat 2 and lost to 0; 3 plays the same cards as 2 and hasn't been asked about.
     const row = [deck(0), deck(1), deck(2), deck(2)];

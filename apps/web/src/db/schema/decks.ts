@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, integer, jsonb, pgTable, serial, text, timestamp, unique, uniqueIndex } from "drizzle-orm/pg-core";
-import type { StoredEntry } from "@tbld/rules";
+import type { DeckList, StoredEntry } from "@tbld/rules";
 import { user } from "./auth";
 import { legacyUser } from "./legacy";
 
@@ -61,6 +61,8 @@ export const deckVersion = pgTable(
     categories: jsonb("categories").$type<Record<string, string[]>>().notNull(),
     /** Entries reference card_version (and basic_art for basic lands) by ID. */
     entries: jsonb("entries").$type<StoredEntry[]>().notNull(),
+    /** Rows at 0 copies, kept for the builder only (see `DeckList.placeholders`). */
+    placeholders: jsonb("placeholders").$type<NonNullable<DeckList["placeholders"]>>().notNull().default([]),
     /** No rule problems in its format (online status not included). */
     legal: boolean("legal").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -83,6 +85,8 @@ export const deckAutosave = pgTable(
     format: text("format").notNull(),
     categories: jsonb("categories").$type<Record<string, string[]>>().notNull(),
     entries: jsonb("entries").$type<StoredEntry[]>().notNull(),
+    /** Rows at 0 copies, kept for the builder only (see `DeckList.placeholders`). */
+    placeholders: jsonb("placeholders").$type<NonNullable<DeckList["placeholders"]>>().notNull().default([]),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("deck_autosave_owner").on(t.ownerId, t.createdAt)],

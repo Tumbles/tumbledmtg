@@ -67,6 +67,10 @@ describe("layout", () => {
     s = lowerCopy(s, "main", id);
     expect(lands(s).rows[0]).toMatchObject({ count: 0, arts: [{ art: art(1), count: 0 }] });
     expect(toList(s).entries).toEqual([]);
+    // It is saved apart from the deck's entries, and comes back on reload.
+    const saved = toList(s);
+    expect(saved.placeholders).toMatchObject([{ count: 0 }]);
+    expect(toList(fromList(saved, "standard"))).toEqual(saved);
     s = addCopy(s, "Test Forest", at);
     expect(lands(s).rows[0]).toMatchObject({ count: 1, arts: [{ art: art(1), count: 1 }] });
   });

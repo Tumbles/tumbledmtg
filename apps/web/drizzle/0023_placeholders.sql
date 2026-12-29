@@ -1,0 +1,2 @@
+ALTER TABLE "deck_autosave" ADD COLUMN "placeholders" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
+ALTER TABLE "deck_version" ADD COLUMN "placeholders" jsonb DEFAULT '[]'::jsonb NOT NULL;

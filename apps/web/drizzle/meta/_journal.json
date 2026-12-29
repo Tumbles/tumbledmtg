@@ -162,6 +162,13 @@
       "when": 1797950886890,
       "tag": "0022_trait_equal_weight",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798546812482,
+      "tag": "0023_placeholders",
+      "breakpoints": true
     }
   ]
 }

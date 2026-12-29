@@ -26,6 +26,11 @@ export const deckListSchema = z.object({
   /** Ordered category names per section, including empty categories. */
   categories: z.record(z.string(), z.array(z.string().max(60)).max(50)),
   entries: z.array(storedEntrySchema).max(1000),
+  /**
+   * Cards the owner lowered to 0 copies and keeps in the builder. They are not part of the deck, so they are kept apart from
+   * `entries`: nothing that counts, plays or publishes a list reads them.
+   */
+  placeholders: z.array(storedEntrySchema.extend({ count: z.literal(0) })).max(1000).optional(),
 });
 export type DeckList = z.infer<typeof deckListSchema>;
 

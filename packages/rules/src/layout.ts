@@ -262,32 +262,34 @@ export function deckCounts(state: DeckState, format: FormatDef): Map<string, num
 export function toList(state: DeckState): DeckList {
   const categories: Record<string, string[]> = {};
   const entries: StoredEntry[] = [];
+  const placeholders: NonNullable<DeckList["placeholders"]> = [];
+  const add = (e: StoredEntry) => (e.count === 0 ? placeholders.push({ ...e, count: 0 }) : entries.push(e));
   for (const [section, sec] of Object.entries(state.sections)) {
     categories[section] = sec.categories.map((c) => c.name);
     const push = (rows: Row[], category: number | null) =>
       rows.forEach((row, position) => {
-        if (row.count === 0) return;
-        if (row.arts) for (const a of row.arts) entries.push({ name: row.name, count: a.count, section, category, position, art: a.art });
-        else entries.push({ name: row.name, count: row.count, section, category, position });
+        if (row.arts) for (const a of row.arts) add({ name: row.name, count: a.count, section, category, position, art: a.art });
+        else add({ name: row.name, count: row.count, section, category, position });
       });
     push(sec.loose, null);
     sec.categories.forEach((c, i) => push(c.rows, i));
   }
-  return { categories, entries };
+  return placeholders.length ? { categories, entries, placeholders } : { categories, entries };
 }
 
 /** Rebuilds the builder state. Entries of one card in one section merge into one row; unknown sections go through `changeFormat`. */
 export function fromList(list: DeckList, formatId: string): DeckState {
   const sections: Record<string, SectionState> = {};
   const catIds: Record<string, string[]> = {};
-  const sectionIds = new Set([...Object.keys(list.categories), ...list.entries.map((e) => e.section)]);
+  const all: StoredEntry[] = [...list.entries, ...(list.placeholders ?? [])];
+  const sectionIds = new Set([...Object.keys(list.categories), ...all.map((e) => e.section)]);
   for (const id of sectionIds) {
     const cats = (list.categories[id] ?? []).map((name) => ({ id: newId("c"), name, rows: [] as Row[] }));
     catIds[id] = cats.map((c) => c.id);
     sections[id] = { loose: [], categories: cats };
   }
   let state: DeckState = { format: formatId, sections };
-  const sorted = [...list.entries].map((e, i) => ({ e, i })).sort((a, b) => a.e.position - b.e.position || a.i - b.i);
+  const sorted = all.map((e, i) => ({ e, i })).sort((a, b) => a.e.position - b.e.position || a.i - b.i);
   // Insert each group's entries in position order; merging happens in addCopy.
   for (const { e } of sorted) {
     const category = e.category === null ? null : (catIds[e.section]?.[e.category] ?? null);

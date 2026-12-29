@@ -44,6 +44,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("decks (needs TEST_DATABASE_URL)
     expect(v!.legal).toBe(true);
   });
 
+  it("keeps cards at 0 copies for the owner only, outside the list and without a new version", async () => {
+    const zero = { name: "Test Bear", count: 0 as const, section: "side", category: null, position: 0 };
+    const withZero = input(4);
+    withZero.list.placeholders = [zero];
+    expect(await d.saveDeck(db, "u1", id, withZero)).toEqual({ versionNo: 1 });
+    const mine = await d.getDeck(db, id, "u1");
+    expect(mine!.placeholders).toEqual([zero]);
+    expect(mine!.list.entries.some((e) => e.count === 0)).toBe(false);
+    expect((await d.getDeck(db, id, "u2"))!.placeholders).toEqual([]);
+    await d.saveDeck(db, "u1", id, input(4));
+    expect((await d.getDeck(db, id, "u1"))!.placeholders).toEqual([]);
+  });
+
   it("Save makes a new version only when the list changed", async () => {
     expect(await d.saveDeck(db, "u1", id, { ...input(4), name: "Renamed" })).toEqual({ versionNo: 1 });
     expect(await d.saveDeck(db, "u1", id, input(3))).toEqual({ versionNo: 2 });

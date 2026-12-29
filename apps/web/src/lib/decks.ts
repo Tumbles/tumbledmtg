@@ -71,7 +71,7 @@ export async function createDeck(db: Db, ownerId: string, input: DeckInput): Pro
   const entries = await resolveEntries(db, input.list.entries);
   await db.transaction(async (tx) => {
     await tx.insert(deck).values({ id, ownerId, name: input.name, format: input.format, visibility: "private", description: input.description });
-    const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo: 1, categories: input.list.categories, entries, legal: isLegal(input.format, input.list) }).returning({ id: deckVersion.id });
+    const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo: 1, categories: input.list.categories, entries, placeholders: input.list.placeholders ?? [], legal: isLegal(input.format, input.list) }).returning({ id: deckVersion.id });
     await tx.update(deck).set({ currentVersionId: v!.id }).where(eq(deck.id, id));
     await replaceSameName(tx, ownerId, input.name, id);
   });
@@ -91,13 +91,15 @@ export async function saveDeck(db: Db, ownerId: string, id: string, input: DeckI
   if (cur && sameVersions && cur.legal === isLegal(input.format, input.list) && sameList(input.list, cur)) {
     await db.transaction(async (tx) => {
       await tx.update(deck).set(meta).where(eq(deck.id, id));
+      // Rows at 0 are not part of the list, so changing only them makes no new version
+      await tx.update(deckVersion).set({ placeholders: input.list.placeholders ?? [] }).where(eq(deckVersion.id, cur.id));
       await replaceSameName(tx, ownerId, input.name, id);
     });
     return { versionNo: cur.versionNo };
   }
   const versionNo = (cur?.versionNo ?? 0) + 1;
   await db.transaction(async (tx) => {
-    const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo, categories: input.list.categories, entries, legal: isLegal(input.format, input.list) }).returning({ id: deckVersion.id });
+    const [v] = await tx.insert(deckVersion).values({ deckId: id, versionNo, categories: input.list.categories, entries, placeholders: input.list.placeholders ?? [], legal: isLegal(input.format, input.list) }).returning({ id: deckVersion.id });
     await tx.update(deck).set({ ...meta, currentVersionId: v!.id }).where(eq(deck.id, id));
     await replaceSameName(tx, ownerId, input.name, id);
   });
@@ -290,6 +292,8 @@ export interface LoadedDeck {
   /** On TumbleBot's choice list (set by admins). */
   botPick: boolean;
   list: DeckList;
+  /** Rows at 0 copies; given to the owner only, for the builder. */
+  placeholders: NonNullable<DeckList["placeholders"]>;
 }
 
 /** A version whose decklist is public whatever the deck's visibility: registered in a tournament that has started, or played in a league run that has ended. */
@@ -317,6 +321,7 @@ export async function getDeck(db: Db, id: string, viewerId: string | null, versi
   return {
     id: d.id, ownerId: d.ownerId, owner: row.owner, ownerUsername: row.ownerUsername, name: d.name, format: d.format, visibility: d.visibility, published: d.published, withMaybe: d.withMaybe, sourceDeckId: d.sourceDeckId, description: d.description,
     versionNo: v.versionNo, current: v.id === d.currentVersionId, updatedAt: d.updatedAt, botPick: d.botPick, list: { categories: v.categories, entries: v.entries },
+    placeholders: viewerId && d.ownerId === viewerId ? v.placeholders : [],
   };
 }
 
@@ -408,7 +413,7 @@ export async function addAutosave(db: Db, ownerId: string, input: AutosaveInput)
   }
   const [row] = await db
     .insert(deckAutosave)
-    .values({ ownerId, deckId: input.deckId, name: input.name, format: input.format, categories: input.list.categories, entries: input.list.entries })
+    .values({ ownerId, deckId: input.deckId, name: input.name, format: input.format, categories: input.list.categories, entries: input.list.entries, placeholders: input.list.placeholders ?? [] })
     .returning({ id: deckAutosave.id });
   const keep = db.select({ id: deckAutosave.id }).from(deckAutosave).where(eq(deckAutosave.ownerId, ownerId)).orderBy(desc(deckAutosave.createdAt), desc(deckAutosave.id)).limit(AUTOSAVE_LIMIT);
   await db.delete(deckAutosave).where(and(eq(deckAutosave.ownerId, ownerId), notInArray(deckAutosave.id, keep)));
@@ -425,7 +430,7 @@ export async function listAutosaves(db: Db, ownerId: string) {
 
 export async function getAutosave(db: Db, ownerId: string, id: number) {
   const [row] = await db.select().from(deckAutosave).where(and(eq(deckAutosave.id, id), eq(deckAutosave.ownerId, ownerId)));
-  return row ? { id: row.id, deckId: row.deckId, name: row.name, format: row.format, createdAt: row.createdAt, list: { categories: row.categories, entries: row.entries } } : null;
+  return row ? { id: row.id, deckId: row.deckId, name: row.name, format: row.format, createdAt: row.createdAt, list: { categories: row.categories, entries: row.entries, placeholders: row.placeholders } } : null;
 }
 
 export interface VersionInfo {

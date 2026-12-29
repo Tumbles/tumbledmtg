@@ -18,7 +18,7 @@ export default async function EditDeckPage({ params, searchParams }: { params: P
   const autosave = Number((await searchParams).autosave);
   return (
     <BuilderLoader
-      start={{ id: d.id, name: d.name, format: d.format, visibility: d.visibility as Visibility, description: d.description, list: d.list }}
+      start={{ id: d.id, name: d.name, format: d.format, visibility: d.visibility as Visibility, description: d.description, list: { ...d.list, placeholders: d.placeholders } }}
       signedIn
       pictureBase={PICTURE_BASE}
       open={{ autosave: Number.isInteger(autosave) ? autosave : null, local: null, localAutosave: null }}

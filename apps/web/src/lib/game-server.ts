@@ -24,6 +24,8 @@ export interface GameServerMatch {
   /** Tournament matches: the ready countdown before game 1. */
   /** Ranked, league and tournament matches: the TumbleBot button works for one turn cycle per game. */
   competitive: boolean;
+  /** The match can be watched with a watch token (tournament, custom and vs AI matches). */
+  spectators: boolean;
   readySeconds: number | null;
   /** Time to sideboard before each game after the first; null for best of 1. */
   sideboardSeconds: number | null;
@@ -50,6 +52,14 @@ export function seatToken(p: { matchId: string; seat: number; userId: string; na
   if (!key) throw new Error("GAME_SERVER_SECRET is not set");
   const iat = Math.floor(now / 1000);
   const body = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify({ sub: p.userId, match: p.matchId, seat: p.seat, name: p.name, iat, exp: iat + TOKEN_TTL_SECONDS }))}`;
+  return `${body}.${createHmac("sha256", key).update(body).digest("base64url")}`;
+}
+
+/** A JWT (HS256) that lets one person watch one match: no seat, `watch: true`. The game server refuses it for a match sent without `spectators`. */
+export function watchToken(p: { matchId: string; userId: string; name: string }, now = Date.now(), key = secret()): string {
+  if (!key) throw new Error("GAME_SERVER_SECRET is not set");
+  const iat = Math.floor(now / 1000);
+  const body = `${b64(JSON.stringify({ alg: "HS256", typ: "JWT" }))}.${b64(JSON.stringify({ sub: p.userId, match: p.matchId, watch: true, name: p.name, iat, exp: iat + TOKEN_TTL_SECONDS }))}`;
   return `${body}.${createHmac("sha256", key).update(body).digest("base64url")}`;
 }
 

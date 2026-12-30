@@ -57,6 +57,7 @@ Every call carries `Authorization: Bearer <GAME_SERVER_SECRET>`. Anything else g
 - `wins`: optional, the games each seat has before game 1, by seat (a tournament Grand Final sends `[1, 0]`).
 - `bestOf`: 1, 3 or 5. A match never ends drawn. It ends when a player has won more than half of `bestOf` games, or when at least `bestOf` games have been played and one player has won more games than the other. Otherwise the players play another game, until one player leads or a clock runs out. After a drawn game, the player who chose who plays first in that game chooses again (without choosing built, the same player plays first).
 - `competitive`: `true` for ranked, league and tournament matches. In these, once a player switches the TumbleBot button on in a game, it is switched off and locked for the rest of that game as soon as both an opponent's turn and their own turn have ended (extra turns in a row count as one). Missing means `false`.
+- `spectators`: `true` when the match may be watched (every source but `queue` and `league`: Brett, 2026-12-30). Missing means `false`. See "Watching" below.
 - `readySeconds`: tournament matches only; `null` otherwise. The client shows a countdown of this length from the moment the match is created, with a Ready button for each player. Game 1 starts when both players have pressed Ready, or when the countdown ends if that is sooner. Clocks don't run before game 1 starts. With `null`, game 1 starts when every seat has connected.
 - `disconnectSeconds`: a player who is disconnected this long in a row loses the match (`disconnect`). A player who never connects counts as disconnected from the moment the match is created, or from the end of the ready countdown when there is one. If no player has connected after this long, the match ends with no result (`abandoned`).
 - `deck`: card names as in the site's card data (`cards.json`, from `TbldPool export-site`). `art` is a basic land's version number (`Mountain|TBLD|69`); without it, use the default version. The site only sends decks that are legal and contain only implemented cards.
@@ -113,3 +114,7 @@ Each item is tested before the next starts. The first five are needed before the
 6. Match clock, ready countdown, the disconnect rule, and extra games instead of drawn matches (`bestOf` above).
 7. Best of 3 with sideboarding and the sideboarding timer: the client needs a sideboard screen.
 8. Duplex online (last).
+
+### Watching
+
+A watch token is a seat token with `"watch": true` and no `seat` (`sub` is the viewer's user ID, or `guest`). The site's `/matches/<id>/watch` issues one for a match in progress that may be watched and sends the viewer to `GAME_CLIENT_URL/match/<matchId>#token=<watch token>`. The game server refuses it (`{t:"refused", reason:"nowatch"}`) unless the match was created with `spectators: true`. A watcher is sent only public information (no hands beyond their size, no library, no face-down cards), seat 1 at the bottom; it can do nothing in the game, and the players are not told beyond a log line on the server.

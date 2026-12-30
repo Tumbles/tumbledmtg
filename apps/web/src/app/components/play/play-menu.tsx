@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import type { OpenGameView, PlayState } from "@/lib/play";
-import { CLOCK_CHOICES, clockById, DEFAULT_BEST_OF, PLAY_FORMATS, QUEUES, type QueueDef } from "@/lib/play-config";
+import { CLOCK_CHOICES, clockById, DEFAULT_BEST_OF, PLAY_FORMATS, QUEUES, SOURCE_LABELS, type QueueDef } from "@/lib/play-config";
 import { STRUCTURE_LABELS } from "@/lib/tournament-config";
 import { LocalTime } from "../tournaments/local-time";
 import { TournamentButton } from "../tournaments/tournament-buttons";
@@ -384,6 +384,21 @@ function Online({ s }: { s: PlayState }) {
   );
 }
 
+function LiveGames({ s }: { s: PlayState }) {
+  return (
+    <section className="panel online">
+      <h2>Watch <span className="muted">{s.live.length}</span></h2>
+      {s.live.map((m) => (
+        <div key={m.id} className="who">
+          <span>{m.players.map((p) => p.name).join(" vs ")} <span className="muted small">{SOURCE_LABELS[m.source] ?? m.source}{m.players.some((p) => p.gamesWon) ? ` · ${m.players.map((p) => p.gamesWon).join("–")}` : ""}</span></span>
+          <a className="link" href={`/matches/${m.id}/watch`}>Watch</a>
+        </div>
+      ))}
+      {!s.live.length && <p className="muted small">No games to watch right now. Ranked and league games can't be watched.</p>}
+    </section>
+  );
+}
+
 function Menu({ initial, signedIn }: { initial: PlayState; signedIn: boolean }) {
   const live = usePlayState(initial, true, signedIn) ?? initial;
   const s = signedIn ? live : { ...live, me: null };
@@ -402,7 +417,7 @@ function Menu({ initial, signedIn }: { initial: PlayState; signedIn: boolean }) 
           <div className="queues">{QUEUES.map((q) => <QueuePanel key={q.id} q={q} s={s} />)}</div>
           <Tournaments s={s} signedIn={Boolean(s.me)} />
         </div>
-        <div className="col side"><VsAi /><CustomGames s={s} /><Online s={s} /></div>
+        <div className="col side"><VsAi /><CustomGames s={s} /><Online s={s} /><LiveGames s={s} /></div>
       </div>
     </div>
   );

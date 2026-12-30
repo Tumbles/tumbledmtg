@@ -61,6 +61,7 @@ function Pairing({ v, p, stage, last, latest, viewerId }: { v: TournamentView; p
       </td>
       <td>
         {p.matchId && viewerId && (p.a === viewerId || p.b === viewerId) && (p.status === "starting" || p.status === "playing") && <a className="button" href={`/matches/${p.matchId}/play`}>Go to match</a>}
+        {p.matchId && !(viewerId && (p.a === viewerId || p.b === viewerId)) && (p.status === "starting" || p.status === "playing") && <a href={`/matches/${p.matchId}/watch`}>Watch</a>}
         {v.organiser && p.matchId && latest && b && a?.userId && b.userId && <SetResult id={v.t.id} matchId={p.matchId} bestOf={p.bestOf} a={{ userId: a.userId, name: a.name }} b={{ userId: b.userId, name: b.name }} />}
       </td>
     </tr>

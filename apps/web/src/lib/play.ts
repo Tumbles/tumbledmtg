@@ -11,7 +11,7 @@ import { eventsUrl, gameServer, gameServerMatchCount, siteUrl, type GameDeckCard
 import { afterLeagueMatch, joinLeagueQueue, myRun, type MyRun } from "./leagues";
 import { maintenance } from "./maintenance";
 import { isAway, onlineIds, playChanged } from "./play-bus";
-import { AWAY_MS, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS } from "./play-config";
+import { AWAY_MS, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS, spectatable } from "./play-config";
 import { READY_SECONDS } from "./tournament-config";
 import { playerRatings, rateMatch, type PlayerRating } from "./ratings";
 import { recordGameStat, type GameFacts } from "./stats";
@@ -167,6 +167,7 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
   try {
     await gameServer().createMatch({
       matchId: id, format: m.format, bestOf: m.bestOf, wins: players.some((p) => p.gamesWon) ? players.map((p) => p.gamesWon) : undefined, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
+      spectators: spectatable(m.source),
       competitive: m.source === "league" || m.source === "tournament" || (m.source === "queue" && m.rated),
       readySeconds: m.source === "tournament" ? READY_SECONDS : null, sideboardSeconds: m.bestOf > 1 ? SIDEBOARD_SECONDS : null,
       players: players.map((p) => (m.source === "ai" || m.source === "tournament") && p.userId === null
@@ -502,6 +503,8 @@ export interface PlayState {
   tournaments: TournamentStrip[];
   /** While a card update pauses new games: what to tell players. */
   maintenance?: string | null;
+  /** Matches in progress that anyone may watch (not ranked or league), newest first. */
+  live: { id: string; source: string; players: { name: string; gamesWon: number }[] }[];
   me: null | {
     id: string;
     username: string | null;
@@ -512,6 +515,20 @@ export interface PlayState {
     /** The viewer's shown rating and ladder place in each format with a ranked queue. */
     ratings: PlayerRating[];
   };
+}
+
+/** Matches in progress that can be watched, with their players and score. */
+async function liveMatches(db: Db): Promise<PlayState["live"]> {
+  const rows = await db.select({ id: match.id, source: match.source, createdAt: match.createdAt }).from(match)
+    .where(and(inArray(match.status, ACTIVE), gt(match.createdAt, new Date(Date.now() - MATCH_STALE_MS)), ne(match.source, "queue"), ne(match.source, "league")))
+    .orderBy(desc(match.createdAt)).limit(30);
+  if (!rows.length) return [];
+  const seats = await db.select({ matchId: matchPlayer.matchId, seat: matchPlayer.seat, name: matchPlayer.name, gamesWon: matchPlayer.gamesWon }).from(matchPlayer)
+    .where(inArray(matchPlayer.matchId, rows.map((r) => r.id))).orderBy(asc(matchPlayer.seat));
+  return rows.filter((r) => spectatable(r.source)).map((r) => ({
+    id: r.id, source: r.source,
+    players: seats.filter((p) => p.matchId === r.id).map((p) => ({ name: p.name, gamesWon: p.gamesWon })),
+  }));
 }
 
 /** What the play menu shows `viewerId` (null = a visitor). */
@@ -534,7 +551,8 @@ export async function playState(db: Db, viewerId: string | null): Promise<PlaySt
   const games = await openGameViews(db, and(eq(openGame.status, "open"), visible));
   const tournaments = await tournamentStrip(db, viewerId);
   const paused = maintenance();
-  if (!viewerId) return { online, queues, playing, games, tournaments, maintenance: paused, me: null };
+  const live = await liveMatches(db);
+  if (!viewerId) return { online, queues, playing, games, tournaments, maintenance: paused, live, me: null };
 
   const [q] = await db.select().from(queueEntry).where(eq(queueEntry.userId, viewerId));
   const [u] = await db.select({ username: user.username }).from(user).where(eq(user.id, viewerId));
@@ -546,7 +564,7 @@ export async function playState(db: Db, viewerId: string | null): Promise<PlaySt
       .where(and(eq(match.id, mid), or(isNull(matchPlayer.userId), ne(matchPlayer.userId, viewerId))));
     current = { id: mid, status: row?.status ?? "starting", opponent: row?.opponent ?? "?" };
   }
-  return { online, queues, playing, games, tournaments, maintenance: paused, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current, leagueRun: await myRun(db, viewerId), ratings: await playerRatings(db, viewerId, [...new Set(QUEUES.filter((x) => x.rated).map((x) => x.format))]) } };
+  return { online, queues, playing, games, tournaments, maintenance: paused, live, me: { id: viewerId, username: u?.username ?? null, queue: q ? { id: q.queue, since: q.joinedAt.toISOString() } : null, match: current, leagueRun: await myRun(db, viewerId), ratings: await playerRatings(db, viewerId, [...new Set(QUEUES.filter((x) => x.rated).map((x) => x.format))]) } };
 }
 
 export interface MatchView {

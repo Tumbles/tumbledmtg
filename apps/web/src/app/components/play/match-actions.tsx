@@ -1,9 +1,10 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { spectatable } from "@/lib/play-config";
 import { call, usePlayState } from "./play-client";
 
-/** Go to match, plus Cancel (custom games) or Concede Match (ranked and league), for a player in an unfinished match. Reloads the page when the match changes. */
+/** Watch, for anyone else in a match that can be watched (not ranked or league). Go to match, plus Cancel (custom games) or Concede Match (ranked and league), for a player in an unfinished match. Reloads the page when the match changes. */
 export function MatchActions({ id, player, status, source }: { id: string; player: boolean; status: string; source: string }) {
   const router = useRouter();
   const active = status === "starting" || status === "playing";
@@ -15,7 +16,8 @@ export function MatchActions({ id, player, status, source }: { id: string; playe
     if (first.current) return void (first.current = false);
     router.refresh();
   }, [s, router]);
-  if (!player || !active) return null;
+  if (!active) return null;
+  if (!player) return spectatable(source) ? <p className="deck-head"><a className="button" href={`/matches/${id}/watch`}>Watch</a></p> : null;
   return (
     <p className="deck-head">
       <a className="button" href={`/matches/${id}/play`}>Go to match</a>

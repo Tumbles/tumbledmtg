@@ -45,7 +45,9 @@ services:
       HOME: /tmp
       # Each match is saved after every action and carried on after a restart (two saves kept per match)
       TBLD_SAVE_DIR: /app/saves
-    command: ["java", "-Xmx3g", "-Dio.netty.tryReflectionSetAccessible=true", "-Dfile.encoding=UTF-8", "-Dtbld.playtest=false", "-jar", "/app/tbld-server.jar", "tbld", "8091"]
+    # DontCompileHugeMethods off: Java never compiles very large methods otherwise, and the engine's card checks are in some
+    # (TumbleBot's Myr combo turn took 2.7 times the processor time, 2026-12-29)
+    command: ["java", "-Xmx3g", "-XX:-DontCompileHugeMethods", "-Dio.netty.tryReflectionSetAccessible=true", "-Dfile.encoding=UTF-8", "-Dtbld.playtest=false", "-jar", "/app/tbld-server.jar", "tbld", "8091"]
     volumes:
       - ./game/tbld-server.jar:/app/tbld-server.jar:ro
       - ${TBLD_FORGE_DIR:-/opt/tbld-forge}/forge-gui:/app/forge-gui

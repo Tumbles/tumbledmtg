@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { SiteCard } from "@tbld/cards";
 import { CardArt } from "../../components/card-art";
+import { CardText } from "./card-text";
 import { getDb } from "@/db";
 import { card as cardTable, cardAlias, cardVersion } from "@/db/schema";
 import { cardPictureUrl, findCard } from "@/lib/cards";
@@ -92,12 +93,12 @@ export default async function CardPage({ params }: { params: Params }) {
       <div>
         <h1>{c.name} <span className="muted">{c.cost}</span></h1>
         <p>{c.typeLine}{pt(c) && ` · ${pt(c)}`}</p>
-        {c.text && <div className="oracle">{c.text}</div>}
+        {c.text && <div className="oracle"><CardText text={c.text} /></div>}
         {c.backFace && (
           <>
             <h2>{c.backFace.name}</h2>
             <p>{c.backFace.typeLine}{pt(c.backFace) && ` · ${pt(c.backFace)}`}</p>
-            {c.backFace.text && <div className="oracle">{c.backFace.text}</div>}
+            {c.backFace.text && <div className="oracle"><CardText text={c.backFace.text} /></div>}
           </>
         )}
         <p className="muted">

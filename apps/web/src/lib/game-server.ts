@@ -22,6 +22,8 @@ export interface GameServerMatch {
   /** Each player's time for the whole match; null = no clock. */
   clock: { seconds: number } | null;
   /** Tournament matches: the ready countdown before game 1. */
+  /** Ranked, league and tournament matches: the TumbleBot button works for one turn cycle per game. */
+  competitive: boolean;
   readySeconds: number | null;
   /** Time to sideboard before each game after the first; null for best of 1. */
   sideboardSeconds: number | null;

@@ -167,6 +167,7 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
   try {
     await gameServer().createMatch({
       matchId: id, format: m.format, bestOf: m.bestOf, wins: players.some((p) => p.gamesWon) ? players.map((p) => p.gamesWon) : undefined, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
+      competitive: m.source === "league" || m.source === "tournament" || (m.source === "queue" && m.rated),
       readySeconds: m.source === "tournament" ? READY_SECONDS : null, sideboardSeconds: m.bestOf > 1 ? SIDEBOARD_SECONDS : null,
       players: players.map((p) => (m.source === "ai" || m.source === "tournament") && p.userId === null
         ? { seat: p.seat, ai: true, name: p.name, deck: gameDeck(m.format, p.entries), avatar: `${siteUrl()}${BOT_AVATAR}` }

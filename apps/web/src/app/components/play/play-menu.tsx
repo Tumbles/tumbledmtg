@@ -347,7 +347,7 @@ function Tournaments({ s, signedIn }: { s: PlayState; signedIn: boolean }) {
     <section className="panel">
       <div className="panel-head">
         <h2>Tournaments</h2>
-        <Link className="small" href="/tournaments">Schedule</Link>
+        <Link className="small" href="/tournaments">Tournament History</Link>
       </div>
       {s.tournaments.map((t) => (
         <div key={t.id} className="game">

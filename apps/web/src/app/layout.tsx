@@ -28,9 +28,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/play">Play Online</Link>
             <Link href="/build">Deckbuilder</Link>
             <span className="nav-sep" aria-hidden />
-            <Link href="/rules/standard">Info/Rules</Link>
-            <Link href="/tournaments">Tournaments</Link>
-            </div>
+            <Link href="/rules/standard">Info/Rules</Link>            </div>
             <span className="spacer" />
             <UserMenu />
           </nav>

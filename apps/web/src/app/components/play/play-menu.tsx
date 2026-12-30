@@ -394,7 +394,7 @@ function LiveGames({ s }: { s: PlayState }) {
           <a className="link" href={`/matches/${m.id}/watch`}>Watch</a>
         </div>
       ))}
-      {!s.live.length && <p className="muted small">No games to watch right now. Ranked and league games can't be watched.</p>}
+      {!s.live.length && <p className="muted small">No games to watch right now.</p>}
     </section>
   );
 }

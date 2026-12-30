@@ -153,7 +153,8 @@ class Parser {
       return null;
     }
     if (value === "") {
-      this.warnings.push(`"${rawKey}" needs a value`);
+      // text:"" is what the Text button leaves for typing into, so it is not a mistake
+      if (!(quoted && key === "text")) this.warnings.push(`"${rawKey}" needs a value`);
       return null;
     }
     if (key === "order") {

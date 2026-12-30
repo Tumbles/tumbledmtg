@@ -52,8 +52,9 @@ export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = n
       const kid = compile(node.child, warn, allTags, deckTitle);
       return (c) => !kid(c);
     }
+    // A plain word is a card name; in the deck search it is card text
     case "word":
-      return textMatch([node.value]);
+      return deckTitle ? textMatch([node.value]) : nameContains(node.value);
     case "exact": {
       const v = node.value.toLowerCase();
       return (c) => c.names.includes(v);
@@ -61,6 +62,11 @@ export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = n
     case "term":
       return compileTerm(node, warn, allTags, deckTitle);
   }
+}
+
+function nameContains(value: string): Compiled {
+  const v = value.toLowerCase();
+  return (c) => c.names.some((n) => n.includes(v));
 }
 
 /** Every needle appears in the card text; `~` stands for the card's own name. */
@@ -87,7 +93,7 @@ function compileTerm(node: Extract<Node, { type: "term" }>, warn: Warn, allTags:
     // Without a deck, title: is another way to write name:
     case "name": {
       const v = value.toLowerCase();
-      if (op === ":") return (c) => c.names.some((n) => n.includes(v));
+      if (op === ":") return nameContains(v);
       if (op === "=") return (c) => c.names.includes(v);
       if (op === "!=") return (c) => !c.names.includes(v);
       return ignore(`name does not support "${op}"`);

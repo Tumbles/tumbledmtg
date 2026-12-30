@@ -1,8 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { filterParams, filtersActive, NO_FILTERS, statsActive, withTag, type Bounds, type Filters } from "@/lib/card-filters";
-import { ColourFilter, FilterButton, StatsFilter, TagList, TypeFilter } from "./card-filters";
+import { filterParams, filtersActive, NO_FILTERS, statsActive, withTag, withTextTerm, type Bounds, type Filters } from "@/lib/card-filters";
+import { ColourFilter, FilterButton, StatsFilter, TagList, TextButton, TypeFilter } from "./card-filters";
 
 const box = () => document.querySelector<HTMLInputElement>('.searchbar input[name="q"]');
 
@@ -41,8 +41,18 @@ export function SearchFilters({ filters, hasQ, types, tags, bounds }: { filters:
     el.focus();
   };
 
+  const addText = () => {
+    const el = box();
+    if (!el) return;
+    const next = withTextTerm(el.value);
+    el.value = next.query;
+    el.focus();
+    el.setSelectionRange(next.cursor, next.cursor);
+  };
+
   return (
     <div className="filterbar">
+      <TextButton onClick={addText} />
       <FilterButton label="Color" active={f.colors.length > 0}><ColourFilter f={f} onChange={change} /></FilterButton>
       <FilterButton label="Type" active={f.types.length + f.notTypes.length > 0}><TypeFilter f={f} onChange={change} options={types} /></FilterButton>
       <FilterButton label="Stats" active={statsActive(f)}><StatsFilter f={f} onChange={change} bounds={bounds} /></FilterButton>

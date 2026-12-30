@@ -7,8 +7,10 @@ const index = buildIndex(cardsFileSchema.parse(fixture).cards);
 const names = (q: string) => search(index, q).cards.map((c) => c.name);
 
 describe("terms", () => {
-  it("bare words match the card text, name: and title: the name", () => {
-    expect(names("flying")).toEqual(names("o:flying"));
+  it("bare words, name: and title: match the card name, not its text", () => {
+    expect(names("giant")).toEqual(names("name:giant"));
+    expect(names("flying")).toEqual([]);
+    expect(search(index, 'name:giant text:""')).toMatchObject({ warnings: [] });
     expect(names("name:test name:bear")).toEqual(["Test Bear"]);
     expect(names("name:giant")).toEqual(["Test Giant Spider", "Test Giant"]);
     expect(names("title:giant")).toEqual(names("name:giant"));

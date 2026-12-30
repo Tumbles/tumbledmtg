@@ -1,12 +1,13 @@
 "use client";
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import type { SiteCard } from "@tbld/cards";
 import { artLabel, highestArt, sectionTotal, type Category, type DeckState, type Place, type Row, type SectionDef } from "@tbld/rules";
 import { search, type IndexedCard, type SearchIndex } from "@tbld/search";
 import { hideHover, showHover } from "../hover";
 import { Mana } from "../mana";
-import { ColourFilter, FilterButton, StatsFilter, TagList, TypeFilter } from "../card-filters";
-import { filterQuery, filtersActive, NO_FILTERS, orderedTags, statBounds, statsActive, typeOptions, withTag, type Filters } from "@/lib/card-filters";
+import { ColourFilter, FilterButton, StatsFilter, TagList, TextButton, TypeFilter } from "../card-filters";
+import { filterQuery, filtersActive, NO_FILTERS, orderedTags, statBounds, statsActive, typeOptions, withTag, withTextTerm, type Filters } from "@/lib/card-filters";
 
 /** Back face picture of a card that really has one (a double-faced card); adventures and other single-faced cards give null. */
 export function realBackSha(c: SiteCard): string | null {
@@ -91,6 +92,15 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
   const tags = useMemo(() => (pool ? orderedTags(pool.index) : []), [pool]);
   const bounds = useMemo(() => statBounds(pool?.cards ?? []), [pool]);
 
+  const searchBox = useRef<HTMLInputElement>(null);
+  const addText = () => {
+    const next = withTextTerm(q);
+    // The box must hold the new text before the cursor can be placed in it
+    flushSync(() => setQ(next.query));
+    searchBox.current?.focus();
+    searchBox.current?.setSelectionRange(next.cursor, next.cursor);
+  };
+
   const over = (e: DragEvent) => {
     if (dnd.current?.kind !== "row") return;
     e.preventDefault();
@@ -106,8 +116,9 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
 
   return (
     <aside className="db-pool" onDragOver={over} onDrop={dropped}>
-      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search, e.g. t:creature mv<=3" aria-label="Search the card pool" autoFocus />
+      <input ref={searchBox} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search, e.g. t:creature mv<=3" aria-label="Search the card pool" autoFocus />
       <div className="filters">
+        <TextButton onClick={addText} />
         <FilterButton label="Color" active={f.colors.length > 0}><ColourFilter f={f} onChange={setF} /></FilterButton>
         <FilterButton label="Type" active={f.types.length + f.notTypes.length > 0}><TypeFilter f={f} onChange={setF} options={types} /></FilterButton>
         <FilterButton label="Stats" active={statsActive(f)}><StatsFilter f={f} onChange={setF} bounds={bounds} /></FilterButton>

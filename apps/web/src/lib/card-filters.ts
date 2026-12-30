@@ -110,6 +110,12 @@ export function orderedTags({ entries, allTags }: SearchIndex): string[] {
   return [...first.filter((t) => allTags.has(t)), ...rest.filter((t) => !typeWords.has(t)), ...rest.filter((t) => typeWords.has(t))];
 }
 
+/** The Text button: adds `text:""` to the query and says where the cursor goes, between the quotes. */
+export function withTextTerm(query: string): { query: string; cursor: number } {
+  const next = `${query}${query && !/\s$/.test(query) ? " " : ""}text:""`;
+  return { query: next, cursor: next.length - 1 };
+}
+
 const tagTerm = (tag: string) => (/\s/.test(tag) ? `"${tag}"` : tag);
 
 /** How the query already filters by a tag: "on" (searched for), "not" (left out) or null. */

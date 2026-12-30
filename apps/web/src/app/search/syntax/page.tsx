@@ -4,10 +4,10 @@ import Link from "next/link";
 export const metadata: Metadata = { title: "Search syntax" };
 
 const rows: [string, string, string?][] = [
-  ["flying", "Card text contains “flying”. Several words must all match; quote a phrase: \"draw a card\". ~ stands for the card's own name."],
-  ["name:giant  title:giant", "Name contains “giant”."],
+  ["giant", "Name contains “giant”. Several words must all match; quote a phrase: \"giant spider\"."],
+  ["name:giant  title:giant", "Name, the same as typing the words on their own."],
   ['!"Test Bolt"', "Exact name."],
-  ["o:flying  o:\"draw a card\"", "Card text, the same as typing the words on their own."],
+  ["o:flying  text:\"draw a card\"", "Card text contains. ~ stands for the card's own name."],
   ["t:creature  t:elf  t:legendary", "Type line contains (types, supertypes, subtypes)."],
   ["c:wu", "Has at least white and blue. Also c:c (colourless), c:m (multicolour)."],
   ["c=wu", "Exactly white and blue."],

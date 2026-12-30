@@ -59,6 +59,10 @@ export function FilterButton({ label, active, children }: { label: string; activ
   );
 }
 
+export function TextButton({ onClick }: { onClick: () => void }) {
+  return <button type="button" className="secondary" onClick={onClick}>Text</button>;
+}
+
 type Props = { f: Filters; onChange: (f: Filters) => void };
 
 export function ColourFilter({ f, onChange }: Props) {

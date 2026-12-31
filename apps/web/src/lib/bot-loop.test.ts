@@ -71,4 +71,22 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("TumbleBot against itself for sp
     expect((await db.select().from(s.matchPlayer).where(eq(s.matchPlayer.matchId, id))).map((r) => r.deckId)).toEqual([null, null]);
     expect((await db.select().from(s.gameStat).where(eq(s.gameStat.matchId, id))).length).toBe(2); // the games stay counted
   });
+
+  it("rates each deck like a player of its own from every game, but not a mirror", async () => {
+    const r = await import("./bot-ratings");
+    expect((await db.select().from(s.botDeckRating)).length).toBe(0); // the mirror above changed nothing
+    const other = await (await import("./decks")).createDeck(db, "admin", { ...deckInput(), name: "Other bears" });
+    await db.update(s.deck).set({ visibility: "public" }).where(eq(s.deck.id, other));
+    const id = await loop.startBotLoop(db, "admin", [deckId, other]);
+    for (const [game, winner] of [[1, 1], [2, 1], [3, null]] as const) await p.applyEvent(db, { type: "game_ended", matchId: id, game, winnerSeat: winner, reason: winner ? "game_loss" : "draw", log: [] });
+    const rows = await r.botDeckLadder(db, "standard");
+    const a = rows.find((x) => x.deckId === deckId)!;
+    const b = rows.find((x) => x.deckId === other)!;
+    expect([a.wins, a.losses, a.draws, b.wins, b.losses, b.draws]).toEqual([2, 0, 1, 0, 2, 1]);
+    expect(a.rating).toBeGreaterThan(b.rating);
+    await loop.stopBotLoop(db, "admin");
+    // A deck keeps its rating when it leaves the list
+    await db.update(s.deck).set({ botPick: false }).where(eq(s.deck.id, deckId));
+    expect((await r.botDeckLadder(db, "standard")).find((x) => x.deckId === deckId)).toMatchObject({ onList: false, wins: 2 });
+  });
 });

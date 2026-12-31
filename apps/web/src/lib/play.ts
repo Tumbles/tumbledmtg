@@ -13,6 +13,7 @@ import { maintenance } from "./maintenance";
 import { isAway, onlineIds, playChanged } from "./play-bus";
 import { AWAY_MS, BOT_LOOP_PREFIX, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, isBotLoop, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS, spectatable } from "./play-config";
 import { READY_SECONDS } from "./tournament-config";
+import { rateBotGame, rateBotMatch } from "./bot-ratings";
 import { playerRatings, rateMatch, type PlayerRating } from "./ratings";
 import { recordGameStat, type GameFacts } from "./stats";
 import { tournamentStrip, type TournamentStrip } from "./tournaments";
@@ -457,7 +458,10 @@ export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
         await tx.update(matchPlayer).set({ gamesWon: sql`${matchPlayer.gamesWon} + 1` }).where(and(eq(matchPlayer.matchId, m.id), eq(matchPlayer.seat, e.winnerSeat)));
       }
       await tx.update(match).set({ status: "playing", startedAt: m.startedAt ?? new Date() }).where(eq(match.id, m.id));
-      if (inserted.length) await recordGameStat(tx, m.id, { gameNo: e.game, winnerSeat: e.winnerSeat, reason: e.reason, facts: e });
+      if (inserted.length) {
+        await recordGameStat(tx, m.id, { gameNo: e.game, winnerSeat: e.winnerSeat, reason: e.reason, facts: e });
+        await rateBotGame(tx, m.id, e.winnerSeat); // TumbleBot against itself, in an admin's repeating match
+      }
     });
     if (isBotLoop(m.id)) (await import("./bot-loop")).endLoopForUpdate(db, m.id);
   } else if (e.type === "match_ended") {
@@ -470,6 +474,7 @@ export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
         await tx.update(matchPlayer).set({ result: e.winnerSeat === null ? "draw" : sql`case when ${matchPlayer.seat} = ${e.winnerSeat} then 'win' else 'loss' end` })
           .where(eq(matchPlayer.matchId, m.id));
         if (m.rated && e.winnerSeat !== null) await rateMatch(tx, m.id);
+        await rateBotMatch(tx, m.id, e.winnerSeat); // two TumbleBots in a tournament
       }
       if (m.source === "league") await afterLeagueMatch(tx, m.id);
     });

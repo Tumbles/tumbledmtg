@@ -4,6 +4,7 @@ import Link from "next/link";
 import { getFormat } from "@tbld/rules";
 import { getDb } from "@/db";
 import { PLAY_FORMATS } from "@/lib/play-config";
+import { botDeckLadder } from "@/lib/bot-ratings";
 import { ladder, LADDER_DAYS } from "@/lib/ratings";
 
 export const metadata: Metadata = { title: "Ladder" };
@@ -13,6 +14,7 @@ export default async function LadderPage({ searchParams }: { searchParams: Promi
   const { format: f } = await searchParams;
   const format = (PLAY_FORMATS as readonly string[]).includes(f ?? "") ? f! : PLAY_FORMATS[0];
   const rows = await ladder(getDb(), format).catch(() => []);
+  const bots = (await botDeckLadder(getDb(), format).catch(() => [])).filter((d) => d.onList);
   return (
     <>
       <div className="play-head">
@@ -38,6 +40,24 @@ export default async function LadderPage({ searchParams }: { searchParams: Promi
           </tbody>
         </table>
       ) : <p className="muted">Nobody is on the ladder yet.</p>}
+      {bots.length > 0 && (
+        <>
+          <h2>TumbleBot&apos;s decks</h2>
+          <p className="muted small">Each deck on TumbleBot&apos;s Choice list is rated as a player of its own, from games between TumbleBots.</p>
+          <table className="deck-table">
+            <thead><tr><th>Deck</th><th>Rating</th><th>Won–lost</th></tr></thead>
+            <tbody>
+              {bots.map((d) => (
+                <tr key={d.deckId}>
+                  <td><Link href={`/decks/${d.deckId}`}>{d.name}</Link></td>
+                  <td>{d.rating}</td>
+                  <td className="muted">{d.wins}–{d.losses}{d.draws ? `–${d.draws}` : ""}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </>
   );
 }

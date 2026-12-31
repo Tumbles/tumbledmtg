@@ -67,3 +67,21 @@ export const leagueRun = pgTable(
     index("league_run_version").on(t.deckVersionId),
   ],
 );
+
+/**
+ * A deck TumbleBot has piloted, rated as if it were a player of its own (lib/bot-ratings.ts): Glicko-2 from TumbleBot against
+ * TumbleBot games. Kept when the deck leaves TumbleBot's choice list.
+ */
+export const botDeckRating = pgTable(
+  "bot_deck_rating",
+  {
+    deckId: text("deck_id").primaryKey().references(() => deck.id, { onDelete: "cascade" }),
+    rating: doublePrecision("rating").notNull(),
+    rd: doublePrecision("rd").notNull(),
+    volatility: doublePrecision("volatility").notNull(),
+    lastRatedAt: timestamp("last_rated_at", { withTimezone: true }).notNull(),
+    wins: integer("wins").notNull().default(0),
+    losses: integer("losses").notNull().default(0),
+    draws: integer("draws").notNull().default(0),
+  },
+);

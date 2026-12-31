@@ -12,7 +12,9 @@
 cd /opt/tumbledmtg/deploy || exit 1
 mkdir swap-game.lock 2>/dev/null || { echo "Another swap is already waiting (swap-game.lock). Not starting a second one."; exit 1; }
 paused=0
-trap '[ "$paused" = 1 ] && rm -f data/maintenance.json; rmdir swap-game.lock' EXIT
+# While waiting, the site ends an admin's endless TumbleBot match after its current game, so it never holds this up (lib/bot-loop.ts)
+touch data/swap-waiting
+trap '[ "$paused" = 1 ] && rm -f data/maintenance.json; rm -f data/swap-waiting; rmdir swap-game.lock' EXIT
 trap 'exit 1' INT TERM HUP
 
 # The number of matches in progress on the game server, or x when it doesn't answer.

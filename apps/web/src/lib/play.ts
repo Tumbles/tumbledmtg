@@ -1,5 +1,5 @@
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, like, lt, ne, or, sql } from "drizzle-orm";
 import { artLabel, FORMATS, getFormat, validate, type StoredEntry } from "@tbld/rules";
 import type { Db } from "@/db";
 import { deck, deckVersion, leagueRun, match, matchGame, matchPlayer, openGame, queueEntry, tournament, user, userAvatar } from "@/db/schema";
@@ -11,7 +11,7 @@ import { eventsUrl, gameServer, gameServerMatchCount, siteUrl, type GameDeckCard
 import { afterLeagueMatch, joinLeagueQueue, myRun, type MyRun } from "./leagues";
 import { maintenance } from "./maintenance";
 import { isAway, onlineIds, playChanged } from "./play-bus";
-import { AWAY_MS, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS, spectatable } from "./play-config";
+import { AWAY_MS, BOT_LOOP_PREFIX, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, isBotLoop, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS, spectatable } from "./play-config";
 import { READY_SECONDS } from "./tournament-config";
 import { playerRatings, rateMatch, type PlayerRating } from "./ratings";
 import { recordGameStat, type GameFacts } from "./stats";
@@ -27,6 +27,7 @@ export type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type Conn = Db | Tx;
 
 const newId = () => randomBytes(9).toString("base64url");
+export const newMatchId = newId;
 export const displayName = sql<string>`coalesce(${user.displayUsername}, ${user.username}, ${user.name})`;
 const ACTIVE = ["starting", "playing"];
 
@@ -168,6 +169,7 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
     await gameServer().createMatch({
       matchId: id, format: m.format, bestOf: m.bestOf, wins: players.some((p) => p.gamesWon) ? players.map((p) => p.gamesWon) : undefined, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
       spectators: spectatable(m.source),
+      endless: isBotLoop(id) || undefined,
       competitive: m.source === "league" || m.source === "tournament" || (m.source === "queue" && m.rated),
       readySeconds: m.source === "tournament" ? READY_SECONDS : null, sideboardSeconds: m.bestOf > 1 ? SIDEBOARD_SECONDS : null,
       players: players.map((p) => (m.source === "ai" || m.source === "tournament") && p.userId === null
@@ -448,7 +450,8 @@ export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
   } else if (e.type === "game_ended") {
     if (!Number.isInteger(e.game) || e.game < 1 || !validSeat(e.winnerSeat) || !GAME_REASONS.includes(e.reason)) throw new PlayError("Bad game_ended event.");
     await db.transaction(async (tx) => {
-      const inserted = await tx.insert(matchGame).values({ matchId: m.id, gameNo: e.game, winnerSeat: e.winnerSeat, reason: e.reason, log: (e.log ?? []).map(String) })
+      // A loop plays thousands of games: their logs are not kept
+      const inserted = await tx.insert(matchGame).values({ matchId: m.id, gameNo: e.game, winnerSeat: e.winnerSeat, reason: e.reason, log: isBotLoop(m.id) ? [] : (e.log ?? []).map(String) })
         .onConflictDoNothing().returning({ n: matchGame.gameNo });
       if (inserted.length && e.winnerSeat !== null) {
         await tx.update(matchPlayer).set({ gamesWon: sql`${matchPlayer.gamesWon} + 1` }).where(and(eq(matchPlayer.matchId, m.id), eq(matchPlayer.seat, e.winnerSeat)));
@@ -456,6 +459,7 @@ export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
       await tx.update(match).set({ status: "playing", startedAt: m.startedAt ?? new Date() }).where(eq(match.id, m.id));
       if (inserted.length) await recordGameStat(tx, m.id, { gameNo: e.game, winnerSeat: e.winnerSeat, reason: e.reason, facts: e });
     });
+    if (isBotLoop(m.id)) (await import("./bot-loop")).endLoopForUpdate(db, m.id);
   } else if (e.type === "match_ended") {
     if (!validSeat(e.winnerSeat) || !MATCH_REASONS.includes(e.reason)) throw new PlayError("Bad match_ended event.");
     const [{ n }] = (await db.select({ n: sql<number>`count(*)::int` }).from(matchGame).where(eq(matchGame.matchId, m.id))) as [{ n: number }];
@@ -469,6 +473,7 @@ export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
       }
       if (m.source === "league") await afterLeagueMatch(tx, m.id);
     });
+    if (isBotLoop(m.id)) await (await import("./bot-loop")).unlinkLoopDecks(db, m.id);
   } else {
     throw new PlayError("Unknown event type.");
   }
@@ -486,6 +491,7 @@ export async function closeLostMatches(db: Db, now = new Date()): Promise<number
   const closed = await db.update(match).set({ status: "aborted", endReason: "abandoned", finishedAt: now })
     .where(and(inArray(match.status, ["starting", "playing"]), lt(match.createdAt, new Date(now.getTime() - 60_000))))
     .returning({ id: match.id });
+  for (const c of closed) if (isBotLoop(c.id)) await (await import("./bot-loop")).unlinkLoopDecks(db, c.id);
   if (closed.length) playChanged();
   return closed.length;
 }
@@ -520,7 +526,7 @@ export interface PlayState {
 /** Matches in progress that can be watched, with their players and score. */
 async function liveMatches(db: Db): Promise<PlayState["live"]> {
   const rows = await db.select({ id: match.id, source: match.source, createdAt: match.createdAt }).from(match)
-    .where(and(inArray(match.status, ACTIVE), gt(match.createdAt, new Date(Date.now() - MATCH_STALE_MS)), ne(match.source, "queue"), ne(match.source, "league")))
+    .where(and(inArray(match.status, ACTIVE), or(gt(match.createdAt, new Date(Date.now() - MATCH_STALE_MS)), like(match.id, `${BOT_LOOP_PREFIX}%`)), ne(match.source, "queue"), ne(match.source, "league")))
     .orderBy(desc(match.createdAt)).limit(30);
   if (!rows.length) return [];
   const seats = await db.select({ matchId: matchPlayer.matchId, seat: matchPlayer.seat, name: matchPlayer.name, gamesWon: matchPlayer.gamesWon }).from(matchPlayer)

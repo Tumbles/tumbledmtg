@@ -26,6 +26,8 @@ export interface GameServerMatch {
   competitive: boolean;
   /** The match can be watched with a watch token (tournament, custom and vs AI matches). */
   spectators: boolean;
+  /** Both seats are AI and the games follow one another until the match is deleted (an admin's TumbleBot loop, lib/bot-loop.ts). */
+  endless?: boolean;
   readySeconds: number | null;
   /** Time to sideboard before each game after the first; null for best of 1. */
   sideboardSeconds: number | null;

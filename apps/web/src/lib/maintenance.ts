@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 /**
@@ -10,7 +10,17 @@ export const MAINTENANCE_MESSAGE = "A card update is in progress. New games can'
 
 const file = () => process.env.MAINTENANCE_FILE || (process.env.CARDS_JSON ? join(dirname(process.env.CARDS_JSON), "maintenance.json") : "");
 
-const g = globalThis as unknown as { maintenanceCache?: { at: number; value: string | null } };
+const g = globalThis as unknown as { maintenanceCache?: { at: number; value: string | null }; swapCache?: { at: number; value: boolean } };
+
+/** A game server update (deploy/swap-game.sh) is waiting for the games in progress to end: it writes `swap-waiting` beside `maintenance.json`. */
+export function swapWaiting(now = Date.now()): boolean {
+  const f = file();
+  if (!f) return false;
+  if (g.swapCache && now - g.swapCache.at < 2000 && now >= g.swapCache.at) return g.swapCache.value;
+  const value = existsSync(join(dirname(f), "swap-waiting"));
+  g.swapCache = { at: now, value };
+  return value;
+}
 
 /** The message to show while new games are paused, or null. */
 export function maintenance(now = Date.now()): string | null {

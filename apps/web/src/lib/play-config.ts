@@ -77,8 +77,12 @@ export const AWAY_MS = 60_000;
 /** Matches anyone may watch: all but ranked (queue) and league matches (Brett, 2026-12-30). */
 export const spectatable = (source: string) => source !== "queue" && source !== "league";
 
+/** An admin's repeating TumbleBot against TumbleBot (lib/bot-loop.ts): one endless match, whose ID starts like this. */
+export const BOT_LOOP_PREFIX = "obs-";
+export const isBotLoop = (matchId: string) => matchId.startsWith(BOT_LOOP_PREFIX);
+
 export const SOURCE_LABELS: Record<string, string> = { custom: "Custom game", queue: "Queue", league: "League", tournament: "Tournament", ai: "Vs AI" };
 export const REASON_LABELS: Record<string, string> = {
   game_loss: "", concede: "concession", timeout: "time ran out", disconnect: "disconnection", draw: "draw",
-  abandoned: "abandoned", cancelled: "cancelled", server_error: "the game server couldn't start it",
+  abandoned: "abandoned", cancelled: "cancelled", stopped: "stopped by an admin", update: "stopped for a game server update", server_error: "the game server couldn't start it",
 };

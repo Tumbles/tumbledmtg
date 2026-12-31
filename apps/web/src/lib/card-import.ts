@@ -4,6 +4,11 @@ import { decideVersion, gameHash, pictureSignature } from "@tbld/cards/versionin
 import type { Db } from "@/db";
 import { basicArt, card, cardAlias, cardVersion } from "@/db/schema";
 
+type Meta = Pick<typeof card.$inferSelect, "status" | "rarity" | "tags" | "related" | "isBasic">;
+const sameMeta = (row: Meta, meta: Meta) =>
+  row.status === meta.status && row.rarity === meta.rarity && row.isBasic === meta.isBasic &&
+  JSON.stringify(row.tags) === JSON.stringify(meta.tags) && JSON.stringify(row.related) === JSON.stringify(meta.related);
+
 /** A picture file name without its extension, to compare "TBLD Island37.jpg" with "TBLD Island37.png". */
 const stem = (file: string) => file.replace(/\.[a-z0-9]+$/i, "");
 
@@ -76,7 +81,9 @@ export async function importCards(db: Db, cards: readonly SiteCard[], opts: Impo
         row = created!;
         byName.set(c.name, row);
         result.newCards++;
-      } else {
+      } else if (!sameMeta(row, meta)) {
+        // Only a card whose status, rarity, tags or related list changed is written: the importer runs over a tunnel to the
+        // server (about 80 ms a statement), so updating all ~2,650 cards on every import took minutes.
         await tx.update(card).set(meta).where(eq(card.id, row.id));
       }
 

@@ -8,6 +8,7 @@ import { getDb } from "@/db";
 import { findCard, getPool, isLandName } from "@/lib/cards";
 import { deckColors } from "@/lib/deck-colors";
 import { listMyDecks, listPublicDecks, type DeckSummary } from "@/lib/decks";
+import { BOT_AVATAR } from "@/lib/bot";
 import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Decks" };
@@ -38,7 +39,7 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
             {showOwner ? <td className="muted">{d.owner}</td> : <td />}
             <td className="muted"></td>
             <td className="muted">{d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</td>
-            <td className="legal-cell">{d.legal ? null : <span className="error" title="Not legal in its format" aria-label="Not legal in its format">✕</span>}</td>
+            <td className="legal-cell">{!d.legal ? <span className="error" title="Not legal in its format" aria-label="Not legal in its format">✕</span> : d.botPick ? <img className="bot-pick-icon" src={BOT_AVATAR} width={18} height={18} alt="TumbleBot's Choice" title="On TumbleBot's Choice list" /> : null}</td>
           </tr>
         ))}
       </tbody>
@@ -46,17 +47,20 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
   );
 }
 
-export default async function DecksPage({ searchParams }: { searchParams: Promise<{ q?: string; format?: string; stars?: string }> }) {
-  const { q = "", format = "", stars = "" } = await searchParams;
+export default async function DecksPage({ searchParams }: { searchParams: Promise<{ q?: string; format?: string; stars?: string; bot?: string }> }) {
+  const { q = "", format = "", stars = "", bot = "" } = await searchParams;
+  const botOnly = bot === "1";
   // The Stars button steps through minimums of 0 to 5, then back to 0
   const minStars = Math.min(5, Math.max(0, Math.floor(Number(stars)) || 0));
   const nextStars = (minStars + 1) % 6;
-  const starsHref = `/decks?${new URLSearchParams({ ...(q && { q }), ...(format && { format }), ...(nextStars > 0 && { stars: String(nextStars) }) })}`;
+  const starsHref = `/decks?${new URLSearchParams({ ...(q && { q }), ...(format && { format }), ...(nextStars > 0 && { stars: String(nextStars) }), ...(botOnly && { bot: "1" }) })}`;
+  const botHref = `/decks?${new URLSearchParams({ ...(q && { q }), ...(format && { format }), ...(minStars > 0 && { stars: String(minStars) }), ...(!botOnly && { bot: "1" }) })}`;
   const me = await currentUser();
   const db = getDb();
   const mine = me ? await listMyDecks(db, me.id).catch(() => []) : [];
   let pub = await listPublicDecks(db, format in FORMATS ? format : undefined).catch(() => [] as DeckSummary[]);
   if (minStars) pub = pub.filter((d) => d.stars >= minStars);
+  if (botOnly) pub = pub.filter((d) => d.botPick);
   const r = q.trim() ? searchDecks(getPool().index, q, pub, (d) => ({ title: d.name, cards: d.entries.filter((e) => e.section !== "maybe").map((e) => e.name) })) : null;
   if (r) pub = r.decks;
 
@@ -77,11 +81,13 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
         <input type="search" name="q" defaultValue={q} placeholder="Decks that play a card, e.g. t:dragon, card:bolt, title:myr" aria-label="Search decks by card or title" />
         {format && <input type="hidden" name="format" value={format} />}
         {minStars > 0 && <input type="hidden" name="stars" value={minStars} />}
+        {botOnly && <input type="hidden" name="bot" value="1" />}
         <button type="submit">Search</button>
         <Link className="button stars-filter" href={starsHref} replace scroll={false} title="Minimum stars">Stars ≥ {minStars}</Link>
+        <Link className={`button stars-filter${botOnly ? " on" : ""}`} href={botHref} replace scroll={false} title="Only decks on TumbleBot's Choice list" aria-pressed={botOnly}><img className="bot-pick-icon" src={BOT_AVATAR} width={18} height={18} alt="" /> TumbleBot's Choice{botOnly ? " ✓" : ""}</Link>
       </form>
       {r?.warnings.map((w) => <p key={w} className="error">{w}</p>)}
-      {pub.length ? <DeckTable decks={pub} showOwner /> : <p className="muted">No published decklists{q || format || minStars ? " match" : " yet"}.</p>}
+      {pub.length ? <DeckTable decks={pub} showOwner /> : <p className="muted">No published decklists{q || format || minStars || botOnly ? " match" : " yet"}.</p>}
     </>
   );
 }

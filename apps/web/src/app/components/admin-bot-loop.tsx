@@ -58,11 +58,11 @@ export function BotLoopPanel({ running, endedForUpdate }: { running: Running | n
   return (
     <>
       {endedForUpdate && <p className="muted small">Stopped for a game server update.</p>}
-      <table>
+      <table className="deck-table">
         <tbody>
           {[0, 1].map((i) => (
             <tr key={i}>
-              <td>TumbleBot {i + 1}</td>
+              <td className="small">TumbleBot {i + 1}</td>
               <td>
                 <label className="radio" title="From TumbleBot's Choice list"><input type="checkbox" checked={random[i]} onChange={(e) => setRandom(random.map((r, k) => (k === i ? e.target.checked : r)))} /> Random deck</label>
                 {!random[i] && <DeckChoice value={pick[i]!} onChange={(id) => setPick((p) => p.map((x, k) => (k === i ? id : x)))} publicTab botTab remember={false} name={`botDeck${i}`} />}
@@ -70,7 +70,7 @@ export function BotLoopPanel({ running, endedForUpdate }: { running: Running | n
             </tr>
           ))}
           <tr>
-            <td>Match</td>
+            <td className="small">Match</td>
             <td>
               <div className="modes" role="radiogroup" aria-label="Match">
                 <label className="radio"><input type="radio" name="loopBestOf" checked={bestOf === 3} onChange={() => setBestOf(3)} /> Best of three</label>

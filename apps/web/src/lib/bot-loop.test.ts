@@ -85,17 +85,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("TumbleBot against itself for sp
     expect([a.wins, a.losses, a.draws, b.wins, b.losses, b.draws]).toEqual([2, 0, 1, 0, 2, 1]);
     expect(a.rating).toBeGreaterThan(b.rating);
     await loop.stopBotLoop(db, "admin");
-    // Off the list: the rating is hidden and stays as it was, while the listed opponent is still rated
+    // Off the list: the rating is hidden and stays as it was, and a game against it rates neither deck
     const kept = async (id: string) => (await db.select().from(s.botDeckRating).where(eq(s.botDeckRating.deckId, id)))[0];
-    const before = await kept(deckId);
+    const before = [await kept(deckId), await kept(other)];
     await db.update(s.deck).set({ botPick: false }).where(eq(s.deck.id, deckId));
     await r.rateDecks(db, deckId, other, 1);
-    expect(await kept(deckId)).toEqual(before);
-    expect(await kept(other)).toMatchObject({ losses: 3 });
+    expect([await kept(deckId), await kept(other)]).toEqual(before);
     expect((await r.botDeckLadder(db, "standard")).map((x) => x.deckId)).toEqual([other]);
     // A deck never on the list gets no rating at all
     const never = await (await import("./decks")).createDeck(db, "admin", { ...deckInput(), name: "Never listed" });
-    await r.rateDecks(db, never, deckId, 1);
+    await r.rateDecks(db, never, other, 1);
     expect(await kept(never)).toBeUndefined();
+    expect(await kept(other)).toEqual(before[1]);
   });
 });

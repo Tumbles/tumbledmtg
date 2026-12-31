@@ -12,8 +12,8 @@ type Conn = Db | Tx;
  * (lib/glicko.ts), from TumbleBot against TumbleBot games. An admin's repeating match (lib/bot-loop.ts) rates each game, since it
  * never ends; any other match between two TumbleBots (a tournament, say) rates its result when it ends, as a match between
  * people is. A match against a person is not touched here. Only games from now on count. Only decks on TumbleBot's choice list
- * have a rating (Brett): a deck off the list is never saved, and its listed opponent is rated against it as against a starting
- * player. A deck taken off the list has its rating hidden and frozen until it is put back. Both seats playing the same deck
+ * have a rating (Brett): a game with a deck off the list changes no deck's rating. A deck taken off the list has its rating
+ * hidden and frozen until it is put back. Both seats playing the same deck
  * change nothing.
  */
 
@@ -24,10 +24,10 @@ const onList = and(eq(deck.botPick, true), eq(deck.visibility, "public"), isNull
 export async function rateDecks(tx: Conn, a: string, b: string, score: number, at = new Date()): Promise<void> {
   if (a === b) return;
   const listed = new Set((await tx.select({ id: deck.id }).from(deck).where(and(onList, inArray(deck.id, [a, b])))).map((d) => d.id));
-  if (!listed.size) return;
+  if (listed.size < 2) return;
   const rows = await tx.select().from(botDeckRating).where(inArray(botDeckRating.deckId, [a, b]));
   const state = (id: string) => {
-    const r = listed.has(id) ? rows.find((x) => x.deckId === id) : undefined;
+    const r = rows.find((x) => x.deckId === id);
     return r
       ? { p: { rating: r.rating, rd: r.rd, volatility: r.volatility }, last: r.lastRatedAt.getTime(), wins: r.wins, losses: r.losses, draws: r.draws }
       : { p: newPlayer(), last: at.getTime(), wins: 0, losses: 0, draws: 0 };
@@ -36,7 +36,6 @@ export async function rateDecks(tx: Conn, a: string, b: string, score: number, a
   const sb = state(b);
   const [na, nb] = playMatch(grow(sa.p, at.getTime() - sa.last), grow(sb.p, at.getTime() - sb.last), score);
   const save = async (id: string, s: ReturnType<typeof state>, p: typeof na, own: number) => {
-    if (!listed.has(id)) return;
     const v = { rating: p.rating, rd: p.rd, volatility: p.volatility, lastRatedAt: at, wins: s.wins + (own === 1 ? 1 : 0), losses: s.losses + (own === 0 ? 1 : 0), draws: s.draws + (own === 0.5 ? 1 : 0) };
     await tx.insert(botDeckRating).values({ deckId: id, ...v }).onConflictDoUpdate({ target: botDeckRating.deckId, set: v });
   };

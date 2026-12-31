@@ -4,6 +4,7 @@ import { artLabel, FORMATS, getFormat, validate, type StoredEntry } from "@tbld/
 import type { Db } from "@/db";
 import { deck, deckVersion, leagueRun, match, matchGame, matchPlayer, openGame, queueEntry, tournament, user, userAvatar } from "@/db/schema";
 import { avatarPath } from "./avatars";
+import { addBugReport } from "./bug-reports";
 import { BOT_AVATAR } from "./bot";
 import { findCard } from "./cards";
 import { listPublicDecksRanked } from "./decks";
@@ -434,13 +435,19 @@ export async function sweepAway(db: Db, now = Date.now()): Promise<void> {
 export type GameServerEvent =
   | { type: "match_started"; matchId: string }
   | ({ type: "game_ended"; matchId: string; game: number; winnerSeat: number | null; reason: string; log: string[] } & GameFacts)
-  | { type: "match_ended"; matchId: string; winnerSeat: number | null; reason: string };
+  | { type: "match_ended"; matchId: string; winnerSeat: number | null; reason: string }
+  | { type: "bug"; matchId: string; message: string; details?: string };
 
 const GAME_REASONS = ["game_loss", "concede", "timeout", "disconnect", "draw"];
 const MATCH_REASONS = [...GAME_REASONS, "abandoned"];
 
 /** Applies an event from the game server. Repeated events change nothing. False when the match is unknown. */
 export async function applyEvent(db: Db, e: GameServerEvent): Promise<boolean> {
+  if (e.type === "bug") {
+    // Filed before the match is looked up: the report is wanted whatever state the match is in
+    await addBugReport(db, { source: "game", reporter: "TumbleBot", matchId: e.matchId, message: String(e.message ?? ""), details: String(e.details ?? "") });
+    return true;
+  }
   const [m] = await db.select().from(match).where(eq(match.id, e.matchId));
   if (!m) return false;
   if (m.status === "finished" || m.status === "aborted") return true;

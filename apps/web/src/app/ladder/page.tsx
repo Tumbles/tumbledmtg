@@ -14,7 +14,7 @@ export default async function LadderPage({ searchParams }: { searchParams: Promi
   const { format: f } = await searchParams;
   const format = (PLAY_FORMATS as readonly string[]).includes(f ?? "") ? f! : PLAY_FORMATS[0];
   const rows = await ladder(getDb(), format).catch(() => []);
-  const bots = (await botDeckLadder(getDb(), format).catch(() => [])).filter((d) => d.onList);
+  const bots = (await botDeckLadder(getDb(), format).catch(() => []));
   return (
     <>
       <div className="play-head">

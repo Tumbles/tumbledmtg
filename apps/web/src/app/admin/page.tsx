@@ -75,7 +75,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <tbody>
             {botRatings.map((d) => (
               <tr key={d.deckId}>
-                <td><Link href={`/decks/${d.deckId}`}>{d.name}</Link>{!d.onList && <span className="muted small"> (off the list)</span>}</td>
+                <td><Link href={`/decks/${d.deckId}`}>{d.name}</Link></td>
                 <td>{d.rating}</td>
                 <td className="muted">{d.wins}–{d.losses}–{d.draws}</td>
               </tr>

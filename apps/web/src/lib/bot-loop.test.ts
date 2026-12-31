@@ -76,7 +76,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("TumbleBot against itself for sp
     const r = await import("./bot-ratings");
     expect((await db.select().from(s.botDeckRating)).length).toBe(0); // the mirror above changed nothing
     const other = await (await import("./decks")).createDeck(db, "admin", { ...deckInput(), name: "Other bears" });
-    await db.update(s.deck).set({ visibility: "public" }).where(eq(s.deck.id, other));
+    await db.update(s.deck).set({ botPick: true, visibility: "public" }).where(eq(s.deck.id, other));
     const id = await loop.startBotLoop(db, "admin", [deckId, other]);
     for (const [game, winner] of [[1, 1], [2, 1], [3, null]] as const) await p.applyEvent(db, { type: "game_ended", matchId: id, game, winnerSeat: winner, reason: winner ? "game_loss" : "draw", log: [] });
     const rows = await r.botDeckLadder(db, "standard");
@@ -85,8 +85,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("TumbleBot against itself for sp
     expect([a.wins, a.losses, a.draws, b.wins, b.losses, b.draws]).toEqual([2, 0, 1, 0, 2, 1]);
     expect(a.rating).toBeGreaterThan(b.rating);
     await loop.stopBotLoop(db, "admin");
-    // A deck keeps its rating when it leaves the list
+    // Off the list: the rating is hidden and stays as it was, while the listed opponent is still rated
+    const kept = async (id: string) => (await db.select().from(s.botDeckRating).where(eq(s.botDeckRating.deckId, id)))[0];
+    const before = await kept(deckId);
     await db.update(s.deck).set({ botPick: false }).where(eq(s.deck.id, deckId));
-    expect((await r.botDeckLadder(db, "standard")).find((x) => x.deckId === deckId)).toMatchObject({ onList: false, wins: 2 });
+    await r.rateDecks(db, deckId, other, 1);
+    expect(await kept(deckId)).toEqual(before);
+    expect(await kept(other)).toMatchObject({ losses: 3 });
+    expect((await r.botDeckLadder(db, "standard")).map((x) => x.deckId)).toEqual([other]);
+    // A deck never on the list gets no rating at all
+    const never = await (await import("./decks")).createDeck(db, "admin", { ...deckInput(), name: "Never listed" });
+    await r.rateDecks(db, never, deckId, 1);
+    expect(await kept(never)).toBeUndefined();
   });
 });

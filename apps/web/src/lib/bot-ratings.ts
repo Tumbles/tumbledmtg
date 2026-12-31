@@ -11,16 +11,23 @@ type Conn = Db | Tx;
  * TumbleBot's ratings (Brett, 2026-12-31): every deck it pilots is rated like a player of its own, with the site's Glicko-2
  * (lib/glicko.ts), from TumbleBot against TumbleBot games. An admin's repeating match (lib/bot-loop.ts) rates each game, since it
  * never ends; any other match between two TumbleBots (a tournament, say) rates its result when it ends, as a match between
- * people is. A match against a person is not touched here. Only games from now on count; a deck keeps its rating when it leaves
- * TumbleBot's choice list; both seats playing the same deck change nothing.
+ * people is. A match against a person is not touched here. Only games from now on count. Only decks on TumbleBot's choice list
+ * have a rating (Brett): a deck off the list is never saved, and its listed opponent is rated against it as against a starting
+ * player. A deck taken off the list has its rating hidden and frozen until it is put back. Both seats playing the same deck
+ * change nothing.
  */
+
+/** A deck on TumbleBot's choice list, as the ratings count it. */
+const onList = and(eq(deck.botPick, true), eq(deck.visibility, "public"), isNull(deck.deletedAt));
 
 /** Rates one result between two decks; `score` is the first deck's: 1 win, 0.5 draw, 0 loss. */
 export async function rateDecks(tx: Conn, a: string, b: string, score: number, at = new Date()): Promise<void> {
   if (a === b) return;
+  const listed = new Set((await tx.select({ id: deck.id }).from(deck).where(and(onList, inArray(deck.id, [a, b])))).map((d) => d.id));
+  if (!listed.size) return;
   const rows = await tx.select().from(botDeckRating).where(inArray(botDeckRating.deckId, [a, b]));
   const state = (id: string) => {
-    const r = rows.find((x) => x.deckId === id);
+    const r = listed.has(id) ? rows.find((x) => x.deckId === id) : undefined;
     return r
       ? { p: { rating: r.rating, rd: r.rd, volatility: r.volatility }, last: r.lastRatedAt.getTime(), wins: r.wins, losses: r.losses, draws: r.draws }
       : { p: newPlayer(), last: at.getTime(), wins: 0, losses: 0, draws: 0 };
@@ -29,6 +36,7 @@ export async function rateDecks(tx: Conn, a: string, b: string, score: number, a
   const sb = state(b);
   const [na, nb] = playMatch(grow(sa.p, at.getTime() - sa.last), grow(sb.p, at.getTime() - sb.last), score);
   const save = async (id: string, s: ReturnType<typeof state>, p: typeof na, own: number) => {
+    if (!listed.has(id)) return;
     const v = { rating: p.rating, rd: p.rd, volatility: p.volatility, lastRatedAt: at, wins: s.wins + (own === 1 ? 1 : 0), losses: s.losses + (own === 0 ? 1 : 0), draws: s.draws + (own === 0.5 ? 1 : 0) };
     await tx.insert(botDeckRating).values({ deckId: id, ...v }).onConflictDoUpdate({ target: botDeckRating.deckId, set: v });
   };
@@ -69,18 +77,16 @@ export interface BotDeckRow {
   wins: number;
   losses: number;
   draws: number;
-  onList: boolean;
 }
 
-/** Every deck on TumbleBot's choice list, and any other deck that has a rating, best first. */
+/** Every deck on TumbleBot's choice list, best first. */
 export async function botDeckLadder(db: Conn, format: string): Promise<BotDeckRow[]> {
-  const listed = await db.select({ id: deck.id, name: deck.name }).from(deck)
-    .where(and(eq(deck.botPick, true), eq(deck.visibility, "public"), eq(deck.format, format), isNull(deck.deletedAt)));
-  const rated = await db.select({ r: botDeckRating, name: deck.name }).from(botDeckRating).innerJoin(deck, eq(deck.id, botDeckRating.deckId)).where(eq(deck.format, format));
-  const rows = new Map<string, BotDeckRow>();
-  for (const d of listed) rows.set(d.id, { deckId: d.id, name: d.name, rating: shown(newPlayer()), wins: 0, losses: 0, draws: 0, onList: true });
-  for (const { r, name } of rated) {
-    rows.set(r.deckId, { deckId: r.deckId, name, rating: shown({ rating: r.rating, rd: r.rd, volatility: r.volatility }), wins: r.wins, losses: r.losses, draws: r.draws, onList: rows.has(r.deckId) });
-  }
-  return [...rows.values()].sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
+  const listed = await db.select({ id: deck.id, name: deck.name, r: botDeckRating }).from(deck)
+    .leftJoin(botDeckRating, eq(botDeckRating.deckId, deck.id)).where(and(onList, eq(deck.format, format)));
+  return listed
+    .map(({ id, name, r }) => ({
+      deckId: id, name, rating: shown(r ? { rating: r.rating, rd: r.rd, volatility: r.volatility } : newPlayer()),
+      wins: r?.wins ?? 0, losses: r?.losses ?? 0, draws: r?.draws ?? 0,
+    }))
+    .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
 }

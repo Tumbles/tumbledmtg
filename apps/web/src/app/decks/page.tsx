@@ -84,7 +84,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
         {botOnly && <input type="hidden" name="bot" value="1" />}
         <button type="submit">Search</button>
         <Link className="button stars-filter" href={starsHref} replace scroll={false} title="Minimum stars">Stars ≥ {minStars}</Link>
-        <Link className={`button stars-filter${botOnly ? " on" : ""}`} href={botHref} replace scroll={false} title="Only decks on TumbleBot's Choice list" aria-pressed={botOnly}><BotFace /> TumbleBot's Choice{botOnly ? " ✓" : ""}</Link>
+        <Link className={`button stars-filter${botOnly ? " on" : ""}`} href={botHref} replace scroll={false} title="TumbleBot's Choice" aria-label="TumbleBot's Choice" aria-pressed={botOnly}><BotFace /></Link>
       </form>
       {r?.warnings.map((w) => <p key={w} className="error">{w}</p>)}
       {pub.length ? <DeckTable decks={pub} showOwner /> : <p className="muted">No published decklists{q || format || minStars || botOnly ? " match" : " yet"}.</p>}

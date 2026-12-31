@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { DeckChoice } from "./play/play-client";
 
 interface Running {
   id: string;
@@ -10,10 +11,11 @@ interface Running {
 }
 
 /** Start and stop TumbleBot playing itself for spectating (lib/bot-loop.ts). */
-export function BotLoopPanel({ running, choices, endedForUpdate }: { running: Running | null; choices: { id: string; name: string }[]; endedForUpdate: boolean }) {
+export function BotLoopPanel({ running, endedForUpdate }: { running: Running | null; endedForUpdate: boolean }) {
   const router = useRouter();
+  // Per side: a deck chosen as in a normal game, or (no deck chosen) a random deck from TumbleBot's Choice list
   const [pick, setPick] = useState(["", ""]);
-  const [other, setOther] = useState(["", ""]);
+  const [random, setRandom] = useState([true, true]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // While it runs, the game count follows
@@ -30,17 +32,12 @@ export function BotLoopPanel({ running, choices, endedForUpdate }: { running: Ru
     if (!res.ok) { setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "Couldn't do that."); return; }
     router.refresh();
   }
-  const ref = (i: number) => (pick[i] === "other" ? other[i]! : pick[i]!);
+  const ref = (i: number) => (random[i] ? "" : pick[i]!);
   const side = (i: number) => (
-    <label key={i} style={{ display: "grid", gap: 4 }}>
-      <span className="muted small">{i ? "TumbleBot 2 plays" : "TumbleBot (player in seat 1) plays"}</span>
-      <select value={pick[i]} onChange={(e) => setPick(pick.map((p, k) => (k === i ? e.target.value : p)))}>
-        <option value="">A random deck from TumbleBot's Choice list</option>
-        {choices.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        <option value="other">Another public deck (paste its link)…</option>
-      </select>
-      {pick[i] === "other" && <input value={other[i]} onChange={(e) => setOther(other.map((p, k) => (k === i ? e.target.value : p)))} placeholder="Deck link or id" aria-label="Deck link or id" />}
-    </label>
+    <div key={i} style={{ display: "grid", gap: 6 }}>
+      <label><input type="checkbox" checked={random[i]} onChange={(e) => setRandom(random.map((r, k) => (k === i ? e.target.checked : r)))} /> {i ? "TumbleBot 2" : "TumbleBot (seat 1)"}: a random deck from TumbleBot&apos;s Choice list</label>
+      {!random[i] && <DeckChoice value={pick[i]!} onChange={(id) => setPick((p) => p.map((x, k) => (k === i ? id : x)))} publicTab remember={false} name={`botDeck${i}`} legend={i ? "TumbleBot 2's deck" : "TumbleBot's deck (seat 1)"} />}
+    </div>
   );
 
   if (running) {
@@ -61,11 +58,11 @@ export function BotLoopPanel({ running, choices, endedForUpdate }: { running: Ru
   return (
     <div>
       {endedForUpdate && <p className="muted small">The last run stopped for a game server update. Start it again when you like.</p>}
-      <div style={{ display: "grid", gap: 10, maxWidth: 460 }}>
+      <div style={{ display: "grid", gap: 10, maxWidth: 560 }}>
         {side(0)}
         {side(1)}
         <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <button disabled={busy || (pick[0] === "other" && !other[0]) || (pick[1] === "other" && !other[1])} onClick={() => void send({ deck1: ref(0), deck2: ref(1) })}>Start</button>
+          <button disabled={busy || [0, 1].some((i) => !random[i] && !pick[i])} onClick={() => void send({ deck1: ref(0), deck2: ref(1) })}>Start</button>
           {error && <span className="error small">{error}</span>}
         </span>
       </div>

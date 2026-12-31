@@ -6,11 +6,7 @@ import { RoleForm } from "../components/admin-roles";
 import { BotLoopPanel } from "../components/admin-bot-loop";
 import { StarsForm } from "../components/admin-stars";
 import { getDb } from "@/db";
-import { deck } from "@/db/schema";
 import { currentBotLoop, lastBotLoopEnd } from "@/lib/bot-loop";
-import { botChoiceDecks } from "@/lib/play";
-import { PLAY_FORMATS } from "@/lib/play-config";
-import { inArray } from "drizzle-orm";
 import { searchUsers } from "@/lib/admin";
 import { currentUser } from "@/lib/session";
 import { isAdmin, listStaff } from "@/lib/tournaments";
@@ -26,8 +22,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
   const db = getDb();
   if (!(await isAdmin(db, me?.id).catch(() => false))) notFound();
   const q = ((await searchParams).q ?? "").slice(0, 100);
-  const [staff, found, loop, lastEnd, choiceIds] = await Promise.all([listStaff(db), searchUsers(db, q), currentBotLoop(db), lastBotLoopEnd(db), botChoiceDecks(db, PLAY_FORMATS[0])]);
-  const choices = choiceIds.length ? (await db.select({ id: deck.id, name: deck.name }).from(deck).where(inArray(deck.id, choiceIds.map((d) => d.id)))).sort((a, b) => a.name.localeCompare(b.name)) : [];
+  const [staff, found, loop, lastEnd] = await Promise.all([listStaff(db), searchUsers(db, q), currentBotLoop(db), lastBotLoopEnd(db)]);
   return (
     <>
       <h1>Admin</h1>
@@ -70,7 +65,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="panel" style={{ maxWidth: 720, marginTop: 16 }}>
         <h2>TumbleBot vs TumbleBot</h2>
         <p className="muted small">Plays over and over, one game after another in one match, so you stay in it while watching. It runs until you stop it, and each game counts in the player one / player two statistics. TumbleBot pauses as a person would be (0.4 / 0.3 / 0.2 seconds) in these games only. Anyone can watch it from the Play page.</p>
-        <BotLoopPanel running={loop && { id: loop.id, decks: loop.decks, games: loop.games, wins: loop.wins }} choices={choices} endedForUpdate={!loop && !!lastEnd?.forUpdate} />
+        <BotLoopPanel running={loop && { id: loop.id, decks: loop.decks, games: loop.games, wins: loop.wins }} endedForUpdate={!loop && !!lastEnd?.forUpdate} />
       </div>
 
       <div className="panel" style={{ maxWidth: 720, marginTop: 16 }}>

@@ -67,7 +67,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
       <div className="panel" style={{ maxWidth: 720, marginTop: 16 }}>
         <h2>TumbleBot vs TumbleBot</h2>
         <p className="muted small">Plays over and over, one game after another in one match, so you stay in it while watching. It runs until you stop it, and each game counts in the player one / player two statistics. TumbleBot pauses as a person would be (0.4 / 0.3 / 0.2 seconds) in these games only. Anyone can watch it from the Play page.</p>
-        <BotLoopPanel running={loop && { id: loop.id, decks: loop.decks, games: loop.games, wins: loop.wins }} endedForUpdate={!loop && !!lastEnd?.forUpdate} />
+        <BotLoopPanel running={loop && { id: loop.id, decks: loop.decks, games: loop.games, wins: loop.wins, bestOf: loop.bestOf, series: loop.series }} endedForUpdate={!loop && !!lastEnd?.forUpdate} />
         <h3>TumbleBot&apos;s deck ratings</h3>
         <p className="muted small">Each deck is rated like a player of its own, game by game from this match and result by result from tournaments between TumbleBots. A deck with no game is at the starting 800.</p>
         <table className="deck-table">

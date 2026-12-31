@@ -3,7 +3,9 @@ import type { Db } from "@/db";
 import { deck, deckVersion, gameStat, match, matchPlayer, statsRulesPeriod, statsSheet, user } from "@/db/schema";
 import type { PlayedDeck } from "@/db/schema/stats";
 import { siteUrl, type GameDeckCard } from "./game-server";
+import { seriesOf } from "./bot-series";
 import { gameDeck, type Tx } from "./play";
+import { isBotLoop } from "./play-config";
 
 /**
  * Player one / player two statistics: each finished game is recorded in `game_stat`, and the server sends the whole
@@ -109,13 +111,20 @@ export interface Tab { name: string; rows: (string | number)[][] }
 export async function sheetTabs(db: Db, now = new Date()): Promise<Tab[]> {
   const periods = await db.select().from(statsRulesPeriod).orderBy(asc(statsRulesPeriod.startedAt), asc(statsRulesPeriod.id));
   const games = await db.select().from(gameStat).where(eq(gameStat.excluded, false)).orderBy(asc(gameStat.endedAt), asc(gameStat.matchId), asc(gameStat.gameNo));
+  // A repeating TumbleBot match run as best-of-three plays many matches in one: only the first game of each is "pre-sideboard"
+  const positions = new Map<string, number>();
+  for (const id of new Set(games.filter((g) => isBotLoop(g.matchId) && g.bestOf > 1).map((g) => g.matchId))) {
+    const mine = games.filter((g) => g.matchId === id);
+    seriesOf(mine.map((g) => g.winnerSeat), mine[0]!.bestOf).position.forEach((p, i) => positions.set(`${id}#${mine[i]!.gameNo}`, p));
+  }
+  const gameInMatch = (g: Row) => (isBotLoop(g.matchId) ? (g.bestOf > 1 ? positions.get(`${g.matchId}#${g.gameNo}`) ?? g.gameNo : 1) : g.gameNo);
   const periodOf = (g: Row) => Math.max(0, periods.findLastIndex((p) => p.startedAt <= g.endedAt));
   const periodName = (i: number) => periods[i]?.label ?? "First recorded rules";
   const facts: Fact[] = games.map((g) => {
     const source = sourceOf(g);
     return {
       period: periodOf(g), matchup: matchupOf(g), source,
-      sideboard: SIDEBOARD[g.gameNo > 1 ? 1 : 0], timeout: TIMEOUT[g.reason === "timeout" ? 1 : 0],
+      sideboard: SIDEBOARD[gameInMatch(g) > 1 ? 1 : 0], timeout: TIMEOUT[g.reason === "timeout" ? 1 : 0],
       competitive: COMPETITIVE[source === "Custom / challenge / Play vs TumbleBot" ? 1 : 0],
       winner: g.winnerSeat === null ? "draw" : g.firstSeat === null ? "unknown" : g.winnerSeat === g.firstSeat ? "one" : "two",
     };

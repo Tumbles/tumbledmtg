@@ -8,6 +8,8 @@ interface Running {
   decks: { seat: number; id: string; name: string }[];
   games: number;
   wins: [number, number];
+  bestOf: number;
+  series: { open: { games: number; wins: [number, number] }; done: number } | null;
 }
 
 /** Start and stop TumbleBot playing itself for spectating (lib/bot-loop.ts). */
@@ -16,6 +18,7 @@ export function BotLoopPanel({ running, endedForUpdate }: { running: Running | n
   // Per side: a deck chosen as in a normal game, or (no deck chosen) a random deck from TumbleBot's Choice list
   const [pick, setPick] = useState(["", ""]);
   const [random, setRandom] = useState([true, true]);
+  const [bestOf, setBestOf] = useState(3);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   // While it runs, the game count follows
@@ -47,6 +50,11 @@ export function BotLoopPanel({ running, endedForUpdate }: { running: Running | n
           <strong>{running.decks.map((d) => d.name).join(" vs ")}</strong> · {running.games} {running.games === 1 ? "game" : "games"} played
           {running.games > 0 && <> · seat 1 {running.wins[0]}, seat 2 {running.wins[1]}</>}
         </p>
+        <p className="muted small">
+          {running.series
+            ? <>Best of three: {running.series.done} {running.series.done === 1 ? "match" : "matches"} decided; in the match now, game {running.series.open.games + 1}, {running.series.open.wins[0]}–{running.series.open.wins[1]}. Ratings change when a match is decided.</>
+            : <>Single games: ratings change after every game.</>}
+        </p>
         <p style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
           <a className="button" href={`/matches/${running.id}/watch`}>Watch</a>
           <button disabled={busy} onClick={() => void send({ stop: true })}>Stop</button>
@@ -61,8 +69,13 @@ export function BotLoopPanel({ running, endedForUpdate }: { running: Running | n
       <div style={{ display: "grid", gap: 10, maxWidth: 560 }}>
         {side(0)}
         {side(1)}
+        <fieldset style={{ display: "grid", gap: 4 }}>
+          <legend className="muted small">How it plays</legend>
+          <label><input type="radio" name="loopBestOf" checked={bestOf === 3} onChange={() => setBestOf(3)} /> Best of three: real matches; the decks stay as they are; ratings change once, when a match is decided; then the next match starts</label>
+          <label><input type="radio" name="loopBestOf" checked={bestOf === 1} onChange={() => setBestOf(1)} /> Single games: no sideboard; ratings change after every game</label>
+        </fieldset>
         <span style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-          <button disabled={busy || [0, 1].some((i) => !random[i] && !pick[i])} onClick={() => void send({ deck1: ref(0), deck2: ref(1) })}>Start</button>
+          <button disabled={busy || [0, 1].some((i) => !random[i] && !pick[i])} onClick={() => void send({ deck1: ref(0), deck2: ref(1), bestOf })}>Start</button>
           {error && <span className="error small">{error}</span>}
         </span>
       </div>

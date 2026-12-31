@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray, like, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, like, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { deck, match, matchGame, matchPlayer } from "@/db/schema";
 import { gameServer } from "./game-server";
 import { maintenance, swapWaiting } from "./maintenance";
 import { playChanged } from "./play-bus";
+import { seriesOf, type Series } from "./bot-series";
 import { BOT_LOOP_PREFIX, isBotLoop, PLAY_FORMATS } from "./play-config";
 import { AI_NAME, assertNotPaused, botChoiceDecks, newMatchId, PlayError, sendMatch, usableDeck } from "./play";
 import { isAdmin } from "./tournaments";
@@ -24,6 +25,10 @@ export interface BotLoopView {
   games: number;
   wins: [number, number];
   startedAt: Date;
+  /** 1: single games; 3: matches of best of three. */
+  bestOf: number;
+  /** Best of three: the matches decided and the one in progress. */
+  series: Pick<Series, "open" | "done"> | null;
 }
 
 /** The loop that is running, or null. */
@@ -32,14 +37,17 @@ export async function currentBotLoop(db: Db): Promise<BotLoopView | null> {
   if (!m) return null;
   const seats = await db.select({ seat: matchPlayer.seat, deckId: matchPlayer.deckId, name: deck.name, won: matchPlayer.gamesWon })
     .from(matchPlayer).leftJoin(deck, eq(deck.id, matchPlayer.deckId)).where(eq(matchPlayer.matchId, m.id));
-  const [{ n }] = (await db.select({ n: sql<number>`count(*)::int` }).from(matchGame).where(eq(matchGame.matchId, m.id))) as [{ n: number }];
+  const played = await db.select({ winner: matchGame.winnerSeat }).from(matchGame).where(eq(matchGame.matchId, m.id)).orderBy(asc(matchGame.gameNo));
   const of = (seat: number) => seats.find((s) => s.seat === seat);
+  const series = m.bestOf > 1 ? seriesOf(played.map((g) => g.winner), m.bestOf) : null;
   return {
     id: m.id,
     decks: seats.map((s) => ({ seat: s.seat, id: s.deckId ?? "", name: s.name ?? "?" })).sort((a, b) => a.seat - b.seat),
-    games: n,
+    games: played.length,
     wins: [of(1)?.won ?? 0, of(2)?.won ?? 0],
     startedAt: m.createdAt,
+    bestOf: m.bestOf,
+    series: series && { open: series.open, done: series.done },
   };
 }
 
@@ -55,7 +63,8 @@ export async function lastBotLoopEnd(db: Db): Promise<{ at: Date; forUpdate: boo
 const deckIdOf = (ref: string) => ref.trim().replace(/[?#].*$/, "").replace(/\/+$/, "").split("/").pop() ?? "";
 
 /** An admin starts the loop. A side's deck is a deck id or link, or empty for a random deck from TumbleBot's choice list. */
-export async function startBotLoop(db: Db, adminId: string, refs: [string, string]): Promise<string> {
+export async function startBotLoop(db: Db, adminId: string, refs: [string, string], bestOf = 3): Promise<string> {
+  if (bestOf !== 1 && bestOf !== 3) throw new PlayError("Single games or best of three.");
   if (!(await isAdmin(db, adminId))) throw new PlayError("Only admins can do that.", 403);
   assertNotPaused();
   if (swapWaiting()) throw new PlayError("A game server update is waiting for the games to end. Start it again after the update.", 503);
@@ -74,7 +83,7 @@ export async function startBotLoop(db: Db, adminId: string, refs: [string, strin
   }
   const id = `${BOT_LOOP_PREFIX}${newMatchId()}`;
   await db.transaction(async (tx) => {
-    await tx.insert(match).values({ id, format, bestOf: 1, clock: "none", source: "ai", rated: false, status: "starting" });
+    await tx.insert(match).values({ id, format, bestOf, clock: "none", source: "ai", rated: false, status: "starting" });
     await tx.insert(matchPlayer).values(seats.map((d, i) => ({ matchId: id, seat: i + 1, userId: null, name: i ? `${AI_NAME} 2` : AI_NAME, deckId: d.deckId, deckVersionId: d.versionId })));
   });
   await sendMatch(db, id);

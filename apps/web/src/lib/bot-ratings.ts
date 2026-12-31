@@ -1,6 +1,7 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "@/db";
-import { botDeckRating, deck, match, matchPlayer } from "@/db/schema";
+import { botDeckRating, deck, match, matchGame, matchPlayer } from "@/db/schema";
+import { seriesOf } from "./bot-series";
 import { grow, newPlayer, playMatch, shown } from "./glicko";
 import { isBotLoop } from "./play-config";
 import type { Tx } from "./play";
@@ -52,11 +53,23 @@ async function botDecks(tx: Conn, matchId: string): Promise<[string, string] | n
   return [one.deckId, two.deckId];
 }
 
-/** A game of an admin's repeating match has been recorded: both decks are rated by it. */
+/**
+ * A game of an admin's repeating match has been recorded. Run as single games, each game rates both decks. Run as best-of-three,
+ * only the game that decides a match does, by the match's winner (Brett, 2026-12-31: never a rating after one game of a best of
+ * three); a match cut off before it is decided rates nothing.
+ */
 export async function rateBotGame(tx: Tx, matchId: string, winnerSeat: number | null): Promise<void> {
   if (!isBotLoop(matchId)) return;
+  const [m] = await tx.select({ bestOf: match.bestOf }).from(match).where(eq(match.id, matchId));
+  let score = winnerSeat === null ? 0.5 : winnerSeat === 1 ? 1 : 0;
+  if (m && m.bestOf > 1) {
+    const games = await tx.select({ winner: matchGame.winnerSeat }).from(matchGame).where(eq(matchGame.matchId, matchId)).orderBy(asc(matchGame.gameNo));
+    const decided = seriesOf(games.map((g) => g.winner), m.bestOf).decided.at(-1);
+    if (!decided) return;
+    score = decided === 1 ? 1 : 0;
+  }
   const decks = await botDecks(tx, matchId);
-  if (decks) await rateDecks(tx, decks[0], decks[1], winnerSeat === null ? 0.5 : winnerSeat === 1 ? 1 : 0);
+  if (decks) await rateDecks(tx, decks[0], decks[1], score);
 }
 
 /** A match ended: when it was between two TumbleBots (and not a repeating match, whose games were rated one by one), its result rates both decks. */

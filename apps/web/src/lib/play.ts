@@ -174,7 +174,8 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
       competitive: m.source === "league" || m.source === "tournament" || (m.source === "queue" && m.rated),
       readySeconds: m.source === "tournament" ? READY_SECONDS : null, sideboardSeconds: m.bestOf > 1 ? SIDEBOARD_SECONDS : null,
       players: players.map((p) => (m.source === "ai" || m.source === "tournament") && p.userId === null
-        ? { seat: p.seat, ai: true, name: p.name, deck: gameDeck(m.format, p.entries), avatar: `${siteUrl()}${BOT_AVATAR}` }
+        // A repeating TumbleBot match of single games has no sideboard: every game is played with the deck as it is
+        ? { seat: p.seat, ai: true, name: p.name, deck: isBotLoop(id) && m.bestOf === 1 ? { ...gameDeck(m.format, p.entries), sideboard: [] } : gameDeck(m.format, p.entries), avatar: `${siteUrl()}${BOT_AVATAR}` }
         : { seat: p.seat, userId: p.userId!, name: p.name, deck: gameDeck(m.format, p.entries), avatar: gameAvatar(p) }),
       eventsUrl: eventsUrl(), returnUrl: `${siteUrl()}/matches/${id}`,
     });

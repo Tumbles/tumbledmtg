@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { cardsFileSchema } from "@tbld/cards";
 import fixture from "@tbld/cards/fixture";
@@ -45,7 +45,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("TumbleBot against itself for sp
 
   it("lets only an admin start it, as one endless match of two AIs, and runs one at a time", async () => {
     await expect(loop.startBotLoop(db, "plain", ["", ""])).rejects.toThrow(/admins/);
-    const id = await loop.startBotLoop(db, "admin", ["", deckId]); // a random Choice deck for seat 1
+    const id = await loop.startBotLoop(db, "admin", ["", deckId], 1); // a random Choice deck for seat 1
     expect(id.startsWith("obs-")).toBe(true);
     expect(sent.at(-1)).toMatchObject({ matchId: id, endless: true, spectators: true, players: [{ seat: 1, ai: true }, { seat: 2, ai: true }] });
     await expect(loop.startBotLoop(db, "admin", ["", ""])).rejects.toThrow(/already/);
@@ -77,7 +77,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("TumbleBot against itself for sp
     expect((await db.select().from(s.botDeckRating)).length).toBe(0); // the mirror above changed nothing
     const other = await (await import("./decks")).createDeck(db, "admin", { ...deckInput(), name: "Other bears" });
     await db.update(s.deck).set({ botPick: true, visibility: "public" }).where(eq(s.deck.id, other));
-    const id = await loop.startBotLoop(db, "admin", [deckId, other]);
+    const id = await loop.startBotLoop(db, "admin", [deckId, other], 1);
     for (const [game, winner] of [[1, 1], [2, 1], [3, null]] as const) await p.applyEvent(db, { type: "game_ended", matchId: id, game, winnerSeat: winner, reason: winner ? "game_loss" : "draw", log: [] });
     const rows = await r.botDeckLadder(db, "standard");
     const a = rows.find((x) => x.deckId === deckId)!;
@@ -97,5 +97,26 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("TumbleBot against itself for sp
     await r.rateDecks(db, never, other, 1);
     expect(await kept(never)).toBeUndefined();
     expect(await kept(other)).toEqual(before[1]);
+  });
+
+  it("as best of three, rates only when a match is decided, never after one game", async () => {
+    const r = await import("./bot-ratings");
+    const x = await (await import("./decks")).createDeck(db, "admin", { ...deckInput(), name: "Bears X" });
+    const y = await (await import("./decks")).createDeck(db, "admin", { ...deckInput(), name: "Bears Y" });
+    for (const d of [x, y]) await db.update(s.deck).set({ botPick: true, visibility: "public" }).where(eq(s.deck.id, d));
+    const id = await loop.startBotLoop(db, "admin", [x, y], 3);
+    const end = (game: number, winner: number | null) => p.applyEvent(db, { type: "game_ended", matchId: id, game, winnerSeat: winner, reason: winner ? "game_loss" : "draw", log: [] });
+    const rated = async () => (await db.select().from(s.botDeckRating).where(inArray(s.botDeckRating.deckId, [x, y]))).length;
+    await end(1, 1);
+    await end(2, 2);
+    expect(await rated()).toBe(0); // one game each: nothing yet
+    await end(3, 1); // the match is decided
+    const a = (await db.select().from(s.botDeckRating).where(eq(s.botDeckRating.deckId, x)))[0]!;
+    expect([a.wins, a.losses]).toEqual([1, 0]);
+    await end(4, 2); // the first game of the next match
+    expect((await db.select().from(s.botDeckRating).where(eq(s.botDeckRating.deckId, y)))[0]!.losses).toBe(1);
+    await loop.stopBotLoop(db, "admin"); // cut off before it is decided
+    const after = (await db.select().from(s.botDeckRating).where(eq(s.botDeckRating.deckId, x)))[0]!;
+    expect([after.wins, after.losses]).toEqual([1, 0]);
   });
 });

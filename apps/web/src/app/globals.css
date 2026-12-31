@@ -37,7 +37,8 @@ form.stack { display: grid; gap: 12px; max-width: 360px; }
 label { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
 .error { color: var(--danger); } .ok { color: var(--ok); } .muted { color: var(--muted); }
 .searchbar { display: flex; gap: 8px; margin: 12px 0 8px; }
-.bot-pick-icon { border-radius: 50%; vertical-align: middle; object-fit: cover; }
+.bot-pick-icon { color: var(--accent); display: inline-flex; vertical-align: middle; }
+.stars-filter svg { vertical-align: middle; }
 .searchbar .stars-filter.on { outline: 2px solid currentColor; }
 .searchbar .stars-filter { white-space: nowrap; font: inherit; font-weight: 600; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }

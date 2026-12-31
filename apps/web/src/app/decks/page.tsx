@@ -8,7 +8,7 @@ import { getDb } from "@/db";
 import { findCard, getPool, isLandName } from "@/lib/cards";
 import { deckColors } from "@/lib/deck-colors";
 import { listMyDecks, listPublicDecks, type DeckSummary } from "@/lib/decks";
-import { BOT_AVATAR } from "@/lib/bot";
+import { BotFace } from "../components/bot-face";
 import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Decks" };
@@ -39,7 +39,7 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
             {showOwner ? <td className="muted">{d.owner}</td> : <td />}
             <td className="muted"></td>
             <td className="muted">{d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</td>
-            <td className="legal-cell">{!d.legal ? <span className="error" title="Not legal in its format" aria-label="Not legal in its format">✕</span> : d.botPick ? <img className="bot-pick-icon" src={BOT_AVATAR} width={18} height={18} alt="TumbleBot's Choice" title="On TumbleBot's Choice list" /> : null}</td>
+            <td className="legal-cell">{!d.legal ? <span className="error" title="Not legal in its format" aria-label="Not legal in its format">✕</span> : d.botPick ? <span className="bot-pick-icon" role="img" title="On TumbleBot's Choice list" aria-label="TumbleBot's Choice"><BotFace /></span> : null}</td>
           </tr>
         ))}
       </tbody>
@@ -84,7 +84,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
         {botOnly && <input type="hidden" name="bot" value="1" />}
         <button type="submit">Search</button>
         <Link className="button stars-filter" href={starsHref} replace scroll={false} title="Minimum stars">Stars ≥ {minStars}</Link>
-        <Link className={`button stars-filter${botOnly ? " on" : ""}`} href={botHref} replace scroll={false} title="Only decks on TumbleBot's Choice list" aria-pressed={botOnly}><img className="bot-pick-icon" src={BOT_AVATAR} width={18} height={18} alt="" /> TumbleBot's Choice{botOnly ? " ✓" : ""}</Link>
+        <Link className={`button stars-filter${botOnly ? " on" : ""}`} href={botHref} replace scroll={false} title="Only decks on TumbleBot's Choice list" aria-pressed={botOnly}><BotFace /> TumbleBot's Choice{botOnly ? " ✓" : ""}</Link>
       </form>
       {r?.warnings.map((w) => <p key={w} className="error">{w}</p>)}
       {pub.length ? <DeckTable decks={pub} showOwner /> : <p className="muted">No published decklists{q || format || minStars || botOnly ? " match" : " yet"}.</p>}

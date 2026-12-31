@@ -36,7 +36,7 @@ export function BotLoopPanel({ running, endedForUpdate }: { running: Running | n
   const side = (i: number) => (
     <div key={i} style={{ display: "grid", gap: 6 }}>
       <label><input type="checkbox" checked={random[i]} onChange={(e) => setRandom(random.map((r, k) => (k === i ? e.target.checked : r)))} /> {i ? "TumbleBot 2" : "TumbleBot (seat 1)"}: a random deck from TumbleBot&apos;s Choice list</label>
-      {!random[i] && <DeckChoice value={pick[i]!} onChange={(id) => setPick((p) => p.map((x, k) => (k === i ? id : x)))} publicTab remember={false} name={`botDeck${i}`} legend={i ? "TumbleBot 2's deck" : "TumbleBot's deck (seat 1)"} />}
+      {!random[i] && <DeckChoice value={pick[i]!} onChange={(id) => setPick((p) => p.map((x, k) => (k === i ? id : x)))} publicTab botTab remember={false} name={`botDeck${i}`} legend={i ? "TumbleBot 2's deck" : "TumbleBot's deck (seat 1)"} />}
     </div>
   );
 

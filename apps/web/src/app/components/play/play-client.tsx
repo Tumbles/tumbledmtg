@@ -113,16 +113,17 @@ interface PlayDeck {
 interface DeckLists {
   mine: PlayDeck[];
   pub: PlayDeck[];
+  bot: PlayDeck[];
 }
 
 const DECK_KEY = "tbld.playDeck";
 let deckList: Promise<DeckLists> | null = null;
 
-/** The user's decks and the public decks for online play, loaded once per page. Each list is already in display order. */
+/** The user's decks, the public decks and TumbleBot's Choice decks for online play, loaded once per page. Each list is already in display order. */
 function useDecks(): DeckLists | null {
   const [decks, setDecks] = useState<DeckLists | null>(null);
   useEffect(() => {
-    deckList ??= call("GET", "/api/play/decks").then(({ data }) => ({ mine: (data.decks as PlayDeck[] | undefined) ?? [], pub: (data.publicDecks as PlayDeck[] | undefined) ?? [] }));
+    deckList ??= call("GET", "/api/play/decks").then(({ data }) => ({ mine: (data.decks as PlayDeck[] | undefined) ?? [], pub: (data.publicDecks as PlayDeck[] | undefined) ?? [], bot: (data.botDecks as PlayDeck[] | undefined) ?? [] }));
     void deckList.then(setDecks);
   }, []);
   return decks;
@@ -130,13 +131,14 @@ function useDecks(): DeckLists | null {
 
 /**
  * A list of decks to pick one from, with a filter bar; starts on the deck used last. With `publicTab`, a second tab lists public decks.
+ * With `botTab` (a deck for TumbleBot), a TumbleBot's Choice tab comes first and is the one open.
  * `remember` false (the AI's deck): starts with nothing chosen and doesn't change the deck used last. `name` keeps two lists in one form apart.
  */
-export function DeckChoice({ value, onChange, publicTab = false, remember = true, name = "deck", legend }: {
-  value: string; onChange: (id: string) => void; publicTab?: boolean; remember?: boolean; name?: string; legend?: string;
+export function DeckChoice({ value, onChange, publicTab = false, botTab = false, remember = true, name = "deck", legend }: {
+  value: string; onChange: (id: string) => void; publicTab?: boolean; botTab?: boolean; remember?: boolean; name?: string; legend?: string;
 }) {
   const decks = useDecks();
-  const [tab, setTab] = useState<"mine" | "pub">("mine");
+  const [tab, setTab] = useState<"bot" | "mine" | "pub">(botTab ? "bot" : "mine");
   const [filter, setFilter] = useState("");
   useEffect(() => {
     if (!decks || value || !remember) return;
@@ -147,29 +149,31 @@ export function DeckChoice({ value, onChange, publicTab = false, remember = true
     if (pick) onChange(pick.id);
   }, [decks, value, onChange]);
   if (!decks) return <p className="muted">Loading your decks…</p>;
-  if (!decks.mine.length && !(publicTab && decks.pub.length)) return <p>You have no saved decks. <a href="/build">Build one</a> to play.</p>;
-  const shown = tab === "pub" ? decks.pub : decks.mine;
+  if (!decks.mine.length && !(publicTab && decks.pub.length) && !(botTab && decks.bot.length)) return <p>You have no saved decks. <a href="/build">Build one</a> to play.</p>;
+  const shown = tab === "bot" ? decks.bot : tab === "pub" ? decks.pub : decks.mine;
+  const others = tab !== "mine"; // other players' names are shown and searched
   const q = filter.trim().toLowerCase();
-  const list = q ? shown.filter((d) => d.name.toLowerCase().includes(q) || (tab === "pub" && d.owner?.toLowerCase().includes(q))) : shown;
+  const list = q ? shown.filter((d) => d.name.toLowerCase().includes(q) || (others && d.owner?.toLowerCase().includes(q))) : shown;
   return (
     <fieldset className="deck-choice">
       {legend && <legend>{legend}</legend>}
       {publicTab ? (
         <div className="deck-tabs" role="tablist">
+          {botTab && <button type="button" role="tab" aria-selected={tab === "bot"} className={tab === "bot" ? "on" : ""} onClick={() => setTab("bot")}>TumbleBot&apos;s Choice</button>}
           <button type="button" role="tab" aria-selected={tab === "mine"} className={tab === "mine" ? "on" : ""} onClick={() => setTab("mine")}>Saved decks</button>
           <button type="button" role="tab" aria-selected={tab === "pub"} className={tab === "pub" ? "on" : ""} onClick={() => setTab("pub")}>Public decks</button>
         </div>
       ) : !legend && <legend>Your deck</legend>}
-      <input type="search" className="deck-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tab === "pub" ? "Filter by deck or player" : "Filter your decks"} aria-label="Filter decks" />
+      <input type="search" className="deck-filter" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={others ? "Filter by deck or player" : "Filter your decks"} aria-label="Filter decks" />
       <div className="deck-list">
-        {list.length === 0 && <p className="muted small">{shown.length ? "No decks match." : tab === "pub" ? "No public decks yet." : "You have no saved decks."}</p>}
+        {list.length === 0 && <p className="muted small">{shown.length ? "No decks match." : tab === "bot" ? "No decks on TumbleBot's Choice list yet." : tab === "pub" ? "No public decks yet." : "You have no saved decks."}</p>}
         {list.map((d) => (
           <label key={d.id} className={d.problem ? "off" : value === d.id ? "on" : ""}>
             <input type="radio" name={name} value={d.id} checked={value === d.id} disabled={Boolean(d.problem)}
               onChange={() => { onChange(d.id); if (remember) try { localStorage.setItem(DECK_KEY, d.id); } catch {} }} />
             <span className="deck-text">
               <span>{d.name}</span>
-              {tab === "pub" && <span className="small muted">by {d.owner}{d.stars ? " · " + "★".repeat(d.stars) : ""}</span>}
+              {others && <span className="small muted">by {d.owner}{d.stars ? " · " + "★".repeat(d.stars) : ""}</span>}
               {d.problem && <span className="small muted">{d.problem}</span>}
             </span>
           </label>

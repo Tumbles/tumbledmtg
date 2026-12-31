@@ -85,7 +85,7 @@ function AiDialog({ onClose }: { onClose: () => void }) {
           </label>
         </div>
         <DeckChoice value={deckId} onChange={setDeckId} publicTab />
-        {pickAi && <DeckChoice value={aiDeckId} onChange={setAiDeckId} publicTab remember={false} name="aiDeck" legend="TumbleBot's deck" />}
+        {pickAi && <DeckChoice value={aiDeckId} onChange={setAiDeckId} publicTab botTab remember={false} name="aiDeck" legend="TumbleBot's deck" />}
         {error && <p className="error">{error}</p>}
         <div className="actions">
           <button className="secondary" type="button" onClick={onClose}>Back</button>

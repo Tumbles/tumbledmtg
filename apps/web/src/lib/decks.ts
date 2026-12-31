@@ -391,6 +391,14 @@ export async function listPublicDecksRanked(db: Db, viewerId: string, formats: r
     .sort((a, b) => b.stars - a.stars || (rankedAt.get(b.id) ?? 0) - (rankedAt.get(a.id) ?? 0) || recent(b) - recent(a));
 }
 
+/** The public decks on TumbleBot's choice list in `formats`, the viewer's own included: most stars first, then the latest change. */
+export async function listBotChoiceRanked(db: Db, formats: readonly string[]): Promise<RankedDeck[]> {
+  const decks = await summaries(db)
+    .where(and(eq(deck.botPick, true), eq(deck.visibility, "public"), isNull(deck.deletedAt), inArray(deck.format, [...formats])))
+    .orderBy(desc(deck.stars), desc(deck.updatedAt));
+  return decks.map((d) => ({ ...d, lastPlayedAt: null }));
+}
+
 export async function listPublicDecks(db: Db, format?: string, limit = 500): Promise<DeckSummary[]> {
   return summaries(db)
     .where(and(eq(deck.visibility, "public"), isNull(deck.deletedAt), format ? eq(deck.format, format) : undefined))

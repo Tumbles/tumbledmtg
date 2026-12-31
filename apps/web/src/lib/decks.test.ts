@@ -60,6 +60,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("decks (needs TEST_DATABASE_URL)
     expect((await d.getDeck(db, id, "u1"))!.placeholders).toEqual([]);
   });
 
+  it("lists TumbleBot's Choice decks: public picks only, the viewer's own included", async () => {
+    const picked = await d.createDeck(db, "u1", { ...input(4), name: "Picked" });
+    const hidden = await d.createDeck(db, "u1", { ...input(4), name: "Hidden" });
+    await db.update(s.deck).set({ botPick: true, visibility: "public" }).where(eq(s.deck.id, picked));
+    await db.update(s.deck).set({ botPick: true, visibility: "private" }).where(eq(s.deck.id, hidden));
+    expect((await d.listBotChoiceRanked(db, ["standard"])).map((x) => x.id)).toEqual([picked]);
+    await db.update(s.deck).set({ botPick: false }).where(eq(s.deck.id, picked));
+  });
+
   it("Save makes a new version only when the list changed", async () => {
     expect(await d.saveDeck(db, "u1", id, { ...input(4), name: "Renamed" })).toEqual({ versionNo: 1 });
     expect(await d.saveDeck(db, "u1", id, input(3))).toEqual({ versionNo: 2 });

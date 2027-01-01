@@ -4,9 +4,9 @@ const DIR = process.env.PICTURES_DIR ?? "/srv/pictures";
 
 /**
  * A card picture's artwork alone (the frame cropped away), small, for the list pages: /art/<sha256 of the card picture>.jpg.
- * A picture never changes under its hash, so the answer is cached for good.
+ * `?s=l` gives the large size for headers (never enlarged past the picture itself). A picture never changes under its hash, so the answer is cached for good.
  */
-export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ file: string }> }) {
   const m = /^([0-9a-f]{64})\.jpg$/.exec((await params).file);
   if (!m) return Response.json({ error: "Not found." }, { status: 404 });
   let input: Buffer;
@@ -17,6 +17,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
   if (!width || !height) return Response.json({ error: "Not found." }, { status: 404 });
   // The artwork box of the card frame as shares of the picture (measured on 375x523 cards), a little inside it so no frame shows
   const left = Math.round(width * 0.09), top = Math.round(height * 0.118);
-  const out = await img.extract({ left, top, width: Math.round(width * 0.82), height: Math.round(height * 0.41) }).resize({ width: 420 }).jpeg({ quality: 72, mozjpeg: true }).toBuffer();
+  const out = await img.extract({ left, top, width: Math.round(width * 0.82), height: Math.round(height * 0.41) }).resize({ width: new URL(req.url).searchParams.get("s") === "l" ? 960 : 420, withoutEnlargement: true }).jpeg({ quality: 72, mozjpeg: true }).toBuffer();
   return new Response(new Uint8Array(out), { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable" } });
 }

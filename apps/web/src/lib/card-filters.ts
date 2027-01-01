@@ -1,6 +1,7 @@
 /** The filter buttons shared by the deckbuilders and the card search page: their state, the query they add and their URL form. */
 import type { SiteCard } from "@tbld/cards";
 import { indexCard, type SearchIndex } from "@tbld/search";
+import { cardTrait, isTrait, TRAITS, type TraitScores } from "./traits/list";
 
 export const COLOURS = ["W", "U", "B", "R", "G", "C"] as const;
 export const COLOR_MODES = ["playable", "exact", "including"] as const;
@@ -18,13 +19,23 @@ export const SORTS = [
   { key: "pow", label: "Power" },
   { key: "tou", label: "Toughness" },
 ] as const;
-export type SortKey = "normal" | (typeof SORTS)[number]["key"];
-export const sortFromParam = (v: string | string[] | undefined): SortKey => SORTS.find((o) => o.key === v)?.key ?? "normal";
+/** "trait:<id>" sorts by that trait's score: what the card adds in the main deck and the sideboard together. */
+export type SortKey = "normal" | (typeof SORTS)[number]["key"] | `trait:${string}`;
+/** Every option of the sort menu after "normal": the stats, then the traits the site has now. */
+export const sortOptions = (): { key: SortKey; label: string }[] => [...SORTS, ...TRAITS.map((t) => ({ key: `trait:${t.id}` as const, label: `${t.name} score` }))];
+export const sortFromParam = (v: string | string[] | undefined): SortKey => sortOptions().find((o) => o.key === v)?.key ?? "normal";
+export const traitSort = (sort: SortKey): string | null => (sort.startsWith("trait:") && isTrait(sort.slice(6)) ? sort.slice(6) : null);
 
 /** The cards highest to lowest by the sort; cards without a value for it (lands by power) follow in their original order. "normal" returns the list as it is. */
-export function sortCards<T extends SiteCard>(cards: readonly T[], sort: SortKey): readonly T[] {
+export function sortCards<T extends SiteCard>(cards: readonly T[], sort: SortKey, scores: TraitScores | null = null): readonly T[] {
   if (sort === "normal") return cards;
-  const rows = cards.map((card) => ({ card, v: indexCard(card)[sort] }));
+  const trait = traitSort(sort);
+  if (trait !== null && !scores) return cards;
+  const value = (c: T): number | null => {
+    if (trait !== null) return cardTrait(scores!, trait, c.name) || null;
+    return indexCard(c)[sort as StatKey];
+  };
+  const rows = cards.map((card) => ({ card, v: value(card) }));
   return [...rows.filter((r) => r.v !== null).sort((a, b) => b.v! - a.v!), ...rows.filter((r) => r.v === null)].map((r) => r.card);
 }
 /** Minimum and maximum; null = no limit on that side. */

@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { COLOR_MODES, COLOURS, SORTS, STATS, tagState, type Bounds, type Filters, type Range, type SortKey } from "@/lib/card-filters";
+import { COLOR_MODES, COLOURS, sortOptions, STATS, tagState, traitSort, type Bounds, type Filters, type Range, type SortKey } from "@/lib/card-filters";
 import { Mana } from "./mana";
+import type { TraitScores } from "@/lib/traits/list";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 const LONG_PRESS = 500;
@@ -63,23 +64,46 @@ export function TextButton({ onClick }: { onClick: () => void }) {
   return <button type="button" className="secondary" onClick={onClick}>Text</button>;
 }
 
+let traitScoresLoad: Promise<TraitScores | null> | null = null;
+/** The trait scores, fetched once the first time a trait sort is chosen; null until they arrive. */
+export function useTraitScores(sort: SortKey): TraitScores | null {
+  const [scores, setScores] = useState<TraitScores | null>(null);
+  const wanted = traitSort(sort) !== null;
+  useEffect(() => {
+    if (!wanted) return;
+    let live = true;
+    traitScoresLoad ??= fetch("/api/trait-scores").then((r) => (r.ok ? (r.json() as Promise<TraitScores>) : null)).catch(() => null);
+    traitScoresLoad.then((s) => { if (live && s) setScores(s); else if (!s) traitScoresLoad = null; });
+    return () => { live = false; };
+  }, [wanted]);
+  return scores;
+}
+
 /** The sort drop-down, shared by the card search and both deckbuilders. */
-export function SortMenu({ sort, onChange }: { sort: SortKey; onChange: (s: SortKey) => void }) {
-  const current = SORTS.find((o) => o.key === sort);
-  return (
-    <FilterButton label={current ? `Sort: ${current.label}` : "Sort"} active={sort !== "normal"}>
-      {(close) => (
-        <div className="modes">
-          {[{ key: "normal" as const, label: "Normal" }, ...SORTS].map((o) => (
-            <label key={o.key} className="radio">
-              <input type="radio" name="sort" checked={sort === o.key} onChange={() => { onChange(o.key); close(); }} />
-              {o.label}
-            </label>
-          ))}
-        </div>
-      )}
-    </FilterButton>
+export function SortMenu({ sort, onChange, inline = false }: { sort: SortKey; onChange: (s: SortKey) => void; inline?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const current = sortOptions().find((o) => o.key === sort);
+  const label = current ? `Sort: ${current.label}` : "Sort";
+  const options = (close: () => void) => (
+    <div className="modes">
+      {[{ key: "normal" as SortKey, label: "Normal" }, ...sortOptions()].map((o) => (
+        <label key={o.key} className="radio">
+          <input type="radio" name="sort" checked={sort === o.key} onChange={() => { onChange(o.key); close(); }} />
+          {o.label}
+        </label>
+      ))}
+    </div>
   );
+  // Inside a scrolling panel (phone deckbuilder) a popup would be cut off, so the options open in place
+  if (inline) {
+    return (
+      <>
+        <button type="button" className={cx("mb-btn", (open || sort !== "normal") && "on")} onClick={() => setOpen((o) => !o)}>{label} ▾</button>
+        {open && options(() => setOpen(false))}
+      </>
+    );
+  }
+  return <FilterButton label={label} active={sort !== "normal"}>{options}</FilterButton>;
 }
 
 type Props = { f: Filters; onChange: (f: Filters) => void };

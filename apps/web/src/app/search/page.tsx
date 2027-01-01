@@ -9,7 +9,9 @@ import { SearchPic } from "../components/search-pic";
 import { SearchFilters } from "../components/search-filters";
 import { SearchBar } from "../components/search-bar";
 import { cardPictureUrl, getPool } from "@/lib/cards";
-import { filterParams, filterQuery, filtersActive, filtersFromParams, orderedTags, sortCards, sortFromParam, statBounds, typeOptions } from "@/lib/card-filters";
+import { getDb } from "@/db";
+import { traitScores } from "@/lib/traits/server";
+import { filterParams, filterQuery, filtersActive, filtersFromParams, orderedTags, sortCards, sortFromParam, statBounds, traitSort, typeOptions } from "@/lib/card-filters";
 
 const PAGE_SIZE = 40;
 /** First visit (no q and no filters) shows the basic lands; an empty q still lists the whole pool. */
@@ -30,7 +32,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const pool = getPool();
   const result = search(pool.index, qParam === undefined && !filtersActive(filters) ? DEFAULT_QUERY : q, filterQuery(filters));
   // Basic lands list one tile per art number, in number order. When art was replaced the old picture stays on the card for old decks; the newest picture is shown.
-  const tiles = sortCards(result.cards, sort).flatMap((c) => {
+  const tiles = sortCards(result.cards, sort, traitSort(sort) ? await traitScores(getDb()) : null).flatMap((c) => {
     if (!c.basicVersions?.length) return [{ ...c, artNo: null as number | null }];
     const byNo = new Map<number, string | null>();
     c.basicVersions.forEach((v, i) => byNo.set(Number(artLabel(v.pictureFile, i)), v.picture));

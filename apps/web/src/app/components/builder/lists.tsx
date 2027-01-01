@@ -6,7 +6,7 @@ import { artLabel, highestArt, sectionTotal, type Category, type DeckState, type
 import { search, type IndexedCard, type SearchIndex } from "@tbld/search";
 import { hideHover, showHover } from "../hover";
 import { Mana } from "../mana";
-import { ColourFilter, FilterButton, SortMenu, StatsFilter, TagList, TextButton, TypeFilter } from "../card-filters";
+import { ColourFilter, FilterButton, SortMenu, StatsFilter, useTraitScores, TagList, TextButton, TypeFilter } from "../card-filters";
 import { filterQuery, filtersActive, NO_FILTERS, orderedTags, sortCards, statBounds, statsActive, typeOptions, withTag, withTextTerm, type Filters, type SortKey } from "@/lib/card-filters";
 
 /** Back face picture of a card that really has one (a double-faced card); adventures and other single-faced cards give null. */
@@ -86,13 +86,14 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
   const dq = useDeferredValue(q);
   const also = poolQuery(f);
   const [sort, setSort] = useState<SortKey>("normal");
+  const traitScores = useTraitScores(sort);
   const result = useMemo(() => {
     if (!pool) return null;
     const r = search(pool.index, dq, also);
-    return { ...r, cards: sortCards(r.cards, sort) };
-  }, [pool, dq, also, sort]);
+    return { ...r, cards: sortCards(r.cards, sort, traitScores) };
+  }, [pool, dq, also, sort, traitScores]);
   const [limit, setLimit] = useState(150);
-  useEffect(() => setLimit(150), [dq, also, sort]);
+  useEffect(() => setLimit(150), [dq, also, sort, traitScores]);
   const types = useMemo(() => typeOptions((pool?.cards ?? []).filter((c) => c.status === "implemented")), [pool]);
   const tags = useMemo(() => (pool ? orderedTags(pool.index) : []), [pool]);
   const bounds = useMemo(() => statBounds(pool?.cards ?? []), [pool]);

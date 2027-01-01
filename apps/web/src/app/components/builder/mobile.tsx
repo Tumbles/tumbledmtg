@@ -14,7 +14,7 @@ import {
   type BuilderProps, type Meta,
 } from "./builder";
 import { poolQuery, realBackSha } from "./lists";
-import { ColourFilter, SortMenu, StatsFilter, TagList, TypeFilter } from "../card-filters";
+import { ColourFilter, SortMenu, StatsFilter, useTraitScores, TagList, TypeFilter } from "../card-filters";
 import { filtersActive, NO_FILTERS, orderedTags, sortCards, statBounds, statsActive, typeOptions, withTag, type Filters, type SortKey } from "@/lib/card-filters";
 import { addLocalAutosave, localAutosaves, newLocalId, putLocalDeck, removeLocalDeck, switchBuilder } from "./local";
 import "./builder.css";
@@ -80,13 +80,14 @@ export default function MobileBuilder(props: BuilderProps) {
   const dq = useDeferredValue(q);
   const also = poolQuery(f);
   const [sort, setSort] = useState<SortKey>("normal");
+  const traitScores = useTraitScores(sort);
   const result = useMemo(() => {
     if (!pool) return null;
     const r = search(pool.index, dq, also);
-    return { ...r, cards: sortCards(r.cards, sort) };
-  }, [pool, dq, also, sort]);
+    return { ...r, cards: sortCards(r.cards, sort, traitScores) };
+  }, [pool, dq, also, sort, traitScores]);
   const [limit, setLimit] = useState(100);
-  useEffect(() => setLimit(100), [dq, also, sort]);
+  useEffect(() => setLimit(100), [dq, also, sort, traitScores]);
   const types = useMemo(() => typeOptions((pool?.cards ?? []).filter((c) => c.status === "implemented")), [pool]);
   const [statsOpen, setStatsOpen] = useState(false);
   const bounds = useMemo(() => statBounds(pool?.cards ?? []), [pool]);
@@ -595,7 +596,7 @@ export default function MobileBuilder(props: BuilderProps) {
             <TypeFilter f={f} onChange={setF} options={types} />
             <button type="button" className={cx("mb-btn", (statsOpen || statsActive(f)) && "on")} onClick={() => setStatsOpen((o) => !o)}>Stats ▾</button>
             {statsOpen && <StatsFilter f={f} onChange={setF} bounds={bounds} />}
-            <SortMenu sort={sort} onChange={setSort} />
+            <SortMenu sort={sort} onChange={setSort} inline />
             <button type="button" className={cx("mb-btn", tagsOpen && "on")} onClick={() => setTagsOpen((o) => !o)}>Tags ▾</button>
             {tagsOpen && (
               <TagList tags={tags} query={q} onPick={addTag} className="chips mb-tags" />

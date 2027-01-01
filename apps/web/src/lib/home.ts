@@ -31,10 +31,11 @@ export function runLabel(wins: number, losses: number, month: string, now = new 
   return `${wins}-${losses} in the ${name}${year === String(now.getUTCFullYear()) ? "" : ` ${year}`} league`;
 }
 
-/** The newest `n` results, one per deck. */
+/** The newest `n` results, one per deck, newest first; every deck with a star stays whatever its age. */
 export function newestWinners(all: readonly Winner[], n: number): Winner[] {
   const seen = new Set<string>();
-  return [...all].sort((a, b) => b.at.getTime() - a.at.getTime()).filter((w) => !seen.has(w.deckId) && Boolean(seen.add(w.deckId))).slice(0, n);
+  let kept = 0;
+  return [...all].sort((a, b) => b.at.getTime() - a.at.getTime()).filter((w) => !seen.has(w.deckId) && Boolean(seen.add(w.deckId))).filter((w) => (w.result && kept++ < n) || w.stars > 0);
 }
 
 const pilot = { pilot: user.displayUsername, username: user.username, userName: user.name, legacyName: legacyUser.username };
@@ -57,10 +58,18 @@ export async function recentWinners(db: Db, n = 10, now = new Date()): Promise<W
     .leftJoin(user, eq(user.id, deck.ownerId))
     .leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId))
     .where(and(eq(leagueRun.status, "ended"), gte(leagueRun.wins, 4), visible));
+  // Every public deck with a star; one with no event result shows none and is dated by its publishing
+  const starred = await db.select({ ...pilot, deckId: deck.id, name: deck.name, stars: deck.stars, publishedAt: deck.publishedAt, createdAt: deck.createdAt })
+    .from(deck)
+    .leftJoin(user, eq(user.id, deck.ownerId))
+    .leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId))
+    .where(and(visible, gt(deck.stars, 0)));
+  const withResult = new Set([...won, ...runs].map((r) => r.deckId));
   return newestWinners([
     // An imported tournament was only marked finished when it was imported or tidied, so its start is its date
     ...won.map((r) => ({ deckId: r.deckId, name: r.name, stars: r.stars, pilot: pilotName(r), result: wonLabel(r.event), at: (r.kind === "legacy" ? null : r.finishedAt) ?? r.startsAt })),
     ...runs.flatMap((r) => (r.endedAt ? [{ deckId: r.deckId, name: r.name, stars: r.stars, pilot: pilotName(r), result: runLabel(r.wins, r.losses, r.month, now), at: r.endedAt }] : [])),
+    ...starred.filter((r) => !withResult.has(r.deckId)).map((r) => ({ deckId: r.deckId, name: r.name, stars: r.stars, pilot: pilotName(r), result: "", at: r.publishedAt ?? r.createdAt })),
   ], n);
 }
 

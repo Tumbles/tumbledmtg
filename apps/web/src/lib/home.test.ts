@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { isHandPublished, newestWinners, runLabel, tournamentLabel, wonLabel, type Winner } from "./home";
 
-const w = (deckId: string, day: number): Winner => ({ deckId, name: deckId, stars: 0, pilot: "p", result: "r", at: new Date(Date.UTC(2026, 0, day)) });
+const w = (deckId: string, day: number, stars = 0): Winner => ({ deckId, name: deckId, stars, pilot: "p", result: "r", at: new Date(Date.UTC(2026, 0, day)) });
 
 describe("home page lists", () => {
   it("takes the newest results, one per deck", () => {
     expect(newestWinners([w("a", 1), w("b", 3), w("a", 5), w("c", 2)], 2).map((x) => x.deckId)).toEqual(["a", "b"]);
+  });
+  it("keeps every starred deck, with or without a result, besides the newest ten-style cut", () => {
+    const bare = { ...w("s", 1, 2), result: "" };
+    expect(newestWinners([w("a", 5), w("b", 4), w("old", 1, 1), bare, w("x", 3)], 2).map((x) => x.deckId)).toEqual(["a", "b", "old", "s"]);
   });
   it("leaves out lists an event published", () => {
     expect(isHandPublished({ eventKey: null, description: "mine" })).toBe(true);

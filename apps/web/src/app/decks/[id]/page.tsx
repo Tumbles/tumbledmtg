@@ -125,26 +125,27 @@ export default async function DeckPage({ params, searchParams }: { params: Param
             {d.botPick && <span className="chip bot-chip"><BotPickIcon /></span>}
             {oldCards.size > 0 && (
               <details className="chip pool-warn old">
-                <summary>⚠ {oldCards.size} {oldCards.size === 1 ? "card is an old version" : "cards are old versions"}</summary>
+                <summary title={`${oldCards.size} ${oldCards.size === 1 ? "card is an old version" : "cards are old versions"}`}>⚠ {oldCards.size} old {oldCards.size === 1 ? "version" : "versions"}</summary>
                 <div>{[...oldCards].join(", ")}</div>
               </details>
             )}
             {missing.length > 0 && (
               <details className="chip pool-warn">
-                <summary>⚠ {missing.length} {missing.length === 1 ? "card" : "cards"} not in the current pool</summary>
+                <summary title={`${missing.length} ${missing.length === 1 ? "card" : "cards"} not in the current pool`}>⚠ {missing.length} not in pool</summary>
                 <div>{missing.join(", ")}</div>
               </details>
             )}
           </div>
         </div>
         <div className="deck-actions">
-          {me?.id === d.ownerId && !d.published && <Link className="button" href={`/decks/${d.id}/edit`}>Edit</Link>}
-          {me?.id === d.ownerId && !d.published && d.current && <PublishDeckButton id={d.id} />}
+          {/* One fixed order for every deck: the buttons everybody sees first, then the ones only some people see */}
           <Link className="button secondary" href={`/build?from=${d.id}`}>Edit a Copy</Link>
-          {me?.id === d.ownerId && !d.published && <DeleteDeckButton id={d.id} />}
-          {deletableList && <DeleteDeckButton id={d.id} published />}
           <AnalysisButton entries={mainCards} side={cardsIn("side")} backCosts={backCosts} />
           <CopyButton plain={exportDeckText(d.list, format, findCard, "plain")} />
+          {me?.id === d.ownerId && !d.published && <Link className="button" href={`/decks/${d.id}/edit`}>Edit</Link>}
+          {me?.id === d.ownerId && !d.published && d.current && <PublishDeckButton id={d.id} />}
+          {me?.id === d.ownerId && !d.published && <DeleteDeckButton id={d.id} />}
+          {deletableList && <DeleteDeckButton id={d.id} published />}
           {admin && <BotPickButton id={d.id} on={d.botPick} />}
           {keystoneChoices && <KeystoneButton deckId={d.id} current={keystoneChoices.current} cards={keystoneChoices.cards} />}
         </div>

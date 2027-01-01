@@ -1,6 +1,6 @@
 import type { Rules } from "@tbld/cards/changes";
 import { scaled, type Floor, type Solution, type SolverDeck, type SolverPick } from "./solver";
-import { CORE_SUM, sizeFactor, starWeight, TRAITS, type TraitResult } from "./list";
+import { CORE_SUM, SIDE_FACTOR, sizeFactor, starWeight, TRAITS, type TraitResult } from "./list";
 
 export interface VersionInfo {
   card: number;
@@ -79,7 +79,7 @@ export const activePicks = (data: { picks: Pick[]; excluded: number[] }) =>
 
 /** Identifies the answers a result was worked out from, so an old browser tab can't overwrite newer scores. The number goes up when the calculation itself or what is stored changes. */
 export const answersKey = (d: { picks: { id: number }[]; links: VersionLink[]; excluded: number[] }) =>
-  JSON.stringify([13, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
+  JSON.stringify([14, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
 
 /** Classes answered "same" joined together, and the pairs of those answered "different". */
 function joined(versions: Versions, links: readonly VersionLink[]) {
@@ -195,7 +195,7 @@ export function buildModel(data: TraitData): Model {
     .filter((p) => [p.hi, p.lo].every((s) => s.trait >= 0 && s.deck >= 0));
   const core = TRAITS.flatMap((t, i) => (t.color ? [i] : []));
   return {
-    decks: counts.map((m, i) => ({ cards: Int32Array.from(m.keys()), amounts: Float64Array.from([...m], ([g, n]) => (n * (g < cardCount / 2 ? sizeFactor(data.decks[i]!.size) : 1)) / scale[g]!) })),
+    decks: counts.map((m, i) => ({ cards: Int32Array.from(m.keys()), amounts: Float64Array.from([...m], ([g, n]) => (n * (g < cardCount / 2 ? sizeFactor(data.decks[i]!.size) : SIDE_FACTOR)) / scale[g]!) })),
     cardCount, scale, groups,
     // Lists with the same cards score the same, so one of them is enough.
     floor: {

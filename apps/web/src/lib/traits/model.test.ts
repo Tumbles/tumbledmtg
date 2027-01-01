@@ -91,7 +91,7 @@ describe("the sideboard", () => {
     const scores = { combo: { top: 4, cards: { bolt: 1 }, side: { bolt: 2, duress: 1 } } };
     expect(["Bolt", "Duress", "Island"].map((n) => cardTrait(scores, "combo", n))).toEqual([3, 1, 0]);
   });
-  it("scores a card there as a different card, on top of the main deck's average", () => {
+  it("scores a card there as a different card, at a third, on top of the main deck's average", () => {
     const d = { ...data([{ a: 10, b: 13, same: false }], [[10], [20]]), latest: { 1: 13, 2: 20 } };
     d.decks[0]!.side = [[10, 2], [20, 1]];
     d.decks[0]!.size = 120;
@@ -100,13 +100,13 @@ describe("the sideboard", () => {
     const side = scoringCard(m, 10, true);
     expect(main).not.toBe(side);
     const at = new Map([...m.decks[0]!.cards].map((c, i) => [c, m.decks[0]!.amounts[i]]));
-    expect([at.get(main), at.get(side), at.get(scoringCard(m, 20, true)), at.get(scoringCard(m, 20, false))]).toEqual([0.5, 0.5, 0.25, undefined]);
+    expect([at.get(main), at.get(side), at.get(scoringCard(m, 20, true)), at.get(scoringCard(m, 20, false))]).toEqual([0.5, 0.5 / 3, 0.25 / 3, undefined]);
     const w = new Float64Array(m.cardCount);
     w[main] = 4;
     w[side] = 8;
     const r = toResult(d, m, { weights: TRAITS.map(() => w), top: TRAITS.map(() => 10) } as unknown as Solution);
-    // 2 (4 copies of 120) + 4 (2 in the sideboard), of 10.
-    expect(deckTraits(r, [{ name: "Bolt", count: 4, version: 10 }, { name: "Other", count: 116 }, { name: "Bolt", count: 2, version: 10, side: true }])[0]).toBeCloseTo(0.6);
+    // 2 (4 copies of 120) + a third of 4 (2 in the sideboard), of 10.
+    expect(deckTraits(r, [{ name: "Bolt", count: 4, version: 10 }, { name: "Other", count: 116 }, { name: "Bolt", count: 2, version: 10, side: true }])[0]).toBeCloseTo(1 / 3);
   });
   it("counts for version questions", () => {
     const d = data([], [[20], [10]]);

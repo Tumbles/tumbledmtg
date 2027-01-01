@@ -17,8 +17,10 @@ export const isTrait = (id: unknown): id is string => TRAITS.some((t) => t.id ==
 export const isCrossTrait = (id: unknown) => TRAITS.some((t) => t.id === id && t.color);
 
 /** A main deck scores the average of its cards, as if it had 60, so extra cards add nothing by themselves. A smaller list (one still being built) counts its missing cards as 0.
- * What the sideboard's cards add comes on top of that in full. */
+ * What the sideboard's cards add comes on top of that, times SIDE_FACTOR. */
 export const sizeFactor = (cards: number) => 60 / Math.max(60, cards);
+/** How much a copy in the sideboard adds to its deck's score, next to one in the main deck with the same card score. */
+export const SIDE_FACTOR = 1 / 3;
 
 /** What is stored for the rest of the site: per trait, the most extreme compared deck's raw score (for 60 cards) and what one copy of each card (current version) adds.
  * `old`: the same by card version ID, for versions that count as a different card than the current one.
@@ -35,7 +37,7 @@ export function deckTraits(scores: TraitScores, cards: readonly { name: string; 
     const t = scores[id];
     if (!t || t.top <= 0) return 0;
     const one = (c: (typeof cards)[number]) => (c.side ? t.oldSide : t.old)?.[c.version ?? -1] ?? (c.side ? t.side : t.cards)?.[c.name.toLowerCase()] ?? 0;
-    return Math.min(1, cards.reduce((n, c) => n + (c.side ? 1 : f) * c.count * one(c), 0) / t.top);
+    return Math.min(1, cards.reduce((n, c) => n + (c.side ? SIDE_FACTOR : f) * c.count * one(c), 0) / t.top);
   });
 }
 

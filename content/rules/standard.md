@@ -9,6 +9,9 @@ TumbledMTG uses the normal Magic: the Gathering rules, with the following change
 <div class="emblems">
 <img src="/rules/player-one-emblem.jpg" alt="Player One Emblem">
 <img src="/rules/player-two-emblem.jpg" alt="Player Two Emblem">
+</div>
+
+<div class="emblems">
 <img src="/rules/player-three-emblem.jpg" alt="Player Three Emblem">
 <img src="/rules/player-four-emblem.jpg" alt="Player Four Emblem">
 <img src="/rules/player-five-emblem.jpg" alt="Player Five Emblem">

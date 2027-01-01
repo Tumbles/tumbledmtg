@@ -73,24 +73,18 @@ label { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
 table { border-collapse: collapse; } td, th { padding: 4px 14px 4px 0; text-align: left; vertical-align: top; }
 code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
 .prose { max-width: 760px; } .prose img.wide { max-width: 100%; height: auto; }
-.rules-layout { display: grid; grid-template-columns: 220px minmax(0, 760px); gap: 40px; align-items: start; }
-.rules-toc { position: sticky; top: 16px; display: grid; gap: 2px; }
-.rules-toc-title { color: var(--muted); font-size: 13px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
-.rules-toc a { padding: 6px 10px; border-left: 2px solid var(--line); color: var(--muted); text-decoration: none; }
-.rules-toc a:hover { color: var(--text); border-left-color: var(--accent); }
 .rules-page { counter-reset: rule; }
 .rules-page h2 { margin-top: 1.4em; }
 .rules-page .prose h3 { counter-increment: rule; display: flex; align-items: center; gap: 12px; font-size: 1.25rem; margin: 1.6em 0 .5em; scroll-margin-top: 16px; }
 .rules-page .prose h3::before { content: counter(rule); flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #0d1511; font-weight: 700; font-size: 1rem; }
-.rules-page .emblems { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
-.rules-page .emblems img { flex: 0 0 140px; width: 140px; }
+.rules-page .emblems { display: grid; grid-template-columns: repeat(2, minmax(300px, 375px)); gap: 12px; justify-content: start; }
+.rules-page .emblems + .emblems { grid-template-columns: repeat(3, minmax(258px, 375px)); margin-top: 12px; }
+.rules-page .emblems img { width: 100%; max-width: 375px; height: auto; }
+.rules-page .prose { max-width: none; }
+.rules-page .prose > :not(.emblems) { max-width: 760px; }
+@media (max-width: 860px) { .rules-page .emblems, .rules-page .emblems + .emblems { grid-template-columns: repeat(auto-fill, minmax(240px, 375px)); } }
+@media (max-width: 640px) { .rules-page .emblems, .rules-page .emblems + .emblems { grid-template-columns: minmax(0, 375px); } }
 .rules-page .prose h2 { scroll-margin-top: 16px; }
-@media (max-width: 800px) {
-  .rules-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .rules-toc { position: static; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 4px; }
-  .rules-toc-title { display: none; }
-  .rules-toc a { flex: none; padding: 6px 14px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); }
-}
 .emblems { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .emblems img { width: 100%; height: auto; border-radius: 8px; }
 .emblems + .emblems { margin-top: 12px; }

@@ -43,7 +43,7 @@ function Past({ r, art }: { r: ScheduleRow; art: string | null }) {
       </span>
       <span className="tl-date"><LocalTime iso={r.startsAt.toISOString()} long /></span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {art && r.winnerDeckId && <Link className="tl-art" href={`/decks/${r.winnerDeckId}`} aria-label={r.winnerDeckName ? `Winning deck: ${r.winnerDeckName}` : "Winning deck"}><img src={art} alt="" width={640} height={260} loading="lazy" decoding="async" /></Link>}
+      {art && r.winnerDeckId && <Link className="tl-art" href={`/tournaments/${r.id}`} aria-hidden="true" tabIndex={-1}><img src={art} alt="" width={640} height={260} loading="lazy" decoding="async" /></Link>}
     </div>
   );
 }

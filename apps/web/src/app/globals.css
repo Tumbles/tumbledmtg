@@ -22,7 +22,7 @@ main.container { padding-top: 24px; padding-bottom: 64px; }
 .spacer { flex: 1; }
 .nav-menu-btn { background: none; border: 0; color: var(--accent); font: inherit; padding: 6px 2px; cursor: pointer; white-space: nowrap; }
 .nav-menu-btn:hover { text-decoration: underline; }
-.nav a.nav-active, .nav .nav-menu-btn.nav-active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
+.nav a:focus-visible, .nav .nav-menu-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
 .nav-caret { font-size: .8em; }
 .nav-menu { position: fixed; z-index: 50; min-width: 300px; display: grid; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 12px 30px #000a; }
 .nav-menu a { display: grid; gap: 1px; padding: 10px 14px; border-radius: 8px; text-decoration: none; }
@@ -32,7 +32,6 @@ main.container { padding-top: 24px; padding-bottom: 64px; }
 .nav-menu a.nav-active b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .nav-sep { flex: 0 1 19px; min-width: 1px; align-self: stretch; margin: 14px 0; position: relative; }
 .nav-sep::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid var(--line); }
-.nav a.nav-active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
 h1, h2 { line-height: 1.2; }
 input, button, select { font: inherit; }
 input[type=text], input[type=email], input[type=password], input[type=search] {

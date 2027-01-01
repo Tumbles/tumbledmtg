@@ -179,6 +179,8 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
         ? { seat: p.seat, ai: true, name: p.name, deck: isBotLoop(id) && m.bestOf === 1 ? { ...gameDeck(m.format, p.entries), sideboard: [] } : gameDeck(m.format, p.entries), avatar: `${siteUrl()}${BOT_AVATAR}` }
         : { seat: p.seat, userId: p.userId!, name: p.name, deck: gameDeck(m.format, p.entries), avatar: gameAvatar(p) }),
       eventsUrl: eventsUrl(), returnUrl: `${siteUrl()}/matches/${id}`,
+      // The end-of-match popup's button back to the tournament
+      tournamentUrl: m.source === "tournament" && m.tournamentId ? `${siteUrl()}/tournaments/${m.tournamentId}` : undefined,
     });
   } catch (e) {
     console.error("match not started", id, e);

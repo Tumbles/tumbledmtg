@@ -36,6 +36,8 @@ export interface GameServerMatch {
   players: { seat: number; userId?: string; ai?: boolean; name: string; /** URL of the player's avatar picture; none shows initials. */ avatar?: string; deck: { main: GameDeckCard[]; sideboard: GameDeckCard[] } }[];
   eventsUrl: string;
   returnUrl: string;
+  /** Tournament matches: the tournament's page, for the button back in the end-of-match popup. */
+  tournamentUrl?: string;
 }
 
 export interface GameServerClient {

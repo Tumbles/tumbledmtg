@@ -251,9 +251,16 @@ export function TraitCompare({ start }: { start: TraitData }) {
   else if (question.a.trait === question.b.trait) {
     const t = TRAITS[question.a.trait]!;
     // Versions that count as the same card for scoring are the same card here too.
-    const cardsOf = (at: number) => new Set(data.decks[at]!.cards.map(([v]) => model.groups.get(v)!));
+    const cardsOf = (at: number) => {
+      const m = new Map<number, number>();
+      for (const [v, n] of data.decks[at]!.cards) m.set(model.groups.get(v)!, (m.get(model.groups.get(v)!) ?? 0) + n);
+      return m;
+    };
     const [inA, inB] = [cardsOf(question.a.deck), cardsOf(question.b.deck)];
-    const shared = (version: number) => inA.has(model.groups.get(version)!) && inB.has(model.groups.get(version)!);
+    const shared = (version: number) => {
+      const [x, y] = [inA.get(model.groups.get(version)!), inB.get(model.groups.get(version)!)];
+      return x && y ? (x === y ? "equal" : "differs") : null;
+    };
     body = (
       <>
         <h2 className="tc-ask">Which is more {t.name}?</h2>
@@ -321,8 +328,8 @@ export function TraitCompare({ start }: { start: TraitData }) {
   );
 }
 
-/** Highest `points` first, then by mana cost. `shared`: whether the deck it is compared with has the card too, which greys it out. */
-function DeckCards({ deck, data, points, shared }: { deck: TraitDeck; data: TraitData; points: (version: number) => number; shared?: (version: number) => boolean }) {
+/** Highest `points` first, then by mana cost. `shared`: whether the deck it is compared with has the card too, which greys it out, except for the number of copies if that differs. */
+function DeckCards({ deck, data, points, shared }: { deck: TraitDeck; data: TraitData; points: (version: number) => number; shared?: (version: number) => "equal" | "differs" | null }) {
   const value = (cost: string) => [...cost.split("//")[0]!.matchAll(/\{([^}]+)\}/g)].reduce((n, m) => n + (/^\d+/.test(m[1]!) ? Number.parseInt(m[1]!, 10) : m[1] === "X" ? 0 : 1), 0);
   const rows = deck.cards.map(([id, count]) => ({ id, count, v: data.versions[id]! }))
     .sort((a, b) => Number(a.v.land) - Number(b.v.land) || points(b.id) - points(a.id) || value(a.v.cost) - value(b.v.cost) || a.v.name.localeCompare(b.v.name));
@@ -332,7 +339,7 @@ function DeckCards({ deck, data, points, shared }: { deck: TraitDeck; data: Trai
         <div key={i}>
           <div className="cat">{i ? "Lands" : "Spells"} ({list.reduce((n, r) => n + r.count, 0)})</div>
           {list.map((r) => (
-            <div key={r.id} className={shared?.(r.id) ? "line shared" : "line"} data-name={r.v.name} data-pic={r.v.pic ?? ""} data-pic2={r.v.pic2 ?? undefined}>
+            <div key={r.id} className={shared?.(r.id) ? `line shared ${shared(r.id)}` : "line"} data-name={r.v.name} data-pic={r.v.pic ?? ""} data-pic2={r.v.pic2 ?? undefined}>
               <span className="n">{r.count}</span><span className="name">{r.v.name}</span><Mana cost={r.v.cost} /><b className="pts">{points(r.id) || ""}</b>
             </div>
           ))}

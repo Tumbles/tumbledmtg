@@ -48,7 +48,8 @@
 .tc-lock svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .tc-lock:hover, .tc-lock[aria-pressed="true"] { color: var(--accent); border-color: currentColor; background: none; }
 .tc-lock[aria-pressed="true"] rect { fill: currentColor; }
-.tc-cards .line.shared { opacity: 0.35; }
+.tc-cards .line.shared > * { opacity: 0.35; }
+.tc-cards .line.differs > .n { opacity: 1; }
 /* The page is 1100px wide; on a wider screen the list runs on into the empty space beside it, so long deck names fit on one line. */
 @media (min-width: 1150px) { .tc-scores { margin-right: calc(-1 * clamp(0px, (100vw - 1100px) / 2 - 20px, 150px)); } }
 .tc-cards .pts { flex: none; width: 28px; text-align: right; }

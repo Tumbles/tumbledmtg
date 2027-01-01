@@ -15,8 +15,8 @@ import { sideScores } from "@/lib/side-scores";
 import { filterParams, filterQuery, filtersActive, filtersFromParams, orderedTags, sortCards, sortFromParam, statBounds, traitSort, typeOptions } from "@/lib/card-filters";
 
 const PAGE_SIZE = 40;
-/** First visit (no q and no filters) shows the basic lands; an empty q still lists the whole pool. */
-const DEFAULT_QUERY = "t:basic";
+/** First visit (no q and no filters) shows the rares; an empty q still lists the whole pool. */
+const DEFAULT_QUERY = "r:rare";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ q?: string }> }): Promise<Metadata> {
   const { q } = await searchParams;
@@ -58,7 +58,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
       <SearchFilters filters={filters} sort={sort} hasQ={qParam !== undefined} types={typeOptions(pool.cards)} tags={orderedTags(pool.index)} bounds={statBounds(pool.cards)} />
       <p className="muted">
         {result.cards.length.toLocaleString("en-US")} {result.cards.length === 1 ? "card" : "cards"} ·{" "}
-        <Link href="/search/syntax">syntax</Link>
+        <Link href="/search/syntax">syntax help</Link>
       </p>
       {result.warnings.map((w) => (
         <p key={w} className="error">{w}</p>

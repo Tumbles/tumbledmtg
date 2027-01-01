@@ -1,0 +1,15 @@
+.visitor-banner { position: relative; display: flex; align-items: center; gap: 20px; height: 96px; margin: 0 0 18px; padding: 0 56px 0 20px; overflow: hidden; background: linear-gradient(120deg, #33452f, #26332a); border: 1px solid #47584a; border-radius: 12px; }
+.visitor-banner-emblems { flex: none; align-self: flex-start; display: flex; margin-top: 12px; }
+.visitor-banner-emblems img { display: block; width: 86px; height: auto; border-radius: 5px; box-shadow: 0 4px 12px #000a; transform: rotate(-7deg); }
+.visitor-banner-emblems img + img { margin-left: -14px; transform: rotate(6deg); }
+.visitor-banner p { flex: 1; min-width: 0; margin: 0; font-size: 1.1rem; text-wrap: balance; }
+.visitor-banner .button { flex: none; margin: 0; }
+button.visitor-banner-close { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); width: 32px; height: 32px; margin: 0; padding: 0; background: none; border: 0; color: var(--muted); font-size: 24px; line-height: 1; }
+button.visitor-banner-close:hover { color: var(--text); }
+@media (max-width: 700px) {
+  .visitor-banner { flex-direction: column; align-items: stretch; gap: 10px; height: auto; padding: 14px; }
+  .visitor-banner-emblems { display: none; }
+  .visitor-banner p { padding-right: 32px; font-size: 1rem; }
+  .visitor-banner .button { text-align: center; }
+  button.visitor-banner-close { top: 8px; right: 8px; transform: none; }
+}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { AdminNavLink } from "./components/admin-nav-link";
@@ -7,6 +8,7 @@ import { LocalDeckOffer } from "./components/decks/local-decks";
 import { PlayNotice } from "./components/play/play-notice";
 import { ResultsMenu } from "./components/results-menu";
 import { UserMenu } from "./components/user-menu";
+import { VisitorBanner } from "./components/visitor-banner";
 import { getDb } from "@/db";
 import { currentUser } from "@/lib/session";
 import { isAdmin } from "@/lib/tournaments";
@@ -28,6 +30,12 @@ async function AdminTab() {
       <AdminNavLink />
     </>
   );
+}
+
+/** For signed-out visitors and guests who haven't closed it: decided here, so a closed banner never flashes in. */
+async function Banner() {
+  if ((await cookies()).get("tbld_nobanner") || (await currentUser())) return null;
+  return <VisitorBanner />;
 }
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -55,7 +63,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         </header>
         <LocalDeckOffer />
         <PlayNotice />
-        <main className="container">{children}</main>
+        <main className="container"><Banner />{children}</main>
         <BugReportButton />
       </body>
     </html>

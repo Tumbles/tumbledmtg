@@ -549,11 +549,13 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 .deck-row { position: relative; display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 10px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .deck-row-art { position: absolute; right: 0; top: 0; width: 50%; height: 100%; object-fit: cover; object-position: 50% var(--art-y); opacity: .7; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); mask-image: linear-gradient(90deg, transparent, #000 85%); }
 .deck-row-text { position: relative; flex: 1; min-width: 0; display: grid; gap: 2px; text-shadow: 0 1px 4px #000; }
-.deck-row-name { overflow-wrap: anywhere; }
+.deck-row-name { overflow-wrap: anywhere; line-height: 24px; }
 .deck-row-name a { margin-right: 10px; font-weight: 600; font-size: 1.1rem; color: var(--text); }
-.deck-row-stars { display: inline-block; color: var(--star); letter-spacing: 1px; white-space: nowrap; }
-.deck-row-by { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
-.deck-row-bar { position: relative; flex: none; display: flex; }
+.deck-row-lead { position: relative; flex: none; width: 72px; display: grid; grid-template-rows: 24px 20px; gap: 2px; align-items: center; }
+.deck-row-lead .color-bar { width: 100%; }
+.deck-row-stars { color: var(--star); font-size: 13px; letter-spacing: 1px; line-height: 20px; white-space: nowrap; text-align: center; overflow: hidden; }
+.deck-row-by { line-height: 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.deck-row-bar { display: flex; }
 .deck-row-action { position: relative; flex: none; }
 .run-record { font-weight: 700; font-size: 1.15rem; padding: 4px 12px; border-radius: 8px; background: #00000066; border: 1px solid var(--line); }
 .run-record.trophy { border-color: #e6c35c; color: #e6c35c; }
@@ -614,7 +616,7 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 .tb-start { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .deck-row-action .tb-start { flex-direction: column; align-items: flex-end; max-width: 240px; text-align: right; }
 .deck-row-action button.tb-btn { min-width: 96px; padding: 10px 20px; }
-@media (max-width: 640px) { .deck-row { gap: 10px; padding: 10px 12px; } .deck-row-art { width: 70%; opacity: .45; } }
+@media (max-width: 640px) { .deck-row { gap: 10px; padding: 10px 12px; } .deck-row-lead { width: 62px; } .deck-row-stars { font-size: 11px; letter-spacing: 0; } .deck-row-art { width: 70%; opacity: .45; } }
 
 .phone-warning { display: none; gap: 10px; align-items: flex-start; background: #33290f; border: 1px solid #7a6320; color: #f0d9a0; border-radius: 12px; padding: 11px 14px; margin: 0 0 14px; font-size: .93rem; line-height: 1.4; }
 .phone-warning b { color: #ffe7a8; }

@@ -95,7 +95,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
             {shown.map((d) => {
               const x = data.get(d.id);
               return (
-                <DeckRow key={d.id} id={d.id} name={d.name} owner={d.owner} date={d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })} stars={d.stars} colors={x?.colors ?? []} art={x?.art ?? null}>
+                <DeckRow key={d.id} id={d.id} name={d.name} owner={d.owner} origin={x?.origin} date={d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })} stars={d.stars} colors={x?.colors ?? []} art={x?.art ?? null}>
                   {!d.legal ? <span className="error" title="Not legal in its format" aria-label="Not legal in its format">✕</span> : d.botPick ? <BotPickIcon /> : null}
                 </DeckRow>
               );

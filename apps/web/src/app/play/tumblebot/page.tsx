@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getFormat, validate } from "@tbld/rules";
+import { loadDeckOrigins } from "../../components/decks/row-data";
 import { DeckRow } from "../../components/decks/deck-row";
 import { TumbleBotButton } from "../../components/decks/tumblebot-button";
 import { loadDeckArts } from "../../components/tournaments/deck-preview";
@@ -31,6 +32,7 @@ export default async function PickDeckPage() {
   });
   const keystone = await listKeystone(db).catch(() => [] as TierEntry[]);
   const arts = await loadDeckArts(decks.map((d) => d.id), keystone).catch(() => new Map<string, string>());
+  const origins = await loadDeckOrigins(decks.map((d) => d.id)).catch(() => new Map<string, "Tournament" | "League">());
   return (
     <>
       <h1>Pick a deck</h1>
@@ -43,7 +45,7 @@ export default async function PickDeckPage() {
       )}
       <div className="deck-rows-list">
         {decks.map((d) => (
-          <DeckRow key={d.id} id={d.id} name={d.name} owner={d.owner} date={d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })} stars={d.stars} art={artUrl(arts.get(d.id), "row")}
+          <DeckRow key={d.id} id={d.id} name={d.name} owner={d.owner} origin={origins.get(d.id)} date={d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })} stars={d.stars} art={artUrl(arts.get(d.id), "row")}
             colors={deckColors(d.entries, (n) => (isLandName(n) ? [] : findCard(n)?.colors))}>
             <TumbleBotButton deckId={d.id} label="Play" />
           </DeckRow>

@@ -136,7 +136,7 @@ export default async function CardPage({ params }: { params: Params }) {
             <div className="deck-rows-list">
               {decks.map((d) => {
                 const x = rowData.get(d.id);
-                return <DeckRow key={d.id} id={d.id} name={d.name} owner={d.owner} date={d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })} stars={d.stars} colors={x?.colors ?? []} art={x?.art ?? null} />;
+                return <DeckRow key={d.id} id={d.id} name={d.name} owner={d.owner} origin={x?.origin} date={d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })} stars={d.stars} colors={x?.colors ?? []} art={x?.art ?? null} />;
               })}
             </div>
           </>

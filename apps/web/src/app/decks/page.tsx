@@ -78,7 +78,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
       )}
       <h2>Published decklists</h2>
       <form className="searchbar" action="/decks" method="get" role="search">
-        <input type="search" name="q" defaultValue={q} placeholder="Decks that play a card, e.g. t:dragon, card:bolt, title:myr" aria-label="Search decks by card or title" />
+        <input type="search" name="q" defaultValue={q} placeholder="Deck title, or a card: card:bolt, t:dragon, o:flying" aria-label="Search decks by title or card" />
         {format && <input type="hidden" name="format" value={format} />}
         {minStars > 0 && <input type="hidden" name="stars" value={minStars} />}
         {botOnly && <input type="hidden" name="bot" value="1" />}

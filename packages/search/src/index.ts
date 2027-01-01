@@ -45,12 +45,12 @@ export function search(index: SearchIndex, query: string, also?: string): Search
 function onlyTitles(node: Node): boolean {
   if (node.type === "and" || node.type === "or") return node.children.every(onlyTitles);
   if (node.type === "not") return onlyTitles(node.child);
-  return node.type === "term" && node.key === "title";
+  return node.type === "word" || (node.type === "term" && node.key === "title");
 }
 
 /**
- * The decks page's search: title: matches the deck's title, and the other terms must all fit one card in the deck.
- * A query of title: terms alone also finds decks with no cards in the pool.
+ * The decks page's search: plain words and title: match the deck's title, and the other terms must all fit one card in the deck.
+ * A query of title terms alone also finds decks with no cards in the pool.
  */
 export function searchDecks<D>(index: SearchIndex, query: string, decks: readonly D[], read: (deck: D) => { title: string; cards: readonly string[] }): { decks: D[]; warnings: string[] } {
   const parsed = parseQuery(query);

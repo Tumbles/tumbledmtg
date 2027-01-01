@@ -6,7 +6,7 @@ export type Node =
   | { type: "and"; children: Node[] }
   | { type: "or"; children: Node[] }
   | { type: "not"; child: Node }
-  /** Bare word or quoted phrase: matches the card name (the card text in the deck search). */
+  /** Bare word or quoted phrase: matches the card name (the deck title in the deck search). */
   | { type: "word"; value: string }
   /** !"Exact Name" */
   | { type: "exact"; value: string }

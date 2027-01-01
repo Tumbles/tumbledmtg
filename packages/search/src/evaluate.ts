@@ -37,7 +37,7 @@ function numberOf(value: string, c: IndexedCard): number | null {
   return toNumber(value);
 }
 
-/** `deckTitle` is given by the deck search, where title: means the deck's title; card searches leave it out and title: means the card's name. */
+/** `deckTitle` is given by the deck search, where plain words and title: mean the deck's title; card searches leave it out and title: means the card's name. */
 export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = new Set(), deckTitle?: () => string): Compiled {
   switch (node.type) {
     case "and": {
@@ -52,9 +52,9 @@ export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = n
       const kid = compile(node.child, warn, allTags, deckTitle);
       return (c) => !kid(c);
     }
-    // A plain word is a card name; in the deck search it is card text
+    // A plain word is a card name; in the deck search it is the deck's title
     case "word":
-      return deckTitle ? textMatch([node.value]) : nameContains(node.value);
+      return deckTitle ? titleContains(deckTitle, node.value) : nameContains(node.value);
     case "exact": {
       const v = node.value.toLowerCase();
       return (c) => c.names.includes(v);
@@ -62,6 +62,11 @@ export function compile(node: Node, warn: Warn, allTags: ReadonlySet<string> = n
     case "term":
       return compileTerm(node, warn, allTags, deckTitle);
   }
+}
+
+function titleContains(deckTitle: () => string, value: string): Compiled {
+  const v = value.toLowerCase();
+  return () => deckTitle().toLowerCase().includes(v);
 }
 
 function nameContains(value: string): Compiled {
@@ -85,7 +90,7 @@ function compileTerm(node: Extract<Node, { type: "term" }>, warn: Warn, allTags:
     case "title":
       if (deckTitle) {
         const v = value.toLowerCase();
-        if (op === ":") return () => deckTitle().toLowerCase().includes(v);
+        if (op === ":") return titleContains(deckTitle, v);
         if (op === "=") return () => deckTitle().toLowerCase() === v;
         if (op === "!=") return () => deckTitle().toLowerCase() !== v;
         return ignore(`title does not support "${op}"`);

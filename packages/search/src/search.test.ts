@@ -174,4 +174,11 @@ describe("deck search", () => {
     expect(titles("name:angel")).toEqual(["Blue Skies"]);
     expect(titles("card:angel")).toEqual(["Blue Skies"]);
   });
+  it("plain words match the deck title", () => {
+    expect(titles("giant")).toEqual(["Giant Stompy", "Empty giant"]);
+    expect(titles('"blue sk"')).toEqual(["Blue Skies"]);
+    expect(titles("giant stompy")).toEqual(["Giant Stompy"]);
+    expect(titles("giant t:elf")).toEqual(["Giant Stompy"]);
+    expect(titles("angel")).toEqual([]);
+  });
 });

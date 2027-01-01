@@ -218,7 +218,7 @@ export function cardScores(model: Model, s: Solution, trait: number): number[] {
 }
 
 /** From this score up, a card's versions are asked about. Most cards score a little, and asking about all of those would take over a hundred questions. */
-const ASK_FROM = 4;
+const ASK_FROM = 5;
 
 /** Cards (as in `groups`) that score enough for some trait, in the main deck or the sideboard, to ask about their versions. */
 export function scoringGroups(model: Model, s: Solution): Set<number> {

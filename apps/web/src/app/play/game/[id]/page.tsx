@@ -24,7 +24,7 @@ export default async function SharedGame({ params }: { params: Promise<{ id: str
           </PlayShell>
         )
       ) : g.matchId ? (
-        <p>This game has started. <Link href={`/matches/${g.matchId}`}>Match page</Link></p>
+        <p>This game has started.</p>
       ) : <p className="muted">This game was cancelled.</p>}
       <p><Link href="/play">Play menu</Link></p>
     </>

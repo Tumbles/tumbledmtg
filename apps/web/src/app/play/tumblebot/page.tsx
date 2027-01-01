@@ -39,7 +39,6 @@ export default async function PickDeckPage() {
         <div className="notice go">
           <span>You have a game in progress.</span>
           <a className="button" href={`/matches/${running}/play`}>Go to match</a>
-          <Link className="small" href={`/matches/${running}`}>Match page</Link>
         </div>
       )}
       <div className="deck-rows-list">

@@ -48,14 +48,14 @@ export function Bracket({ v }: { v: TournamentView }) {
                       <div className="bracket-match third">
                         <div className="muted small">3rd place</div>
                         {slot(third.a, third, third.gamesA)}{slot(third.b, third, third.gamesB)}
-                        {third.matchId && <Link className="small" href={`/matches/${third.matchId}`}>{third.status === "finished" ? "Match" : "In progress"}</Link>}
+                        {third.matchId && <span className="small">{third.status === "finished" ? "Match" : "In progress"}</span>}
                       </div>
                     )}
                     {p ? (
                       <>
                         {slot(p.a, p, p.gamesA)}
                         {p.b ? slot(p.b, p, p.gamesB) : <div className="bracket-slot muted">Bye</div>}
-                        {p.matchId && <Link className="small" href={`/matches/${p.matchId}`}>{p.status === "finished" ? "Match" : p.status === "playing" ? "In progress" : "Waiting"}</Link>}
+                        {p.matchId && <span className="small">{p.status === "finished" ? "Match" : p.status === "playing" ? "In progress" : "Waiting"}</span>}
                       </>
                     ) : (
                       <>{[2 * n + 1, 2 * n + 2].map((t) => {
@@ -129,7 +129,7 @@ export function DoubleBracket({ v }: { v: TournamentView }) {
         <>
           {slot(p.a, p.gamesA)}
           {p.b ? slot(p.b, p.gamesB) : <div className="bracket-slot muted">Bye</div>}
-          {p.matchId && <Link className="small" href={`/matches/${p.matchId}`}>{p.status === "finished" ? "Match" : p.status === "playing" ? "In progress" : "Waiting"}</Link>}
+          {p.matchId && <span className="small">{p.status === "finished" ? "Match" : p.status === "playing" ? "In progress" : "Waiting"}</span>}
         </>
       );
     }

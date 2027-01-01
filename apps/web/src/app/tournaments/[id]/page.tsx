@@ -63,7 +63,7 @@ function Pairing({ v, p, stage, last, latest, viewerId }: { v: TournamentView; p
       <td className="muted">vs</td>
       <td>{b ? nameCell(b, p.b!) : <span className="muted">—</span>}</td>
       <td>
-        {p.matchId ? <Link href={`/matches/${p.matchId}`}>{status || "Match"}</Link> : status}
+        {status}
         {p.winner && p.status === "finished" && <span className="muted small"> · {plainName(by(p.winner)?.name ?? "")} won</span>}
       </td>
       <td>

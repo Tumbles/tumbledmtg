@@ -204,7 +204,6 @@ function Notices({ s }: { s: PlayState }) {
         <div className="notice go">
           <span>Your match against <b>{m.opponent}</b> {m.status === "playing" ? "is in progress" : "is ready"}.</span>
           <a className="button" href={`/matches/${m.id}/play`}>Go to match</a>
-          <Link className="small" href={`/matches/${m.id}`}>Match page</Link>
         </div>
       )}
       {s.games.filter((g) => g.invitedId === me.id).map((g) => (

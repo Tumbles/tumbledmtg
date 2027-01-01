@@ -14,6 +14,7 @@ import { DeckHover } from "../../components/tournaments/deck-hover";
 import { BAR_COLORS, colorLabel, loadDeckPreview, type DeckPreview } from "../../components/tournaments/deck-preview";
 import { TournamentActions } from "../../components/tournaments/tournament-actions";
 import { getDb } from "@/db";
+import { listKeystone } from "@/lib/keystone";
 import { LOSERS } from "@/lib/pairing";
 import { currentUser } from "@/lib/session";
 import { placeLabel, STATUS_LABELS, STRUCTURE_LABELS } from "@/lib/tournament-config";
@@ -87,7 +88,8 @@ export default async function TournamentPage({ params }: { params: Params }) {
   const isFinalRound = (r: { stage: string; roundNo: number }) => r.roundNo - stageFirst(r.stage) + 1 === bracketTotal();
   // Each visible deck's art, colours and stacks, loaded once per deck (TumbleBots share decks)
   const deckIds = [...new Set(active.flatMap((p) => (p.deck ? [p.deck.id] : [])))];
-  const previews = new Map<string, DeckPreview | null>(await Promise.all(deckIds.map(async (id) => [id, await loadDeckPreview(id, user?.id ?? null)] as const)));
+  const keystone = await listKeystone(getDb()).catch(() => [] as string[]);
+  const previews = new Map<string, DeckPreview | null>(await Promise.all(deckIds.map(async (id) => [id, await loadDeckPreview(id, user?.id ?? null, keystone)] as const)));
   return (
     <>
       {live && <AutoRefresh />}

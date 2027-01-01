@@ -20,7 +20,7 @@ export interface DeckPreview {
 const month = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
 /** A deck's art card, colours and main-deck stacks for the tournament page, or null when `viewerId` may not see it. */
-export async function loadDeckPreview(deckId: string, viewerId: string | null): Promise<DeckPreview | null> {
+export async function loadDeckPreview(deckId: string, viewerId: string | null, keystone: readonly string[] = []): Promise<DeckPreview | null> {
   const db = getDb();
   const d = await getDeck(db, deckId, viewerId).catch(() => null);
   if (!d) return null;
@@ -46,7 +46,7 @@ export async function loadDeckPreview(deckId: string, viewerId: string | null): 
     const cur = !row.arts && r.c && !r.gone && !r.stale;
     return { pic: cardPictureUrl(r.pic) ?? null, note: r.note, bad: v.marked.has(row.name), split: cur && r.c!.layout === "split", back: cur ? realBack(r.c!) : null };
   }) : [];
-  const card = deckArtCard(groups, isLandName);
+  const card = deckArtCard(groups, isLandName, keystone);
   const colors = deckColors(d.list.entries, (n) => (isLandName(n) ? [] : findCard(n)?.colors));
   return { art: card?.pic ?? null, colors, groups };
 }

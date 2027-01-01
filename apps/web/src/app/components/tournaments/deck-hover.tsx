@@ -17,6 +17,8 @@ export function DeckHover({ preview, className, style, children }: { preview: Re
     if (!r || !p) return;
     const rr = r.getBoundingClientRect();
     p.style.transform = "none";
+    p.style.left = `${rr.left}px`;
+    p.style.width = `${Math.min(rr.width, 760)}px`; // the stacks size by their width, so set it before measuring
     const h = p.offsetHeight, vh = window.innerHeight;
     let top = rr.bottom + 4;
     if (top + h > vh - 8) {
@@ -26,8 +28,6 @@ export function DeckHover({ preview, className, style, children }: { preview: Re
     let scale = 1;
     if (h > vh - 16) { scale = (vh - 16) / h; top = 8; }
     p.style.top = `${top}px`;
-    p.style.left = `${rr.left}px`;
-    p.style.width = `${Math.min(rr.width, 760)}px`;
     p.style.transformOrigin = "top left";
     p.style.transform = scale < 1 ? `scale(${scale})` : "none";
   }, []);

@@ -419,3 +419,13 @@ button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%
   .trn-art { width: 70%; opacity: .45; }
   .trn-row.win .trn-art { opacity: .6; }
 }
+
+/* Admin: Keystone Cards list */
+.keystone-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 720px; }
+.keystone-list li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: grab; }
+.keystone-list li.over { border-color: var(--accent); }
+.keystone-list .grip { color: var(--muted); font-size: 20px; }
+.keystone-list .rank { width: 1.6em; color: var(--muted); text-align: right; }
+.keystone-list .nm { flex: 1; font-weight: 600; }
+.keystone-list img { border-radius: 4px; }
+.keystone-list button { padding: 4px 12px; }

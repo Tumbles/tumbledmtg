@@ -43,6 +43,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("guests (needs TEST_DATABASE_URL
     d = addCopy(d, "Test Forest", { section: "main", category: null }, forest.basicVersions![1]!.picture, 56);
     const input: DeckInput = { name: "Bears", format: "standard", visibility: "public", description: "", list: toList(d) };
     deckId = await (await import("./decks")).createDeck(db, "a", input);
+    await db.update(s.deck).set({ visibility: "public" }); // a new deck is private
     guest = await (await import("./guest")).createGuest(db);
   });
   afterAll(closeTestDb);

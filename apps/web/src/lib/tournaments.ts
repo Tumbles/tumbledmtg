@@ -782,6 +782,28 @@ export interface TournamentView {
   };
 }
 
+/**
+ * Usernames for the players of an old-site tournament, by tournament player ID. Its rows name the old account but mostly
+ * not the new one. The account whose old Discord name or username is the player's name comes first: the import gave some
+ * tied places the other player's old account.
+ */
+async function legacyUsernames(db: Db, tournamentId: string): Promise<Map<number, string>> {
+  const norm = (s: string) => s.trim().toLowerCase();
+  const old = await db.select({ id: legacyUser.id, oldName: legacyUser.username, data: legacyUser.data, username: user.username })
+    .from(legacyUser).innerJoin(user, eq(user.id, legacyUser.claimedBy));
+  const rows = await db.select({ id: tournamentPlayer.id, name: tournamentPlayer.name, legacyUserId: tournamentPlayer.legacyUserId })
+    .from(tournamentPlayer).where(eq(tournamentPlayer.tournamentId, tournamentId));
+  const found = new Map<number, string>();
+  for (const p of rows) {
+    const base = norm(p.name.replace(/#\d+$/, ""));
+    const u = old.find((o) => norm((o.data as { discordName?: string } | null)?.discordName ?? "") === norm(p.name))
+      ?? old.find((o) => norm(o.oldName) === base)
+      ?? old.find((o) => o.id === p.legacyUserId);
+    if (u?.username) found.set(p.id, u.username);
+  }
+  return found;
+}
+
 export async function tournamentView(db: Db, id: string, viewerId: string | null, now = Date.now()): Promise<TournamentView | null> {
   const [t] = await db.select().from(tournament).where(eq(tournament.id, id));
   if (!t) return null;
@@ -790,13 +812,14 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
     .from(tournamentPlayer).leftJoin(user, eq(user.id, tournamentPlayer.userId)).leftJoin(deck, eq(deck.id, tournamentPlayer.deckId))
     .leftJoin(deckVersion, eq(deckVersion.id, tournamentPlayer.deckVersionId)).leftJoin(legacyUser, eq(legacyUser.id, tournamentPlayer.legacyUserId))
     .where(eq(tournamentPlayer.tournamentId, id));
+  const oldNames = t.kind === "legacy" ? await legacyUsernames(db, id) : null;
   // Other players' decklists stay hidden until the tournament begins, when every deck in it is locked.
   const begun = t.status === "running" || t.status === "finished" || Boolean(t.startedAt);
   const players: PlayerView[] = st.players.map((p) => {
     const x = extra.find((e) => e.id === p.id);
     const showDeck = p.deckId && x?.deckName && (t.kind === "legacy" || (begun && p.seed !== null) || (viewerId !== null && p.userId === viewerId));
     return {
-      id: p.id, userId: keyOf(p), name: p.name, username: x?.username ?? null, deck: showDeck ? { id: p.deckId!, name: x.deckName!, versionNo: x.versionNo ?? 1 } : null,
+      id: p.id, userId: keyOf(p), name: p.name, username: x?.username ?? oldNames?.get(p.id) ?? null, deck: showDeck ? { id: p.deckId!, name: x.deckName!, versionNo: x.versionNo ?? 1 } : null,
       checkedIn: Boolean(p.checkedInAt), voted: Boolean(p.votedAt), removed: Boolean(p.removedAt), dropped: Boolean(p.droppedAt), seed: p.seed,
       placeLow: p.placeLow, placeHigh: p.placeHigh, stars: p.starsOverride ?? p.stars,
     };

@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { deck, deckVersion } from "@/db/schema";
 import { cardPictureUrl, findCard, isLandName, keystoneKind } from "@/lib/cards";
 import { deckArtCard, rankDeckCards, type TierEntry } from "@/lib/deck-art";
+import { deckArtCache as artCache } from "@/lib/keystone";
 import { deckColors } from "@/lib/deck-colors";
 import { getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
 import { realBack, sectionGroups, type StackGroup } from "../decks/stacks";
@@ -63,8 +64,6 @@ export async function loadKeystoneChoices(deckId: string, viewerId: string, keys
   const ranked = rankDeckCards(p.groups, keystoneKind, keystone);
   return { current: ranked[0]?.name ?? null, cards: ranked.map((r) => ({ name: r.name, n: r.n, tier: r.tier, pic: r.card.pic })) };
 }
-
-const artCache = new Map<string, { at: number; sha: string | null }>();
 
 /**
  * The picture (hash) of the art card of each of these public decks, for list pages: one query for the lists, no stacks or pictures loaded.

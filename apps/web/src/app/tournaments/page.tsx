@@ -37,7 +37,7 @@ function Past({ r, art }: { r: ScheduleRow; art: string | null }) {
       <Link className="tl-name" href={`/tournaments/${r.id}`}>{short(r.name)}</Link>
       <span className="tl-players muted">{r.players} {r.players === 1 ? "player" : "players"}</span>
       <span className="tl-winner">
-        {r.winner && <span className="tl-who"><PlayerLink username={r.winnerUsername} name={r.winner} /></span>}
+        {r.winner && <span className="tl-who"><PlayerLink username={r.winnerUsername} name={r.winner} plain /></span>}
         {r.winnerStars ? <span className="stars" title={`${r.winnerStars} stars`}>{"★".repeat(Math.min(r.winnerStars, 5))}</span> : null}
       </span>
       <span className="tl-date"><LocalTime iso={r.startsAt.toISOString()} long /></span>

@@ -18,7 +18,7 @@ export function Bracket({ v }: { v: TournamentView }) {
     const x = by(id);
     return (
       <div className={`bracket-slot${p.winner && p.winner === id ? " win" : ""}`}>
-        <span>{x ? (<PlayerLink username={x.username} name={x.name} />) : "Bye"}</span>
+        <span>{x ? (<PlayerLink username={x.username} name={x.name} plain />) : "Bye"}</span>
         {p.status === "finished" && <b>{games}</b>}
       </div>
     );
@@ -63,7 +63,7 @@ export function Bracket({ v }: { v: TournamentView }) {
                         const feeder = i > 1 ? cols[i - 2]!.r?.pairings.find((x) => x.table === t) : undefined;
                         const w = feeder?.winner ? by(feeder.winner) : undefined;
                         return w
-                          ? <div className="bracket-slot" key={t}><span><PlayerLink username={w.username} name={w.name} /></span></div>
+                          ? <div className="bracket-slot" key={t}><span><PlayerLink username={w.username} name={w.name} plain /></span></div>
                           : <div className="bracket-slot muted" key={t}>To be decided</div>;
                       })}</>
                     )}
@@ -119,7 +119,7 @@ export function DoubleBracket({ v }: { v: TournamentView }) {
       const x = by(id);
       return (
         <div className={`bracket-slot${p?.winner && p.winner === id ? " win" : ""}`}>
-          <span>{x ? <PlayerLink username={x.username} name={x.name} /> : "Bye"}</span>
+          <span>{x ? <PlayerLink username={x.username} name={x.name} plain /> : "Bye"}</span>
           {p?.status === "finished" && <b>{games}</b>}
         </div>
       );
@@ -141,7 +141,7 @@ export function DoubleBracket({ v }: { v: TournamentView }) {
       const id = !source?.winner ? null : round > 0 ? source.winner : source.winner === source.a ? source.b : source.a;
       const x = id ? by(id) : undefined;
       return x && !paired
-        ? <div className="bracket-slot" key={side}><span><PlayerLink username={x.username} name={x.name} /></span></div>
+        ? <div className="bracket-slot" key={side}><span><PlayerLink username={x.username} name={x.name} plain /></span></div>
         : <div className="bracket-slot muted" key={side}>{paired ? "—" : "To be decided"}</div>;
     });
   };

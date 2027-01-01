@@ -1,4 +1,4 @@
-import { PlayerLink } from "../../components/avatar";
+import { PlayerLink, plainName } from "../../components/avatar";
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
@@ -39,7 +39,7 @@ function roundTitle(stage: string, roundNo: number, first: number, total: number
 }
 
 function PlayerName({ p }: { p: { name: string; username: string | null } }) {
-  return <PlayerLink username={p.username} name={p.name} />;
+  return <PlayerLink username={p.username} name={p.name} plain />;
 }
 
 function Pairing({ v, p, stage, last, latest, viewerId }: { v: TournamentView; p: PairingView; stage: string; last: boolean; latest: boolean; viewerId: string | null }) {
@@ -63,7 +63,7 @@ function Pairing({ v, p, stage, last, latest, viewerId }: { v: TournamentView; p
       <td>{b ? nameCell(b, p.b!) : <span className="muted">—</span>}</td>
       <td>
         {p.matchId ? <Link href={`/matches/${p.matchId}`}>{status || "Match"}</Link> : status}
-        {p.winner && p.status === "finished" && <span className="muted small"> · {by(p.winner)?.name} won</span>}
+        {p.winner && p.status === "finished" && <span className="muted small"> · {plainName(by(p.winner)?.name ?? "")} won</span>}
       </td>
       <td>
         {p.matchId && viewerId && (p.a === viewerId || p.b === viewerId) && (p.status === "starting" || p.status === "playing") && <a className="button" href={`/matches/${p.matchId}/play`}>Go to match</a>}
@@ -147,7 +147,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
                 </span>
                 <span className="trn-status">
                   {(t.status === "upcoming" || t.status === "waiting") && !legacy && <span className="muted small">{p.checkedIn ? "Checked in" : "Registered"}</span>}
-                  {v.organiser && live && <RemovePlayer id={t.id} playerId={p.id} name={p.name} />}
+                  {v.organiser && live && <RemovePlayer id={t.id} playerId={p.id} name={plainName(p.name)} />}
                 </span>
                 {pv?.art && <span className="trn-art" />}
               </DeckHover>
@@ -164,7 +164,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
             <tbody>
               {v.standings.map((r, i) => (
                 <tr key={r.key} className={r.dropped ? "muted" : undefined}>
-                  <td>{i + 1}</td><td>{r.name}</td><td>{r.points}</td><td>{r.wins}–{r.losses}{r.byes ? ` (+${r.byes} bye)` : ""}</td>
+                  <td>{i + 1}</td><td>{plainName(r.name)}</td><td>{r.points}</td><td>{r.wins}–{r.losses}{r.byes ? ` (+${r.byes} bye)` : ""}</td>
                   <td>{Math.round(r.omw * 100)}%</td><td>{Math.round(r.gwp * 100)}%</td><td>{Math.round(r.ogw * 100)}%</td>
                 </tr>
               ))}

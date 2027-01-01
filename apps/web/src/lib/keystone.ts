@@ -6,6 +6,9 @@ import { findCard } from "./cards";
 import { PlayError } from "./play";
 import { isAdmin } from "./tournaments";
 
+/** List pages keep each winner's art for an hour (keyed by the keystone list); any change to the list empties that memory so the next load shows the new art. */
+export const deckArtCache = new Map<string, { at: number; sha: string | null }>();
+
 /** The cards above tier 1, highest tier first and in list order within a tier. */
 export async function listKeystone(db: Db): Promise<TierEntry[]> {
   return db.select({ name: keystoneCard.name, tier: keystoneCard.tier }).from(keystoneCard).orderBy(desc(keystoneCard.tier), asc(keystoneCard.position));
@@ -17,6 +20,7 @@ async function needAdmin(db: Db, userId: string) {
 
 /** Replaces the stored list (it is short: only the cards an admin has raised). */
 async function save(db: Db, list: readonly TierEntry[]) {
+  deckArtCache.clear();
   await db.transaction(async (tx) => {
     const keep = new Set(list.map((e) => e.name));
     for (const r of await tx.select({ name: keystoneCard.name }).from(keystoneCard)) if (!keep.has(r.name)) await tx.delete(keystoneCard).where(eq(keystoneCard.name, r.name));
@@ -27,6 +31,7 @@ async function save(db: Db, list: readonly TierEntry[]) {
       await tx.insert(keystoneCard).values({ name: e.name, tier: e.tier, position }).onConflictDoUpdate({ target: keystoneCard.name, set: { tier: e.tier, position } });
     }
   });
+  deckArtCache.clear(); // and again once the change is stored, for a page that loaded in between
 }
 
 /** A pickable card by the pool's spelling, or an error for a card that isn't in the pool or is a basic land. */

@@ -14,9 +14,8 @@ a:hover { text-decoration: underline; }
 .container { max-width: 1100px; margin: 0 auto; padding: 0 16px; }
 main.container { padding-top: 24px; padding-bottom: 64px; }
 .site-header { background: var(--panel); border-bottom: 1px solid var(--line); }
-.nav { display: flex; gap: 20px; align-items: center; height: 76px; font-size: 1.05rem; }
+.nav { display: flex; gap: 14px; align-items: center; height: 76px; font-size: 1rem; }
 .nav a { white-space: nowrap; flex: none; }
-@media (max-width: 1150px) { .nav { gap: 14px; font-size: 1rem; } }
 @font-face { font-family: Beleren; font-weight: 700; font-display: swap; src: url(/fonts/beleren-bold.ttf) format("truetype"); }
 .brand { font-family: Beleren, system-ui, sans-serif; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 4px; font-size: 1.3rem; }
 .brand-logo { height: 54px; width: auto; }
@@ -31,7 +30,7 @@ main.container { padding-top: 24px; padding-bottom: 64px; }
 .nav-menu a b { color: var(--text); font-weight: 600; }
 .nav-menu a span { color: var(--muted); font-size: 14px; }
 .nav-menu a.nav-active b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.nav-sep { width: 1px; align-self: stretch; margin: 14px 4px; background: var(--line); }
+.nav-sep { flex: none; width: 0; align-self: stretch; margin: 14px 0; border-left: 1px solid #454545; }
 .nav a.nav-active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
 h1, h2 { line-height: 1.2; }
 input, button, select { font: inherit; }
@@ -175,7 +174,7 @@ button.icon-btn.copied { color: var(--ok); border-color: var(--ok); }
 .outcome { font-size: 18px; }
 .game-log { margin: 6px 0; } .game-log summary { cursor: pointer; }
 .game-log ol { font: 13px/1.5 ui-monospace, monospace; color: var(--muted); max-height: 420px; overflow: auto; }
-@media (max-width: 1000px) { .nav { flex-wrap: wrap; height: auto; gap: 6px 14px; padding-top: 10px; padding-bottom: 10px; } .nav-sep { display: none; } }
+@media (max-width: 1080px) { .nav { flex-wrap: wrap; height: auto; gap: 6px 14px; padding-top: 10px; padding-bottom: 10px; } .nav-sep { display: none; } }
 /* Play menu */
 .play-head { display: flex; gap: 14px; align-items: baseline; flex-wrap: wrap; }
 .play-head h1 { margin-bottom: 12px; }

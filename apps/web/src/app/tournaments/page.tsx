@@ -12,16 +12,17 @@ export const dynamic = "force-dynamic";
 function Rows({ rows, past }: { rows: ScheduleRow[]; past?: boolean }) {
   return (
     <table className="deck-table tour-list first-wide">
-      <thead><tr><th>Tournament</th><th>{past ? "Date" : "Starts"}</th><th>Type</th><th>Players</th><th>{past ? "Winner" : "Status"}</th></tr></thead>
+      <thead><tr><th>Tournament</th>{!past && <th>Starts</th>}<th>Type</th><th>Players</th><th>{past ? "Winner" : "Status"}</th>{past && <th>Date</th>}</tr></thead>
       <tbody>
         {rows.map((r) => (
           <tr key={r.id}>
             <td><Link href={`/tournaments/${r.id}`}>{r.name}</Link></td>
-            <td className="muted"><LocalTime iso={r.startsAt.toISOString()} long={past} /></td>
+            {!past && <td className="muted"><LocalTime iso={r.startsAt.toISOString()} /></td>}
             <td className="muted">{STRUCTURE_LABELS[r.structure] ?? r.structure}</td>
             <td>{r.players}</td>
             <td className="muted">{!past ? STATUS_LABELS[r.status] : r.status === "cancelled" ? "Cancelled"
               : r.winnerUsername ? <Link href={`/players/${r.winnerUsername}`}>{r.winner}</Link> : r.winner ?? ""}</td>
+            {past && <td className="muted"><LocalTime iso={r.startsAt.toISOString()} long /></td>}
           </tr>
         ))}
       </tbody>

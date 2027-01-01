@@ -106,7 +106,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
                 const x = r.deckId ? data.get(r.deckId) : undefined;
                 return (
                   <div key={r.tournamentId} className="pf-row">
-                    {x?.art && /* eslint-disable-next-line @next/next/no-img-element */ <img className="pf-row-art" src={x.art} alt="" loading="lazy" decoding="async" />}
+                    {x?.art && r.deckId && <Link className="pf-row-art" href={`/decks/${r.deckId}`} aria-hidden="true" tabIndex={-1}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={x.art} alt="" loading="lazy" decoding="async" /></Link>}
                     <Medal low={r.placeLow} />
                     <div className="pf-row-text">
                       <div><Link href={`/tournaments/${r.tournamentId}`}>{r.name}</Link> <span className="pf-date">{fmt(r.startsAt)}</span></div>
@@ -130,7 +130,7 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
             const x = data.get(r.deckId);
             return (
               <div key={r.id} className="pf-row">
-                {x?.art && /* eslint-disable-next-line @next/next/no-img-element */ <img className="pf-row-art" src={x.art} alt="" loading="lazy" decoding="async" />}
+                {x?.art && <Link className="pf-row-art" href={`/decks/${r.deckId}`} aria-hidden="true" tabIndex={-1}>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={x.art} alt="" loading="lazy" decoding="async" /></Link>}
                 <span className={`pf-medal ${r.trophy ? "p1" : "pn"}`}>{r.wins}–{r.losses}</span>
                 <div className="pf-row-text">
                   <div><Link href={`/league/${r.month}`}>League · {monthLabel(r.month)}</Link></div>

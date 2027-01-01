@@ -31,7 +31,7 @@ export function DeckRow({ id, name, owner, origin, result, date, stars, colors, 
     return (
       <div className="deck-row compact">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {art && <img className="deck-row-art" src={art} alt="" loading="lazy" decoding="async" />}
+        {art && <Link className="deck-row-art" href={`/decks/${id}`} aria-hidden="true" tabIndex={-1}><img src={art} alt="" loading="lazy" decoding="async" /></Link>}
         <span className="deck-row-bar"><ColorBar shares={colors} /></span>
         <div className="deck-row-text">
           <Link className="deck-row-title" href={`/decks/${id}`}>{name}</Link>
@@ -45,7 +45,7 @@ export function DeckRow({ id, name, owner, origin, result, date, stars, colors, 
   return (
     <div className="deck-row">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {art && <img className="deck-row-art" src={art} alt="" loading="lazy" decoding="async" />}
+      {art && <Link className="deck-row-art" href={`/decks/${id}`} aria-hidden="true" tabIndex={-1}><img src={art} alt="" loading="lazy" decoding="async" /></Link>}
       <div className="deck-row-main">
       <span className="deck-row-lead">
         <span className="deck-row-bar"><ColorBar shares={colors} /></span>

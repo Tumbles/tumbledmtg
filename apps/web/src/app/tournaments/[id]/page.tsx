@@ -150,7 +150,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
                   {(t.status === "upcoming" || t.status === "waiting") && !legacy && <span className="muted small">{p.checkedIn ? "Checked in" : "Registered"}</span>}
                   {v.organiser && live && <RemovePlayer id={t.id} playerId={p.id} name={plainName(p.name)} />}
                 </span>
-                {pv?.art && <span className="trn-art" />}
+                {pv?.art && p.deck && <Link className="trn-art" href={`/decks/${p.deck.id}`} aria-hidden="true" tabIndex={-1} />}
               </DeckHover>
             );
           })}

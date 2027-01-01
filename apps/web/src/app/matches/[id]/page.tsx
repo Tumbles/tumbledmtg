@@ -78,7 +78,7 @@ export default async function MatchPage({ params }: { params: Params }) {
               <header><PlayerLink username={p.username} name={p.name} />{(won || lost) && <span className={`mp-result ${won ? "win" : "loss"}`}>{won ? "Won" : "Lost"}</span>}</header>
               <div className="mp-deck">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {shows[i] && d?.art && <img className="mp-deck-art" src={d.art} alt="" loading="lazy" decoding="async" />}
+                {shows[i] && d?.art && <Link className="mp-deck-art" href={`/decks/${p.deckId}?v=${p.versionNo}`} aria-hidden="true" tabIndex={-1}><img src={d.art} alt="" loading="lazy" decoding="async" /></Link>}
                 <div className="mp-deck-text">
                   {shows[i] ? (
                     <><Link href={`/decks/${p.deckId}?v=${p.versionNo}`}>{p.deckName}</Link>{d && d.stars > 0 && <span className="deck-row-stars">&nbsp;{"★".repeat(Math.min(d.stars, 5))}</span>}</>

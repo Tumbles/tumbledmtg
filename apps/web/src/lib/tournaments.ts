@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { FORMATS } from "@tbld/rules";
 import type { Db } from "@/db";
 import { publishTournamentDecks } from "./decks";
@@ -724,15 +724,25 @@ export interface ScheduleRow {
   structure: string;
   players: number;
   winner: string | null;
+  /** The winner's profile; null for a TumbleBot or an old name with no account. */
+  winnerUsername: string | null;
 }
 
 /** Every tournament for the schedule: upcoming and running first, then the past ones, newest first. */
 export async function schedule(db: Db): Promise<{ live: ScheduleRow[]; past: ScheduleRow[] }> {
   const count = sql<number>`(select count(*)::int from tournament_player tp where tp.tournament_id = "tournament"."id" and tp.removed_at is null)`;
-  const winner = sql<string | null>`(select tp.name from tournament_player tp where tp.tournament_id = "tournament"."id" and tp.place_low = 1 and tp.place_high = 1 limit 1)`;
-  const rows = await db.select({ id: tournament.id, kind: tournament.kind, name: tournament.name, startsAt: tournament.startsAt, status: tournament.status, structure: tournament.structure, players: count, winner })
+  const rows = await db.select({ id: tournament.id, kind: tournament.kind, name: tournament.name, startsAt: tournament.startsAt, status: tournament.status, structure: tournament.structure, players: count })
     .from(tournament).orderBy(desc(tournament.startsAt));
-  return { live: rows.filter((r) => LIVE.includes(r.status)).reverse(), past: rows.filter((r) => !LIVE.includes(r.status)) };
+  const winners = await db.select({ id: tournamentPlayer.id, tournamentId: tournamentPlayer.tournamentId, name: tournamentPlayer.name, username: user.username })
+    .from(tournamentPlayer).leftJoin(user, eq(user.id, tournamentPlayer.userId))
+    .where(and(eq(tournamentPlayer.placeLow, 1), eq(tournamentPlayer.placeHigh, 1)));
+  const oldNames = await legacyUsernames(db, inArray(tournamentPlayer.id, winners.filter((w) => !w.username).map((w) => w.id)));
+  const won = new Map(winners.map((w) => [w.tournamentId, w]));
+  const all: ScheduleRow[] = rows.map((r) => {
+    const w = won.get(r.id);
+    return { ...r, winner: w?.name ?? null, winnerUsername: w ? w.username ?? oldNames.get(w.id) ?? null : null };
+  });
+  return { live: all.filter((r) => LIVE.includes(r.status)).reverse(), past: all.filter((r) => !LIVE.includes(r.status)) };
 }
 
 export interface PlayerView {
@@ -783,16 +793,16 @@ export interface TournamentView {
 }
 
 /**
- * Usernames for the players of an old-site tournament, by tournament player ID. Its rows name the old account but mostly
+ * Usernames for the players of old-site tournaments, by tournament player ID. Their rows name the old account but mostly
  * not the new one. The account whose old Discord name or username is the player's name comes first: the import gave some
  * tied places the other player's old account.
  */
-async function legacyUsernames(db: Db, tournamentId: string): Promise<Map<number, string>> {
+async function legacyUsernames(db: Db, players: SQL): Promise<Map<number, string>> {
   const norm = (s: string) => s.trim().toLowerCase();
   const old = await db.select({ id: legacyUser.id, oldName: legacyUser.username, data: legacyUser.data, username: user.username })
     .from(legacyUser).innerJoin(user, eq(user.id, legacyUser.claimedBy));
   const rows = await db.select({ id: tournamentPlayer.id, name: tournamentPlayer.name, legacyUserId: tournamentPlayer.legacyUserId })
-    .from(tournamentPlayer).where(eq(tournamentPlayer.tournamentId, tournamentId));
+    .from(tournamentPlayer).where(players);
   const found = new Map<number, string>();
   for (const p of rows) {
     const base = norm(p.name.replace(/#\d+$/, ""));
@@ -812,7 +822,7 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
     .from(tournamentPlayer).leftJoin(user, eq(user.id, tournamentPlayer.userId)).leftJoin(deck, eq(deck.id, tournamentPlayer.deckId))
     .leftJoin(deckVersion, eq(deckVersion.id, tournamentPlayer.deckVersionId)).leftJoin(legacyUser, eq(legacyUser.id, tournamentPlayer.legacyUserId))
     .where(eq(tournamentPlayer.tournamentId, id));
-  const oldNames = t.kind === "legacy" ? await legacyUsernames(db, id) : null;
+  const oldNames = t.kind === "legacy" ? await legacyUsernames(db, eq(tournamentPlayer.tournamentId, id)) : null;
   // Other players' decklists stay hidden until the tournament begins, when every deck in it is locked.
   const begun = t.status === "running" || t.status === "finished" || Boolean(t.startedAt);
   const players: PlayerView[] = st.players.map((p) => {

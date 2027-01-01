@@ -20,7 +20,8 @@ function Rows({ rows, past }: { rows: ScheduleRow[]; past?: boolean }) {
             <td className="muted"><LocalTime iso={r.startsAt.toISOString()} long={past} /></td>
             <td className="muted">{STRUCTURE_LABELS[r.structure] ?? r.structure}</td>
             <td>{r.players}</td>
-            <td className="muted">{past ? (r.status === "cancelled" ? "Cancelled" : r.winner ?? "") : STATUS_LABELS[r.status]}</td>
+            <td className="muted">{!past ? STATUS_LABELS[r.status] : r.status === "cancelled" ? "Cancelled"
+              : r.winnerUsername ? <Link href={`/players/${r.winnerUsername}`}>{r.winner}</Link> : r.winner ?? ""}</td>
           </tr>
         ))}
       </tbody>

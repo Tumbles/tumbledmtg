@@ -84,6 +84,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
   return (
     <>
       {live && <AutoRefresh />}
+      <p className="small"><Link href="/tournaments">← Tournaments</Link></p>
       <h1>{t.name}</h1>
       <p className="muted">
         {legacy ? `Challonge (${t.legacy?.type ?? "bracket"})` : `${STRUCTURE_LABELS[t.structure] ?? t.structure}${t.structure === "swiss" && t.topCut ? ` with a top ${t.topCut}` : ""} · Best of 3${t.structure === "double_elim" ? " (Grand Final best of 5)" : ""}`} ·{" "}
@@ -94,7 +95,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
       {t.description && <p className="prose" style={{ whiteSpace: "pre-line" }}>{t.description}</p>}
       {legacy && (
         <p className="notice quiet">
-          From the old site. This tournament was played before the new site; the bracket and match results are on <a href={t.legacy?.challongeUrl}>Challonge</a>. Decklists are shown where the old site linked them.
+          <span>From the old site. This tournament was played before the new site; the bracket and match results are on <a href={t.legacy?.challongeUrl}>Challonge</a>.</span>
         </p>
       )}
       <TournamentActions

@@ -21,6 +21,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ file: s
   const crop = img.extract({ left: Math.round(width * 0.09), top: Math.round(height * 0.118), width: Math.round(width * 0.82), height: Math.round(height * 0.41) });
   const out = size === "head"
     ? await crop.resize({ width: 960, withoutEnlargement: true }).jpeg({ quality: 93, chromaSubsampling: "4:4:4" }).toBuffer()
-    : await crop.resize({ width: 640, withoutEnlargement: true }).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+    : await crop.resize({ width: 640, withoutEnlargement: true }).jpeg({ quality: src === "L" ? 88 : 78, mozjpeg: true }).toBuffer();
   return new Response(new Uint8Array(out), { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable" } });
 }

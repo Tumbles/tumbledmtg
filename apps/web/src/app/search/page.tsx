@@ -9,7 +9,7 @@ import { SearchPic } from "../components/search-pic";
 import { SearchFilters } from "../components/search-filters";
 import { SearchBar } from "../components/search-bar";
 import { cardPictureUrl, getPool } from "@/lib/cards";
-import { filterParams, filterQuery, filtersActive, filtersFromParams, orderedTags, statBounds, typeOptions } from "@/lib/card-filters";
+import { filterParams, filterQuery, filtersActive, filtersFromParams, orderedTags, sortCards, sortFromParam, statBounds, typeOptions } from "@/lib/card-filters";
 
 const PAGE_SIZE = 40;
 /** First visit (no q and no filters) shows the basic lands; an empty q still lists the whole pool. */
@@ -25,11 +25,12 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const { q: qParam, page: pageParam } = params;
   const q = qParam ?? "";
   const filters = filtersFromParams(params);
-  const fp = filterParams(filters);
+  const sort = sortFromParam(params.sort);
+  const fp = { ...filterParams(filters), ...(sort !== "normal" ? { sort } : {}) };
   const pool = getPool();
   const result = search(pool.index, qParam === undefined && !filtersActive(filters) ? DEFAULT_QUERY : q, filterQuery(filters));
   // Basic lands list one tile per art number, in number order. When art was replaced the old picture stays on the card for old decks; the newest picture is shown.
-  const tiles = result.cards.flatMap((c) => {
+  const tiles = sortCards(result.cards, sort).flatMap((c) => {
     if (!c.basicVersions?.length) return [{ ...c, artNo: null as number | null }];
     const byNo = new Map<number, string | null>();
     c.basicVersions.forEach((v, i) => byNo.set(Number(artLabel(v.pictureFile, i)), v.picture));
@@ -51,7 +52,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <SearchBar q={q} keep={fp} />
-      <SearchFilters filters={filters} hasQ={qParam !== undefined} types={typeOptions(pool.cards)} tags={orderedTags(pool.index)} bounds={statBounds(pool.cards)} />
+      <SearchFilters filters={filters} sort={sort} hasQ={qParam !== undefined} types={typeOptions(pool.cards)} tags={orderedTags(pool.index)} bounds={statBounds(pool.cards)} />
       <p className="muted">
         {result.cards.length.toLocaleString("en-US")} {result.cards.length === 1 ? "card" : "cards"} ·{" "}
         <Link href="/search/syntax">syntax</Link>

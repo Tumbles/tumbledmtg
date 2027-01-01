@@ -6,8 +6,8 @@ import { artLabel, highestArt, sectionTotal, type Category, type DeckState, type
 import { search, type IndexedCard, type SearchIndex } from "@tbld/search";
 import { hideHover, showHover } from "../hover";
 import { Mana } from "../mana";
-import { ColourFilter, FilterButton, StatsFilter, TagList, TextButton, TypeFilter } from "../card-filters";
-import { filterQuery, filtersActive, NO_FILTERS, orderedTags, statBounds, statsActive, typeOptions, withTag, withTextTerm, type Filters } from "@/lib/card-filters";
+import { ColourFilter, FilterButton, SortMenu, StatsFilter, TagList, TextButton, TypeFilter } from "../card-filters";
+import { filterQuery, filtersActive, NO_FILTERS, orderedTags, sortCards, statBounds, statsActive, typeOptions, withTag, withTextTerm, type Filters, type SortKey } from "@/lib/card-filters";
 
 /** Back face picture of a card that really has one (a double-faced card); adventures and other single-faced cards give null. */
 export function realBackSha(c: SiteCard): string | null {
@@ -85,9 +85,14 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
   const [f, setF] = useState<Filters>(NO_FILTERS);
   const dq = useDeferredValue(q);
   const also = poolQuery(f);
-  const result = useMemo(() => (pool ? search(pool.index, dq, also) : null), [pool, dq, also]);
+  const [sort, setSort] = useState<SortKey>("normal");
+  const result = useMemo(() => {
+    if (!pool) return null;
+    const r = search(pool.index, dq, also);
+    return { ...r, cards: sortCards(r.cards, sort) };
+  }, [pool, dq, also, sort]);
   const [limit, setLimit] = useState(150);
-  useEffect(() => setLimit(150), [dq, also]);
+  useEffect(() => setLimit(150), [dq, also, sort]);
   const types = useMemo(() => typeOptions((pool?.cards ?? []).filter((c) => c.status === "implemented")), [pool]);
   const tags = useMemo(() => (pool ? orderedTags(pool.index) : []), [pool]);
   const bounds = useMemo(() => statBounds(pool?.cards ?? []), [pool]);
@@ -122,6 +127,7 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
         <FilterButton label="Color" active={f.colors.length > 0}><ColourFilter f={f} onChange={setF} /></FilterButton>
         <FilterButton label="Type" active={f.types.length + f.notTypes.length > 0}><TypeFilter f={f} onChange={setF} options={types} /></FilterButton>
         <FilterButton label="Stats" active={statsActive(f)}><StatsFilter f={f} onChange={setF} bounds={bounds} /></FilterButton>
+        <SortMenu sort={sort} onChange={setSort} />
         <FilterButton label="Tags" active={/(^|\s)-?(is|tag):/i.test(q)}>
           {(close) => <TagList tags={tags} query={q} onPick={(t, exclude) => { setQ((cur) => withTag(cur, t, exclude)); close(); }} />}
         </FilterButton>

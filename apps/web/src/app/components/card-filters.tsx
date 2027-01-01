@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { COLOR_MODES, COLOURS, STATS, tagState, type Bounds, type Filters, type Range } from "@/lib/card-filters";
+import { COLOR_MODES, COLOURS, SORTS, STATS, tagState, type Bounds, type Filters, type Range, type SortKey } from "@/lib/card-filters";
 import { Mana } from "./mana";
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -61,6 +61,25 @@ export function FilterButton({ label, active, children }: { label: string; activ
 
 export function TextButton({ onClick }: { onClick: () => void }) {
   return <button type="button" className="secondary" onClick={onClick}>Text</button>;
+}
+
+/** The sort drop-down, shared by the card search and both deckbuilders. */
+export function SortMenu({ sort, onChange }: { sort: SortKey; onChange: (s: SortKey) => void }) {
+  const current = SORTS.find((o) => o.key === sort);
+  return (
+    <FilterButton label={current ? `Sort: ${current.label}` : "Sort"} active={sort !== "normal"}>
+      {(close) => (
+        <div className="modes">
+          {[{ key: "normal" as const, label: "Normal" }, ...SORTS].map((o) => (
+            <label key={o.key} className="radio">
+              <input type="radio" name="sort" checked={sort === o.key} onChange={() => { onChange(o.key); close(); }} />
+              {o.label}
+            </label>
+          ))}
+        </div>
+      )}
+    </FilterButton>
+  );
 }
 
 type Props = { f: Filters; onChange: (f: Filters) => void };

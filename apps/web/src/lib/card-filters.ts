@@ -11,6 +11,22 @@ export const STATS = [
 ] as const;
 
 export type StatKey = (typeof STATS)[number]["key"];
+
+/** How results are ordered: "normal" is the search's own order; the rest go from highest to lowest. */
+export const SORTS = [
+  { key: "mv", label: "Mana value" },
+  { key: "pow", label: "Power" },
+  { key: "tou", label: "Toughness" },
+] as const;
+export type SortKey = "normal" | (typeof SORTS)[number]["key"];
+export const sortFromParam = (v: string | string[] | undefined): SortKey => SORTS.find((o) => o.key === v)?.key ?? "normal";
+
+/** The cards highest to lowest by the sort; cards without a value for it (lands by power) follow in their original order. "normal" returns the list as it is. */
+export function sortCards<T extends SiteCard>(cards: readonly T[], sort: SortKey): readonly T[] {
+  if (sort === "normal") return cards;
+  const rows = cards.map((card) => ({ card, v: indexCard(card)[sort] }));
+  return [...rows.filter((r) => r.v !== null).sort((a, b) => b.v! - a.v!), ...rows.filter((r) => r.v === null)].map((r) => r.card);
+}
 /** Minimum and maximum; null = no limit on that side. */
 export type Range = [number | null, number | null];
 export type Bounds = Record<StatKey, [number, number]>;

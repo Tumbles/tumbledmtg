@@ -113,6 +113,7 @@ export default async function CardPage({ params }: { params: Params }) {
         {Object.keys(scores).length > 0 && (
           <p className="card-traits">
             {TRAITS.map((t) => ({ t, s: cardScore100(scores, t.id, c.name) }))
+              .filter(({ t, s }) => t.color || s[0] + s[1] > 0)
               .sort((x, y) => y.s[0] + y.s[1] - x.s[0] - x.s[1])
               .map(({ t, s: [main, side] }, i) => (
                 <span key={t.id}>{i > 0 && " · "}<span className="muted">{t.name}</span> <b>{main}</b> <span className="muted">({side})</span></span>

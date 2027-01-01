@@ -48,6 +48,9 @@ export function placeInList(list: readonly TierEntry[], name: string, tier: numb
   return [...rest.slice(0, at), { name, tier }, ...rest.slice(at)];
 }
 
+/** Where "Tier ▼" puts a card that is in `tier`: the top of the tier below (the bottom tier has no order, so there it is just "off the list"). Raising a tier, by contrast, enters at the bottom of the tier above. */
+export const lowerPlace = (tier: number): { tier: number; index: number } => ({ tier: Math.max(1, tier - 1), index: 0 });
+
 /**
  * Raises `chosen` by the smallest step that makes it the deck's keystone card, moving no other card. Against the current keystone card R:
  * more copies than R needs R's tier, equal copies R's tier just above R (tier 2 when R is in tier 1, where the order is the deck's), fewer copies one

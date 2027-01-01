@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deckArtCard, placeInList, raiseToKeystone, type CardKind } from "./deck-art";
+import { deckArtCard, lowerPlace, placeInList, raiseToKeystone, type CardKind } from "./deck-art";
 
 const g = (name: string, ...cards: string[]) => ({ name, cards: cards.map((n) => ({ name: n })) });
 const kind = (n: string): CardKind => (n === "Island" ? "basic" : n === "Gate" ? "land" : "other");
@@ -46,6 +46,21 @@ describe("raiseToKeystone", () => {
     const after = raiseToKeystone(d, kind, before, "B")!;
     expect(deckArtCard(d, kind, after)?.name).toBe("B");
     expect(after.filter((e) => e.name !== "B")).toEqual(before);
+  });
+});
+
+describe("lowerPlace", () => {
+  const l = [{ name: "A", tier: 3 }, { name: "B", tier: 2 }, { name: "C", tier: 2 }];
+  it("lowering a card puts it at the top of the tier below, raising one enters at the bottom", () => {
+    const p = lowerPlace(3);
+    expect(p).toEqual({ tier: 2, index: 0 });
+    expect(placeInList(l, "A", p.tier, p.index).map((e) => `${e.name}${e.tier}`)).toEqual(["A2", "B2", "C2"]);
+    expect(placeInList(l, "C", 3).map((e) => `${e.name}${e.tier}`)).toEqual(["A3", "C3", "B2"]);
+  });
+  it("lowering into the bottom tier takes the card off the list, and into an empty tier just creates it", () => {
+    expect(lowerPlace(2)).toEqual({ tier: 1, index: 0 });
+    expect(placeInList(l, "B", 1, 0).map((e) => e.name)).toEqual(["A", "C"]);
+    expect(placeInList([{ name: "A", tier: 4 }], "A", 3, 0)).toEqual([{ name: "A", tier: 3 }]);
   });
 });
 

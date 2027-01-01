@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { lowerPlace } from "@/lib/deck-art";
 
 interface Item { name: string; tier: number; pic: string | null }
 interface Found { name: string; pic: string | null }
@@ -68,7 +69,7 @@ export function KeystoneEditor({ initial }: { initial: Item[] }) {
                   <button type="button" className="secondary" disabled={busy || i === 0} onClick={() => void move(it.name, t, i - 1)} aria-label={`Move ${it.name} up`}>↑</button>
                   <button type="button" className="secondary" disabled={busy || i === list.length - 1} onClick={() => void move(it.name, t, i + 1)} aria-label={`Move ${it.name} down`}>↓</button>
                   <button type="button" className="secondary" disabled={busy} onClick={() => void move(it.name, t + 1)} aria-label={`Raise ${it.name} a tier`}>Tier ▲</button>
-                  <button type="button" className="secondary" disabled={busy} onClick={() => void move(it.name, t - 1)} aria-label={`Lower ${it.name} a tier`}>Tier ▼</button>
+                  <button type="button" className="secondary" disabled={busy} onClick={() => void move(it.name, lowerPlace(t).tier, lowerPlace(t).index)} aria-label={`Lower ${it.name} a tier`}>Tier ▼</button>
                   <button type="button" className="secondary" disabled={busy} onClick={() => void move(it.name, 1)}>Back to bottom tier</button>
                 </li>
               ))}

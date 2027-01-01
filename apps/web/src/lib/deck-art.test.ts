@@ -31,8 +31,11 @@ describe("raiseToKeystone", () => {
     expect(list).toEqual([t("B", 2)]);
     expect(deckArtCard(deck, kind, list)?.name).toBe("B");
   });
-  it("does nothing for the card that already is the keystone card, and refuses a basic land", () => {
-    expect(raiseToKeystone(deck, kind, [], "A")).toEqual([]);
+  it("the card that already is the keystone card goes up to tier 2 from the bottom tier, does nothing from tier 2 or higher, and a basic land is refused", () => {
+    expect(raiseToKeystone(deck, kind, [], "A")).toEqual([t("A", 2)]);
+    expect(raiseToKeystone(deck, kind, [t("X", 2)], "A")).toEqual([t("X", 2), t("A", 2)]);
+    expect(raiseToKeystone(deck, kind, [t("A", 2), t("X", 2)], "A")).toEqual([t("A", 2), t("X", 2)]);
+    expect(raiseToKeystone(deck, kind, [t("A", 3)], "A")).toEqual([t("A", 3)]);
     expect(raiseToKeystone(deck, kind, [], "Island")).toBeNull();
   });
   it("equal copies in tier 1 goes to tier 2; in a higher tier it goes just above", () => {

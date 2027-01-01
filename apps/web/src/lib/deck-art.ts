@@ -55,7 +55,8 @@ export const lowerPlace = (tier: number): { tier: number; index: number } => ({ 
  * Raises `chosen` by the smallest step that makes it the deck's keystone card, moving no other card. Against the current keystone card R:
  * more copies than R needs R's tier, equal copies R's tier just above R (tier 2 when R is in tier 1, where the order is the deck's), fewer copies one
  * tier above R. A card entering a tier goes to its bottom. Then it checks again: another card already in that tier can still beat it.
- * Returns the new list, the same list when `chosen` already is the keystone card, and null when it is not a pickable card of the deck.
+ * When `chosen` already is the keystone card it goes to the bottom of tier 2 if it is in the bottom tier, and nothing changes if it is in tier 2 or higher.
+ * Returns the new list and null when it is not a pickable card of the deck.
  */
 export function raiseToKeystone<T extends { name: string }>(groups: readonly { name: string; cards: readonly T[] }[], kind: (name: string) => CardKind, list: readonly TierEntry[], chosen: string): TierEntry[] | null {
   let cur = [...list];
@@ -64,7 +65,7 @@ export function raiseToKeystone<T extends { name: string }>(groups: readonly { n
     const x = ranked.find((r) => r.name === chosen);
     if (!x) return null;
     const w = ranked[0]!;
-    if (w.name === chosen) return cur;
+    if (w.name === chosen) return w.tier <= 1 ? placeInList(cur, chosen, 2) : cur; // already the keystone card: from the bottom tier it still goes up to tier 2, from tier 2 or higher nothing changes
     if (x.n > w.n) cur = placeInList(cur, chosen, Math.max(w.tier, 2));
     else if (x.n === w.n) {
       if (w.tier <= 1) cur = placeInList(cur, chosen, 2);

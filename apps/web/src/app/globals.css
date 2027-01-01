@@ -559,6 +559,35 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 .version-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 12px; }
 .version-card { display: grid; gap: 4px; align-content: start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 .version-card img { width: 100%; height: auto; border-radius: 8px; }
+.pf-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 6px; }
+.pf-stat { display: grid; gap: 2px; min-width: 130px; padding: 12px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.pf-stat b { font-size: 1.6rem; line-height: 1.2; }
+.pf-stat span { color: var(--muted); font-size: 14px; }
+.pf-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin: 12px 0; }
+.pf-tile { position: relative; display: flex; align-items: flex-end; min-height: 110px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--panel); text-decoration: none; }
+.pf-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% var(--art-y); opacity: .8; }
+.pf-tile::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 25%, #000c); }
+.pf-tile-text { position: relative; z-index: 1; display: grid; padding: 10px 12px; color: #fff; text-shadow: 0 1px 6px #000; }
+.pf-tile-text small { color: #ddd; }
+.pf-section { margin-top: 18px; }
+.pf-section > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.pf-section > summary::-webkit-details-marker { display: none; }
+.pf-section > summary::before { content: "▸"; color: var(--muted); }
+.pf-section[open] > summary::before { content: "▾"; }
+.pf-section > summary h2 { margin: 0; }
+.pf-year { margin: 16px 0 6px; font-size: 1.05rem; color: var(--muted); }
+.pf-row { position: relative; display: flex; align-items: center; gap: 14px; min-height: 64px; margin: 0 0 8px; padding: 8px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pf-row-art { position: absolute; right: 0; top: 0; width: 32%; height: 100%; object-fit: cover; object-position: 50% var(--art-y); opacity: .6; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); mask-image: linear-gradient(90deg, transparent, #000 85%); }
+.pf-row-text { position: relative; min-width: 0; display: grid; gap: 1px; text-shadow: 0 1px 4px #000; }
+.pf-row-text a { font-weight: 600; }
+.pf-date { color: var(--muted); font-size: 14px; margin-left: 8px; }
+.pf-sub { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.pf-sub a { font-weight: 400; }
+.pf-medal { position: relative; flex: none; min-width: 38px; height: 38px; padding: 0 8px; display: grid; place-items: center; border-radius: 99px; font-weight: 700; background: #d39a6a; color: #2a1a0c; white-space: nowrap; }
+.pf-medal.p1 { background: #e6c35c; color: #241c00; }
+.pf-medal.p2 { background: #c5ccd6; color: #1b1f25; }
+.pf-medal.pn { background: #2a2a2a; color: var(--text); border: 1px solid var(--line); }
+@media (max-width: 640px) { .pf-row { padding: 8px 12px; gap: 10px; } .pf-row-art { width: 26%; } .pf-stat { flex: 1 1 100px; min-width: 0; padding: 10px 12px; } .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .empty-card { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 26px 16px; border: 1px dashed var(--line); border-radius: 12px; background: var(--panel); margin: 10px 0; }
 .empty-card p { margin: 0; }
 .tb-start { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }

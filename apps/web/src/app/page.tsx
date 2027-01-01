@@ -120,7 +120,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ a
 
       <div className="home-grid">
         <section className="panel">
-          <SearchBar />
+          <SearchBar full />
         </section>
 
         <section className="panel rules-panel">

@@ -16,7 +16,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("player one / player two statist
     st = await import("./stats");
     await db.insert(s.user).values([
       { id: "a", name: "a", email: "a@x.test" },
-      { id: "t", name: "t", email: "t@x.invalid" },
+      // Signed in with Discord without sharing an email: a real player
+      { id: "n", name: "n", email: "123@discord.tumbledmtg.invalid" },
+      { id: "t", name: "t", email: "t@tumbledmtg.invalid" },
     ]);
     for (const id of ["d1", "d2"]) {
       await db.insert(s.deck).values({ id, ownerId: "a", name: id, format: "standard" });
@@ -40,9 +42,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("player one / player two statist
     await game("m1", "a", 2, 1, 2, "x");
     await game("m2", "t", 1, 1, 1, "x");
     await game("m3", "a", 1, 1, 1, "y");
+    await game("m7", "n", 1, 1, 1, "y");
     expect((await db.select().from(s.statsRulesPeriod)).length).toBe(2);
     const tabs = await st.sheetTabs(db);
-    expect(rows(tabs, "Games").length).toBe(4);
+    expect(rows(tabs, "Games").length).toBe(5);
     // Player One was seat 2 in the first game
     expect(rows(tabs, "Games")[1]!.slice(-2)).toEqual(["http://localhost:3000/decks/d2?v=1", "http://localhost:3000/decks/d1?v=1"]);
     const [first] = await db.select().from(s.gameStat).where(eq(s.gameStat.gameNo, 2));

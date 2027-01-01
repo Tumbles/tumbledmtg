@@ -45,3 +45,13 @@ export const cardTrait = (scores: TraitScores, trait: string, name: string): num
   const key = name.toLowerCase();
   return (t?.cards[key] ?? 0) + (t?.side?.[key] ?? 0);
 };
+
+/** A card's current version on the 0 to 100 scale of the scores list: [main deck, sideboard]. The strongest card in the trait, in the main deck or the sideboard, is 100. */
+export const cardScore100 = (scores: TraitScores, trait: string, name: string): [number, number] => {
+  const t = scores[trait];
+  if (!t) return [0, 0];
+  const most = Math.max(0, ...[t.cards, t.side, t.old, t.oldSide].flatMap((x) => Object.values(x ?? {})));
+  const key = name.toLowerCase();
+  const at = (x: Record<string, number> | undefined) => (most > 1e-9 ? Math.min(100, Math.round((100 * (x?.[key] ?? 0)) / most)) : 0);
+  return [at(t.cards), at(t.side)];
+};

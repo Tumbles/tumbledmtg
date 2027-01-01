@@ -9,6 +9,8 @@ import { getDb } from "@/db";
 import { card as cardTable, cardAlias, cardVersion } from "@/db/schema";
 import { cardPictureUrl, findCard } from "@/lib/cards";
 import { publicDecksWithCard } from "@/lib/decks";
+import { cardScore100, TRAITS } from "@/lib/traits/list";
+import { traitScores } from "@/lib/traits/server";
 
 type Params = Promise<{ name: string }>;
 const decode = (s: string) => {
@@ -69,6 +71,7 @@ export default async function CardPage({ params }: { params: Params }) {
   }
   const versions = await versionsOf(c.name);
   const decks = await publicDecksWithCard(getDb(), c.name).catch(() => []);
+  const scores = await traitScores(getDb()).catch(() => ({}));
   const tokenNames = new Set((c.tokens ?? []).map((t) => t.name));
   const related = c.related.filter((r) => !tokenNames.has(r));
   const pt = (x: { power: string | null; toughness: string | null }) => (x.power !== null ? `${x.power}/${x.toughness}` : null);
@@ -107,6 +110,14 @@ export default async function CardPage({ params }: { params: Params }) {
             <span key={t}> · <Link href={`/search?q=${encodeURIComponent(`is:${t}`)}`}>{t}</Link></span>
           ))}
         </p>
+        {Object.keys(scores).length > 0 && (
+          <p className="card-traits">
+            {TRAITS.map((t, i) => {
+              const [main, side] = cardScore100(scores, t.id, c.name);
+              return <span key={t.id}>{i > 0 && " · "}<span className="muted">{t.name}</span> <b>{main}</b> <span className="muted">({side})</span></span>;
+            })}
+          </p>
+        )}
         <Status c={c} />
         {related.length > 0 && (
           <p>Related: {related.map((r, i) => (

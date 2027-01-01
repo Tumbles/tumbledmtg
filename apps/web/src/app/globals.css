@@ -21,6 +21,16 @@ main.container { padding-top: 24px; padding-bottom: 64px; }
 .brand { font-family: Beleren, system-ui, sans-serif; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 4px; font-size: 1.3rem; }
 .brand-logo { height: 54px; width: auto; }
 .spacer { flex: 1; }
+.nav-menu-btn { background: none; border: 0; color: var(--accent); font: inherit; padding: 6px 2px; cursor: pointer; white-space: nowrap; }
+.nav-menu-btn:hover { text-decoration: underline; }
+.nav a.nav-active, .nav .nav-menu-btn.nav-active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
+.nav-caret { font-size: .8em; }
+.nav-menu { position: fixed; z-index: 50; min-width: 300px; display: grid; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 12px 30px #000a; }
+.nav-menu a { display: grid; gap: 1px; padding: 10px 14px; border-radius: 8px; text-decoration: none; }
+.nav-menu a:hover { background: #ffffff10; }
+.nav-menu a b { color: var(--text); font-weight: 600; }
+.nav-menu a span { color: var(--muted); font-size: 14px; }
+.nav-menu a.nav-active b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .nav-sep { width: 1px; align-self: stretch; margin: 14px 4px; background: var(--line); }
 .nav a.nav-active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
 h1, h2 { line-height: 1.2; }
@@ -353,9 +363,10 @@ label.radio { display: flex; gap: 6px; align-items: center; color: var(--text); 
   .nav-links { display: flex; order: 3; flex: 1 1 100%; margin: 0 -16px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line); }
   .nav-links { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); padding-right: 32px; } /* the row swipes sideways: the fade at its right edge shows there is more */
   .nav-links::-webkit-scrollbar { display: none; }
-  .nav-links a { padding: 11px 12px; }
-  .nav-links a { position: relative; }
-  .nav-links a:not(:first-of-type)::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--line); }
+  .nav-links a, .nav-links .nav-menu-btn { padding: 11px 12px; }
+  .nav-menu { left: 8px !important; right: 8px; min-width: 0; }
+  .nav-links a, .nav-links .nav-menu-btn { position: relative; }
+  .nav-links a:not(:first-of-type)::before, .nav-links .nav-menu-btn::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 1px; background: var(--line); }
   .nav-links .nav-sep { display: none; }
 }
 /* Play menu queues: the settings line sits under the play button and can be collapsed. The panel shrinks, and a hidden copy of the line keeps the space so nothing below moves. */

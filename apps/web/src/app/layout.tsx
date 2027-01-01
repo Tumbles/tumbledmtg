@@ -5,6 +5,7 @@ import { AdminNavLink } from "./components/admin-nav-link";
 import { BugReportButton } from "./components/bug-report-button";
 import { LocalDeckOffer } from "./components/decks/local-decks";
 import { PlayNotice } from "./components/play/play-notice";
+import { ResultsMenu } from "./components/results-menu";
 import { UserMenu } from "./components/user-menu";
 import { getDb } from "@/db";
 import { currentUser } from "@/lib/session";
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/play">Play Online</Link>
             <Link href="/build">Deckbuilder</Link>
             <span className="nav-sep" aria-hidden />
+            <ResultsMenu />
             <Link href="/rules/standard">Info/Rules</Link>
             <AdminTab />
             </div>

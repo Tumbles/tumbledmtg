@@ -20,13 +20,6 @@
 .home-winners .deck-row { min-height: 66px; padding: 6px 14px; gap: 12px; }
 .home-winners .deck-row-name a { font-size: 1rem; }
 .home-winners .deck-row-result { color: var(--text); }
-.home-published .deck-row { min-height: 40px; padding: 4px 10px; gap: 10px; border-radius: 10px; }
-.home-published .deck-row-bar .color-bar { width: 30px; height: 10px; }
-.home-published .deck-row-text { display: flex; align-items: baseline; gap: 8px; }
-.home-published .deck-row-name { display: flex; align-items: baseline; gap: 6px; flex: 0 1 auto; min-width: 0; }
-.home-published .deck-row-name a { margin: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home-published .deck-row-by { flex: 0 20 auto; min-width: 3.5em; flex-wrap: nowrap; font-size: 13px; }
-.home-published .deck-row-by span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .home-next-row { display: flex; align-items: center; gap: 14px; }
 .home-next-row .date-tile { min-width: 70px; padding: 6px 12px; }

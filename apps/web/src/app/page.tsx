@@ -198,7 +198,7 @@ async function Lists() {
             <h2>Latest published decks</h2>
             <div className="deck-rows-list">
               {published.map((d) => (
-                <DeckRow key={d.deckId} id={d.deckId} name={d.name} stars={d.stars} owner={d.author} colors={data.get(d.deckId)?.colors ?? []} art={data.get(d.deckId)?.art ?? null} />
+                <DeckRow compact key={d.deckId} id={d.deckId} name={d.name} stars={d.stars} owner={d.author} colors={data.get(d.deckId)?.colors ?? []} art={data.get(d.deckId)?.art ?? null} />
               ))}
             </div>
           </section>

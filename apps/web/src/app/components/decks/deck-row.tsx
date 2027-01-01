@@ -7,7 +7,7 @@ import { ColorBar } from "./color-bar";
  * One deck as a row, for lists of decks inside a `.deck-rows-list`: keystone art fading in from the right, name,
  * player, event and date, with the colour bar and the stars in a column on the left, and, on the right, whatever the list offers to do with the deck.
  */
-export function DeckRow({ id, name, owner, origin, result, date, stars, colors, art, children }: {
+export function DeckRow({ id, name, owner, origin, result, date, stars, colors, art, compact, children }: {
   id: string;
   name: string;
   /** Whoever the deck is credited to: the pilot of a list an event published, the author of one published by hand. */
@@ -23,8 +23,25 @@ export function DeckRow({ id, name, owner, origin, result, date, stars, colors, 
   colors: readonly number[];
   /** A "row" art URL (`artUrl`). */
   art: string | null;
+  /** One short line, for narrow side lists: bar, name, stars and credit side by side. */
+  compact?: boolean;
   children?: ReactNode;
 }) {
+  if (compact) {
+    return (
+      <div className="deck-row compact">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {art && <img className="deck-row-art" src={art} alt="" loading="lazy" decoding="async" />}
+        <span className="deck-row-bar"><ColorBar shares={colors} /></span>
+        <div className="deck-row-text">
+          <Link className="deck-row-title" href={`/decks/${id}`}>{name}</Link>
+          {stars > 0 && <span className="deck-row-stars" title={`${stars} ${stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(stars, 5))}</span>}
+          <span className="deck-row-credit">{owner}</span>
+        </div>
+        <div className="deck-row-action">{children}</div>
+      </div>
+    );
+  }
   return (
     <div className="deck-row">
       {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -305,8 +305,9 @@ function QueueAlertCheck({ queueId }: { queueId: string }) {
   );
 }
 
-/** Play vs AI: a single big button, above the custom games. */
-function VsAi() {
+/** Play vs AI: a single big button, above the custom games. A visitor gets the deck picker, which needs no account. */
+function VsAi({ signedIn }: { signedIn: boolean }) {
+  if (!signedIn) return <Link className="button big vs-ai-btn" href="/play/tumblebot">Play vs TumbleBot</Link>;
   return (
     <PlayButton spec={{ kind: "ai" }} className="big vs-ai-btn">Play vs TumbleBot</PlayButton>
   );
@@ -417,7 +418,7 @@ function Menu({ initial, signedIn }: { initial: PlayState; signedIn: boolean }) 
           <div className="queues">{QUEUES.map((q) => <QueuePanel key={q.id} q={q} s={s} />)}</div>
           <Tournaments s={s} signedIn={Boolean(s.me)} />
         </div>
-        <div className="col side"><VsAi /><CustomGames s={s} /><Online s={s} /><LiveGames s={s} /></div>
+        <div className="col side"><VsAi signedIn={signedIn} /><CustomGames s={s} /><Online s={s} /><LiveGames s={s} /></div>
       </div>
     </div>
   );

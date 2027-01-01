@@ -165,7 +165,7 @@ button.icon-btn.copied { color: var(--ok); border-color: var(--ok); }
 .hero { padding: 12px 20px 24px; text-align: center; background: linear-gradient(160deg, #313a30, var(--panel) 65%); border-color: #465945; }
 .hero h2 { font-size: 26px; margin-bottom: 4px; }
 button.big, .button.big { display: inline-flex; align-items: center; justify-content: center; line-height: 1.2; font-size: 19px; padding: 16px 28px; border-radius: 10px; margin-top: 8px; }
-button.vs-ai-btn { display: flex; width: 100%; margin: 0 0 14px; background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+button.vs-ai-btn, .button.vs-ai-btn { display: flex; width: 100%; margin: 0 0 14px; background: var(--panel); color: var(--text); border: 1px solid var(--line); }
 .searching { display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; margin-top: 8px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 10px; font-size: 17px; }
 .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; transform: scale(.7); } }
@@ -368,7 +368,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .queue-ghost { visibility: hidden; padding: 0 20px; margin: 4px 0 0; text-align: center; border: 1px solid transparent; pointer-events: none; }
 .queue-ghost .queue-info { margin: 0; }
 /* Play vs TumbleBot wears the League panel's background and border, with a pistachio label */
-button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%); border: 1px solid #465945; border-radius: 12px; color: var(--accent); }
+button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%); border: 1px solid #465945; border-radius: 12px; color: var(--accent); }
+.button.vs-ai-btn:hover { text-decoration: none; }
 /* Deck pages on phones and tablets: title on its own row, bigger tap targets, stacks scroll sideways at a readable card size */
 @media (max-width: 700px) {
   .deck-title h1 { font-size: 1.6rem; }
@@ -512,3 +513,20 @@ button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%
   .deck-head .chip.pool-warn { position: static; }
   .pool-warn div { left: 0; right: 0; width: auto; max-width: none; }
 }
+
+/* A deck as a row with its own button (the TumbleBot deck picker): keystone art fades in over the right half */
+.deck-rows-list { display: grid; gap: 8px; margin: 14px 0; }
+.deck-row { position: relative; display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 10px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.deck-row-art { position: absolute; right: 0; top: 0; width: 50%; height: 100%; object-fit: cover; object-position: 50% var(--art-y); opacity: .7; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); mask-image: linear-gradient(90deg, transparent, #000 85%); }
+.deck-row-text { position: relative; flex: 1; min-width: 0; display: grid; gap: 2px; text-shadow: 0 1px 4px #000; }
+.deck-row-name { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.deck-row-name a { font-weight: 600; font-size: 1.1rem; color: var(--text); overflow-wrap: anywhere; }
+.deck-row-stars { color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
+.deck-row-by { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.deck-row-dots { display: inline-flex; gap: 4px; }
+.deck-row-dots span { width: 11px; height: 11px; border-radius: 50%; }
+.deck-row-action { position: relative; flex: none; }
+.tb-start { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.deck-row-action .tb-start { flex-direction: column; align-items: flex-end; max-width: 240px; text-align: right; }
+.deck-row-action button.tb-btn { min-width: 96px; padding: 10px 20px; }
+@media (max-width: 640px) { .deck-row { gap: 10px; padding: 10px 12px; } .deck-row-art { width: 70%; opacity: .45; } }

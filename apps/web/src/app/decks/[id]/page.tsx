@@ -13,8 +13,10 @@ import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
 import { cardPictureUrl, findCard, getPool } from "@/lib/cards";
 import { artUrl } from "@/lib/art";
+import { PLAY_FORMATS } from "@/lib/play-config";
 import { PoolWarnClose } from "@/app/components/decks/pool-warn-close";
 import { KeystoneButton } from "../../components/decks/keystone-button";
+import { TumbleBotButton } from "../../components/decks/tumblebot-button";
 import { loadDeckPreview, loadKeystoneChoices } from "../../components/tournaments/deck-preview";
 import { listKeystone } from "@/lib/keystone";
 import { canDeletePublishedList, deckEventUse, getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
@@ -64,6 +66,10 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const missing = v.problems.flatMap((p) => p.text.startsWith("Not in the card pool") ? p.cards ?? [] : []);
   const others = v.problems.filter((p) => !p.text.startsWith("Not in the card pool"));
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
+
+  // A TumbleBot game can be started from here when the server will take this list: its current version, legal and playable online,
+  // and the viewer's own or public. The list as saved is checked, as the server does.
+  const playable = d.current && (PLAY_FORMATS as readonly string[]).includes(d.format) && (d.visibility === "public" || me?.id === d.ownerId) ? validate(format, d.list.entries, findCard) : null;
 
   // The cards of a section with the card versions in the list, as on the trait comparison page; where only the picture or wording has changed, today's card
   const cardsIn = (section: string) => countedEntries(state).filter((e) => e.section === section).flatMap((e) => {
@@ -142,6 +148,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         <PoolWarnClose />
         <div className="deck-actions">
           {/* One fixed order for every deck: the buttons everybody sees first, then the ones only some people see */}
+          {playable?.legal && playable.playableOnline && <TumbleBotButton deckId={d.id} label="Try this deck vs TumbleBot" />}
           <Link className="button secondary" href={`/build?from=${d.id}`}>Edit a Copy</Link>
           <AnalysisButton entries={mainCards} side={cardsIn("side")} backCosts={backCosts} />
           <CopyButton plain={exportDeckText(d.list, format, findCard, "plain")} />

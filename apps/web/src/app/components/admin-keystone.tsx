@@ -1,71 +1,101 @@
 "use client";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-interface Item { name: string; pic: string | null }
+interface Item { name: string; tier: number; pic: string | null }
+interface Found { name: string; pic: string | null }
+interface Drag { name: string; pic: string | null }
 
-/** The ordered Keystone Cards list: add with autocomplete, remove, reorder by dragging or the arrows. Every change saves at once. */
-export function KeystoneEditor({ initial, names }: { initial: Item[]; names: string[] }) {
+/** The Keystone tiers: the cards above tier 1 (move within a tier, raise, lower, drag between tiers), and tier 1 through search and paging. Every change saves at once. */
+export function KeystoneEditor({ initial }: { initial: Item[] }) {
   const [items, setItems] = useState(initial);
-  const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const drag = useRef<number | null>(null);
-  const [over, setOver] = useState<number | null>(null);
+  const drag = useRef<Drag | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(0);
+  const [found, setFound] = useState<{ total: number; pageSize: number; cards: Found[] }>({ total: 0, pageSize: 24, cards: [] });
 
-  async function send(payload: Record<string, unknown>, optimistic?: Item[]) {
-    const before = items;
-    if (optimistic) setItems(optimistic);
+  const load = useCallback(async () => {
+    const res = await fetch(`/api/admin/keystone-cards/search?q=${encodeURIComponent(q)}&page=${page}`);
+    if (res.ok) setFound((await res.json()) as typeof found);
+  }, [q, page]);
+  useEffect(() => { const t = setTimeout(() => void load(), 200); return () => clearTimeout(t); }, [load]);
+
+  async function move(name: string, tier: number, index?: number) {
     setBusy(true); setError("");
-    const res = await fetch("/api/admin/keystone-cards", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    const res = await fetch("/api/admin/keystone-cards", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "move", name, tier, index }) });
+    const j = (await res.json().catch(() => ({}))) as { error?: string; list?: Item[] };
     setBusy(false);
-    const j = (await res.json().catch(() => ({}))) as { error?: string; list?: string[] };
-    if (!res.ok || !j.list) { setItems(before); setError(j.error ?? "Couldn't save."); return false; }
-    const pics = new Map([...before, ...(optimistic ?? [])].map((i) => [i.name, i.pic]));
-    setItems(j.list.map((n) => ({ name: n, pic: pics.get(n) ?? null })));
-    return true;
+    if (!res.ok || !j.list) { setError(j.error ?? "Couldn't save."); return; }
+    setItems(j.list);
+    void load();
   }
-  const reorder = (from: number, to: number) => {
-    if (from === to || to < 0 || to >= items.length) return;
-    const next = [...items];
-    const [m] = next.splice(from, 1);
-    next.splice(to, 0, m!);
-    void send({ action: "order", order: next.map((i) => i.name) }, next);
+
+  const top = items.length ? items[0]!.tier : 1;
+  const tiers = [...new Set(items.map((i) => i.tier))];
+  const shown = [top + 1, ...tiers];
+  const inTier = (t: number) => items.filter((i) => i.tier === t);
+  const drop = (e: React.DragEvent, tier: number, index?: number) => {
+    e.preventDefault(); e.stopPropagation(); setOver(null);
+    const d = drag.current; drag.current = null;
+    if (!d) return;
+    let at = index;
+    // Dropping further down the same tier: the card's own place goes first
+    const cur = inTier(tier).findIndex((i) => i.name === d.name);
+    if (at !== undefined && cur >= 0 && cur < at) at--;
+    void move(d.name, tier, at);
   };
-  async function add() {
-    const n = name.trim();
-    if (!n) return;
-    const ok = await send({ action: "add", name: n });
-    if (ok) {
-      setName("");
-      // The picture comes with the next page load; fetch it now from the card page's art
-      const res = await fetch(`/api/admin/keystone-cards/pic?name=${encodeURIComponent(n)}`).catch(() => null);
-      const j = res && res.ok ? ((await res.json()) as { name: string; pic: string | null }) : null;
-      if (j) setItems((cur) => cur.map((i) => (i.name === j.name ? { ...i, pic: j.pic } : i)));
-    }
-  }
+  const grab = (it: Drag) => (e: React.DragEvent) => { drag.current = it; e.dataTransfer.setData("text/plain", it.name); };
+  const pic = (p: string | null) => (p ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={p} alt="" width={56} height={78} /> : <span className="nopic" style={{ width: 56, height: 78 }} />);
+
   return (
     <>
-      <form onSubmit={(e) => { e.preventDefault(); void add(); }} style={{ display: "flex", gap: 8, flexWrap: "wrap", margin: "16px 0" }}>
-        <input list="keystone-names" value={name} onChange={(e) => setName(e.target.value)} placeholder="Card name" aria-label="Card name" style={{ maxWidth: 320 }} autoComplete="off" />
-        <datalist id="keystone-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
-        <button type="submit" disabled={busy || !name.trim()}>Add</button>
-        {error && <span className="error small">{error}</span>}
-      </form>
-      {items.length === 0 && <p className="muted">No keystone cards yet.</p>}
-      <ol className="keystone-list">
-        {items.map((it, i) => (
-          <li key={it.name} draggable onDragStart={() => { drag.current = i; }} onDragOver={(e) => { e.preventDefault(); setOver(i); }} onDragLeave={() => setOver(null)}
-            onDrop={(e) => { e.preventDefault(); setOver(null); if (drag.current !== null) reorder(drag.current, i); drag.current = null; }} className={over === i ? "over" : undefined}>
-            <span className="grip" aria-hidden="true">⠿</span>
-            <span className="rank">{i + 1}</span>
-            {it.pic ? /* eslint-disable-next-line @next/next/no-img-element */ <img src={it.pic} alt="" width={56} height={78} /> : <span className="nopic" style={{ width: 56, height: 78 }} />}
-            <span className="nm">{it.name}</span>
-            <button type="button" className="secondary" disabled={busy || i === 0} onClick={() => reorder(i, i - 1)} aria-label={`Move ${it.name} up`}>↑</button>
-            <button type="button" className="secondary" disabled={busy || i === items.length - 1} onClick={() => reorder(i, i + 1)} aria-label={`Move ${it.name} down`}>↓</button>
-            <button type="button" className="secondary" disabled={busy} onClick={() => void send({ action: "remove", name: it.name }, items.filter((x) => x.name !== it.name))}>Remove</button>
-          </li>
-        ))}
-      </ol>
+      {error && <p className="error small">{error}</p>}
+      {shown.map((t) => {
+        const list = inTier(t);
+        const fresh = t === top + 1;
+        return (
+          <section key={t} className={`keystone-tier${over === `t${t}` ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver(`t${t}`); }} onDragLeave={() => setOver(null)} onDrop={(e) => drop(e, t)}>
+            <h2>Tier {t}{fresh && <span className="muted small"> (new top tier: drop a card here)</span>}</h2>
+            <ol className="keystone-list">
+              {list.map((it, i) => (
+                <li key={it.name} draggable onDragStart={grab(it)} onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setOver(it.name); }} onDrop={(e) => drop(e, t, i)} className={over === it.name ? "over" : undefined}>
+                  <span className="grip" aria-hidden="true">⠿</span>
+                  <span className="rank">{i + 1}</span>
+                  {pic(it.pic)}
+                  <span className="nm">{it.name}</span>
+                  <button type="button" className="secondary" disabled={busy || i === 0} onClick={() => void move(it.name, t, i - 1)} aria-label={`Move ${it.name} up`}>↑</button>
+                  <button type="button" className="secondary" disabled={busy || i === list.length - 1} onClick={() => void move(it.name, t, i + 1)} aria-label={`Move ${it.name} down`}>↓</button>
+                  <button type="button" className="secondary" disabled={busy} onClick={() => void move(it.name, t + 1)} aria-label={`Raise ${it.name} a tier`}>Tier ▲</button>
+                  <button type="button" className="secondary" disabled={busy} onClick={() => void move(it.name, t - 1)} aria-label={`Lower ${it.name} a tier`}>Tier ▼</button>
+                  <button type="button" className="secondary" disabled={busy} onClick={() => void move(it.name, 1)}>Back to bottom tier</button>
+                </li>
+              ))}
+              {list.length === 0 && <li className="empty muted">Empty</li>}
+            </ol>
+          </section>
+        );
+      })}
+      <section className={`keystone-tier${over === "t1" ? " over" : ""}`} onDragOver={(e) => { e.preventDefault(); setOver("t1"); }} onDragLeave={() => setOver(null)} onDrop={(e) => drop(e, 1)}>
+        <h2>Tier 1 <span className="muted small">(every other card: {found.total} match)</span></h2>
+        <input value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="Search by name" aria-label="Search tier 1" style={{ maxWidth: 320, marginBottom: 10 }} autoComplete="off" />
+        <ol className="keystone-list">
+          {found.cards.map((c) => (
+            <li key={c.name} draggable onDragStart={grab(c)}>
+              <span className="grip" aria-hidden="true">⠿</span>
+              {pic(c.pic)}
+              <span className="nm">{c.name}</span>
+              <button type="button" className="secondary" disabled={busy} onClick={() => void move(c.name, 2)} aria-label={`Raise ${c.name} to tier 2`}>Tier ▲</button>
+            </li>
+          ))}
+        </ol>
+        <p className="small">
+          <button type="button" className="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>← Previous</button>{" "}
+          Page {page + 1} of {Math.max(1, Math.ceil(found.total / found.pageSize))}{" "}
+          <button type="button" className="secondary" disabled={(page + 1) * found.pageSize >= found.total} onClick={() => setPage(page + 1)}>Next →</button>
+        </p>
+      </section>
     </>
   );
 }

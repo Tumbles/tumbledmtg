@@ -12,6 +12,9 @@ import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
 import { cardPictureUrl, findCard, getPool } from "@/lib/cards";
+import { KeystoneButton } from "../../components/decks/keystone-button";
+import { loadKeystoneChoices } from "../../components/tournaments/deck-preview";
+import { listKeystone } from "@/lib/keystone";
 import { canDeletePublishedList, deckEventUse, getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
 import { deckTrophies, monthLabel } from "@/lib/leagues";
 import { currentUser } from "@/lib/session";
@@ -48,6 +51,8 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const source = d.published && d.sourceDeckId && me?.id === d.ownerId ? await getDeck(getDb(), d.sourceDeckId, me.id).catch(() => null) : null;
   const eventUse = d.published ? await deckEventUse(getDb(), d.id).catch(() => null) : null;
   const admin = d.visibility === "public" && (await isAdmin(getDb(), me?.id).catch(() => false));
+  const keystoneAdmin = d.current && me && (await isAdmin(getDb(), me.id).catch(() => false));
+  const keystoneChoices = keystoneAdmin ? await loadKeystoneChoices(d.id, me.id, await listKeystone(getDb()).catch(() => [])).catch(() => null) : null;
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   // Cards that have left the pool get a small pill in the header; any other problem stays as a line
   const missing = v.problems.flatMap((p) => p.text.startsWith("Not in the card pool") ? p.cards ?? [] : []);
@@ -135,6 +140,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
           <AnalysisButton entries={mainCards} side={cardsIn("side")} backCosts={backCosts} />
           <CopyButton plain={exportDeckText(d.list, format, findCard, "plain")} />
           {admin && <BotPickButton id={d.id} on={d.botPick} />}
+          {keystoneChoices && <KeystoneButton deckId={d.id} current={keystoneChoices.current} cards={keystoneChoices.cards} />}
         </div>
       </div>
       {source && !eventUse?.byEvent && <p className="small">Published from your deck <Link href={`/decks/${source.id}`}>{source.name}</Link>.</p>}

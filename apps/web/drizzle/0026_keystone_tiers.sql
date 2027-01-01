@@ -1,0 +1,1 @@
+ALTER TABLE "keystone_card" ADD COLUMN "tier" integer DEFAULT 2 NOT NULL;

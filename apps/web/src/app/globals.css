@@ -441,3 +441,13 @@ button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%
 .date-tile span { font-size: 13px; color: var(--accent); letter-spacing: .12em; }
 .date-tile small { margin-top: 6px; color: var(--muted); font-size: 13px; white-space: nowrap; }
 @media (max-width: 640px) { .trn-hero { grid-template-columns: 1fr; padding: 16px; gap: 14px; } .date-tile { grid-auto-flow: column; justify-content: start; justify-items: start; align-items: baseline; gap: 10px; min-width: 0; padding: 8px 14px; width: max-content; } .date-tile b { font-size: 1.7rem; } .date-tile small { margin: 0; } .trn-hero .tournament-actions > button:not(.secondary), .trn-hero .tournament-actions > .button { width: 100%; } }
+.keystone-tier { margin: 0 0 22px; padding: 6px 10px 10px; border: 1px dashed transparent; border-radius: 12px; max-width: 880px; }
+.keystone-tier.over { border-color: var(--accent); }
+.keystone-tier h2 { margin: 6px 0 10px; font-size: 1.15rem; }
+.keystone-list li.empty { cursor: default; justify-content: center; border-style: dashed; }
+.keystone-list { max-width: none; }
+.keystone-list li { flex-wrap: wrap; }
+.keystone-pick { flex-basis: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; max-height: 70vh; overflow: auto; }
+.keystone-pick ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
+.keystone-pick button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 4px 8px; }
+.keystone-pick img { border-radius: 3px; }

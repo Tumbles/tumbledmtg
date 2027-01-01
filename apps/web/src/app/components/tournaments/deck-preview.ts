@@ -1,7 +1,7 @@
 import { countedEntries, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
 import { getDb } from "@/db";
-import { cardPictureUrl, findCard, isLandName } from "@/lib/cards";
-import { deckArtCard } from "@/lib/deck-art";
+import { cardPictureUrl, findCard, isLandName, keystoneKind } from "@/lib/cards";
+import { deckArtCard, rankDeckCards, type TierEntry } from "@/lib/deck-art";
 import { deckColors } from "@/lib/deck-colors";
 import { getDeck, versionInfo, type VersionInfo } from "@/lib/decks";
 import { realBack, sectionGroups, type StackGroup } from "../decks/stacks";
@@ -20,7 +20,7 @@ export interface DeckPreview {
 const month = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
 /** A deck's art card, colours and main-deck stacks for the tournament page, or null when `viewerId` may not see it. */
-export async function loadDeckPreview(deckId: string, viewerId: string | null, keystone: readonly string[] = []): Promise<DeckPreview | null> {
+export async function loadDeckPreview(deckId: string, viewerId: string | null, keystone: readonly TierEntry[] = []): Promise<DeckPreview | null> {
   const db = getDb();
   const d = await getDeck(db, deckId, viewerId).catch(() => null);
   if (!d) return null;
@@ -46,10 +46,18 @@ export async function loadDeckPreview(deckId: string, viewerId: string | null, k
     const cur = !row.arts && r.c && !r.gone && !r.stale;
     return { pic: cardPictureUrl(r.pic) ?? null, note: r.note, bad: v.marked.has(row.name), split: cur && r.c!.layout === "split", back: cur ? realBack(r.c!) : null };
   }) : [];
-  const card = deckArtCard(groups, isLandName, keystone);
+  const card = deckArtCard(groups, keystoneKind, keystone);
   const colors = deckColors(d.list.entries, (n) => (isLandName(n) ? [] : findCard(n)?.colors));
   return { art: card?.pic ?? null, colors, groups };
 }
 
 export const colorLabel = (shares: number[]) => (shares.some((x) => x > 0) ? BAR.filter((_, i) => shares[i]! > 0).join("") : "Colourless");
 export { BAR as BAR_COLORS };
+
+/** For an admin's "Change keystone card" button: the deck's keystone card and the main-deck cards that can be picked, with copies and picture. */
+export async function loadKeystoneChoices(deckId: string, viewerId: string, keystone: readonly TierEntry[]) {
+  const p = await loadDeckPreview(deckId, viewerId, keystone);
+  if (!p) return null;
+  const ranked = rankDeckCards(p.groups, keystoneKind, keystone);
+  return { current: ranked[0]?.name ?? null, cards: ranked.map((r) => ({ name: r.name, n: r.n, tier: r.tier, pic: r.card.pic })) };
+}

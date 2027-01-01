@@ -46,3 +46,11 @@ export function isLandName(name: string): boolean {
   const c = findCard(name);
   return c ? /\bland\b/i.test(c.typeLine.split("//")[0]!) : removedLands.has(name.toLowerCase());
 }
+
+/** How deck art treats a card (lib/deck-art.ts): a basic land, or a land that has left the pool, is never picked; a nonbasic land loses ties. */
+export function keystoneKind(name: string): "basic" | "land" | "other" {
+  const c = findCard(name);
+  if (!c) return removedLands.has(name.toLowerCase()) ? "basic" : "other";
+  if (c.supertypes.includes("Basic") && c.types.includes("Land")) return "basic";
+  return /\bland\b/i.test(c.typeLine.split("//")[0]!) ? "land" : "other";
+}

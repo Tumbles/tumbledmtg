@@ -26,11 +26,11 @@ export default async function LadderPage({ searchParams }: { searchParams: Promi
       </div>
       <p className="muted small">Ratings come from ranked queue games and tournament games.</p>
       {rows.length ? (
-        <table className="deck-table">
+        <table className="deck-table standings">
           <thead><tr><th>Place</th><th>Player</th><th>Rating</th><th>Won–lost</th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.userId}>
+              <tr key={r.userId} className={r.place === 1 ? "first" : undefined}>
                 <td>{r.place}</td>
                 <td><PlayerLink username={r.username} name={r.name} /></td>
                 <td>{r.rating}</td>

@@ -574,6 +574,7 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 .pf-section > summary::-webkit-details-marker { display: none; }
 .pf-section > summary::before { content: "▸"; color: var(--muted); }
 .pf-section[open] > summary::before { content: "▾"; }
+.pf-section > summary { margin-bottom: 10px; }
 .pf-section > summary h2 { margin: 0; }
 .pf-year { margin: 16px 0 6px; font-size: 1.05rem; color: var(--muted); }
 .pf-row { position: relative; display: flex; align-items: center; gap: 14px; min-height: 64px; margin: 0 0 8px; padding: 8px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
@@ -588,6 +589,9 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 .pf-medal.p2 { background: #c5ccd6; color: #1b1f25; }
 .pf-medal.pn { background: #2a2a2a; color: var(--text); border: 1px solid var(--line); }
 @media (max-width: 640px) { .pf-row { padding: 8px 12px; gap: 10px; } .pf-row-art { width: 26%; } .pf-stat { flex: 1 1 100px; min-width: 0; padding: 10px 12px; } .pf-stat b { font-size: 1.2rem; } .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.standings { width: 100%; }
+.standings th, .standings td { padding: 10px 14px; }
+.standings tr.first td { background: #2a2414; }
 .empty-card { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 26px 16px; border: 1px dashed var(--line); border-radius: 12px; background: var(--panel); margin: 10px 0; }
 .empty-card p { margin: 0; }
 .tb-start { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }

@@ -21,8 +21,8 @@ export const SORTS = [
 ] as const;
 /** "trait:<id>" sorts by that trait's score: what the card adds in the main deck and the sideboard together. */
 export type SortKey = "normal" | (typeof SORTS)[number]["key"] | `trait:${string}`;
-/** Every option of the sort menu after "normal": the stats, then the traits the site has now. */
-export const sortOptions = (): { key: SortKey; label: string }[] => [...SORTS, ...TRAITS.map((t) => ({ key: `trait:${t.id}` as const, label: `${t.name} score` }))];
+/** Every option of the sort menu after "normal": the stats, then the traits: Aggro, the other core traits, then the non-core ones. */
+export const sortOptions = (): { key: SortKey; label: string }[] => [...SORTS, ...[...TRAITS].sort((a, b) => Number(!!b.color) - Number(!!a.color) || Number(b.id === "aggro") - Number(a.id === "aggro")).map((t) => ({ key: `trait:${t.id}` as const, label: `${t.name} score` }))];
 export const sortFromParam = (v: string | string[] | undefined): SortKey => sortOptions().find((o) => o.key === v)?.key ?? "normal";
 export const traitSort = (sort: SortKey): string | null => (sort.startsWith("trait:") && isTrait(sort.slice(6)) ? sort.slice(6) : null);
 

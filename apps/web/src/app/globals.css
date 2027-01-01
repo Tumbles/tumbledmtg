@@ -114,10 +114,18 @@ button.toggle-btn { display: block; background: var(--bg); color: var(--text); b
 .local-decks-btn { background: none; color: var(--muted); border: 0; font-weight: 400; padding: 0; text-decoration: underline; }
 .local-decks-btn:hover { color: var(--text); }
 .offer { display: flex; gap: 12px; align-items: center; padding-top: 10px; }
-.deck-head { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.deck-head { display: flex; gap: 12px 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; margin: 8px 0 14px; }
+.deck-main { min-width: 0; flex: 1 1 320px; }
 .deck-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
-.deck-title h1 { margin: 0; overflow-wrap: anywhere; }
-.deck-stars { color: var(--accent); font-size: 1.5rem; letter-spacing: 2px; white-space: nowrap; }
+.deck-title h1 { margin: 0; font-size: 2rem; overflow-wrap: anywhere; }
+.deck-stars { color: var(--accent); font-size: 1.6rem; letter-spacing: 3px; white-space: nowrap; }
+.deck-details { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; color: var(--muted); }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 13px; color: var(--text); }
+.pool-warn { border-color: #8b4a4a; color: var(--danger); }
+.pool-warn summary { cursor: pointer; list-style: none; }
+.pool-warn summary::-webkit-details-marker { display: none; }
+.pool-warn[open] { flex-basis: 100%; border-radius: 12px; padding: 6px 12px; }
+.pool-warn div { margin-top: 4px; }
 .deck-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 button.icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 8px 10px; }
 button.icon-btn.copied { color: var(--ok); border-color: var(--ok); }
@@ -361,10 +369,9 @@ button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%
   .decklist .line { padding: 5px 0; }
   .stacks { grid-template-columns: repeat(4, 130px); overflow-x: auto; padding-bottom: 10px; }
 }
-/* Deck page header: stars beside the title, buttons to its right (below it on narrow screens), one details line under both */
-.deck-details { margin: 6px 0 0; }
+/* Deck page header card: on phones the buttons drop below it */
 @media (max-width: 700px) {
-  .deck-head { gap: 8px; }
+  .deck-head { padding: 14px 16px; gap: 10px; }
   .deck-actions .button, .deck-actions button { padding: 10px 14px; }
   .deck-actions button.icon-btn { padding: 10px 12px; }
 }

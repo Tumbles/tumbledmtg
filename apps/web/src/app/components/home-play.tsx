@@ -1,6 +1,5 @@
 "use client";
 import Link from "next/link";
-import { BotFace } from "./bot-face";
 import { PlayButton } from "./play/play-menu";
 
 /**
@@ -12,7 +11,7 @@ export function HomePlay() {
     <div className="home-play">
       <Link className="button home-play-btn" href="/play">Play Ranked</Link>
       <Link className="button home-play-btn" href="/play">Play League</Link>
-      <PlayButton spec={{ kind: "ai" }} className="home-play-btn"><BotFace size={24} />Play vs TumbleBot</PlayButton>
+      <PlayButton spec={{ kind: "ai" }} className="home-play-btn">Play vs TumbleBot</PlayButton>
     </div>
   );
 }

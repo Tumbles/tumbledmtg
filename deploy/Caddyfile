@@ -12,7 +12,20 @@ www.{$SITE_DOMAIN} {
 		file_server
 	}
 
-	reverse_proxy web:3000
+	# A site update replaces the web container, and for a moment nothing answers on web:3000.
+	# Keep retrying for a few seconds so visitors just wait, instead of getting an empty 502
+	# (no Content-Type, no body), which phone browsers offer as a file download.
+	reverse_proxy web:3000 {
+		lb_try_duration 20s
+		lb_try_interval 250ms
+	}
+
+	# If it still fails, answer with a page (never an empty body) that reloads itself.
+	handle_errors 502 503 504 {
+		header Content-Type "text/html; charset=utf-8"
+		header Cache-Control "no-store"
+		respond `<!DOCTYPE html><html><head><meta charset="utf-8"><title>TumbledMTG</title><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="background:#14161a;color:#e6e6e6;font:16px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;text-align:center"><div><p style="font-size:20px">TumbledMTG is updating.</p><p>This page reloads by itself in a few seconds.</p></div><script>setTimeout("location.reload()",3000)</script></body></html>` 503
+	}
 }
 
 # Game server (TBLD_forge): browser client and WebSocket for online play

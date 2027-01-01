@@ -21,7 +21,7 @@ export default async function KeystonePage() {
       <p className="small"><Link href="/admin">← Admin</Link></p>
       <h1>Keystone Cards</h1>
       <p className="muted">
-        A deck&apos;s art is its keystone card: the main-deck card in the highest tier; within a tier, the one with the most copies; then the one higher in the tier.
+        A deck&apos;s art is its keystone card: the main-deck card with the highest score, where a card&apos;s score is its copies in the main deck plus its tier number (so each tier is worth one extra copy). Equal scores go to the higher tier, then to the one higher in the tier.
         Every card is in tier 1 until raised (basic lands are never picked). In tier 1, ties go to the card the deck page lists first, a nonbasic land after all others.
       </p>
       <KeystoneEditor initial={list} />

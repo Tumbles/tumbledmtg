@@ -1,10 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { SiteCard } from "@tbld/cards";
-import { Analysis } from "../builder/analysis";
+import { Analysis, type AnalysisEntry } from "../builder/analysis";
 
-/** The deckbuilder's Analysis popup, on a deck's page. `entries` is the main deck. */
-export function AnalysisButton({ entries, backCosts }: { entries: { card: SiteCard; count: number; version?: number | null }[]; backCosts: Record<string, string> }) {
+/** The deckbuilder's Analysis popup, on a deck's page. `entries` is the main deck, `side` the sideboard. */
+export function AnalysisButton({ entries, side, backCosts }: { entries: AnalysisEntry[]; side: AnalysisEntry[]; backCosts: Record<string, string> }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -20,7 +19,7 @@ export function AnalysisButton({ entries, backCosts }: { entries: { card: SiteCa
           <div className="modal" role="dialog" aria-label="Analysis" style={{ width: "min(640px, 100%)" }}>
             <button type="button" className="icon close" aria-label="Close" onClick={() => setOpen(false)}>×</button>
             <h2>Analysis</h2>
-            <Analysis entries={entries} backCosts={backCosts} />
+            <Analysis entries={entries} side={side} backCosts={backCosts} />
           </div>
         </div>
       )}

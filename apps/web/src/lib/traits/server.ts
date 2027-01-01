@@ -22,7 +22,7 @@ const ownerName = sql<string>`coalesce(${user.displayUsername}, ${user.username}
 
 const face = (f: Omit<Rules, "back">): Rules => ({ cost: f.cost, typeLine: f.typeLine, power: f.power, toughness: f.toughness, text: f.text, back: null });
 
-/** Everything the comparison page needs: public Standard lists (main decks only), their card versions and the answers so far. */
+/** Everything the comparison page needs: public Standard lists (main decks and sideboards), their card versions and the answers so far. */
 export async function traitData(db: Db): Promise<TraitData> {
   const picks = await db.select().from(traitPick).orderBy(traitPick.id);
   const links = await db.select().from(traitVersionLink).orderBy(traitVersionLink.id);
@@ -36,23 +36,24 @@ export async function traitData(db: Db): Promise<TraitData> {
     .where(used.size ? sql`${inPool} or ${inArray(deckVersion.id, [...used])}` : inPool)
     .orderBy(desc(deck.updatedAt), deckVersion.id);
 
-  const main = (entries: readonly StoredEntry[]) => {
+  const inSection = (entries: readonly StoredEntry[], section: "main" | "side") => {
     const m = new Map<number, number>();
-    for (const e of entries) if (e.section === "main" && e.cardVersionId) m.set(e.cardVersionId, (m.get(e.cardVersionId) ?? 0) + e.count);
+    for (const e of entries) if (e.section === section && e.cardVersionId) m.set(e.cardVersionId, (m.get(e.cardVersionId) ?? 0) + e.count);
     return [...m].sort((a, b) => a[0] - b[0]);
   };
+  const keyOf = (entries: readonly StoredEntry[]) => JSON.stringify([inSection(entries, "main"), inSection(entries, "side")]);
   const same = new Set<string>();
   const stars = new Map<string, number>();
-  for (const r of rows) if (r.open) stars.set(JSON.stringify(main(r.entries)), Math.max(r.stars, stars.get(JSON.stringify(main(r.entries))) ?? 0));
+  for (const r of rows) if (r.open) stars.set(keyOf(r.entries), Math.max(r.stars, stars.get(keyOf(r.entries)) ?? 0));
   const decks = rows.map((r) => {
-    const cards = main(r.entries);
-    const key = JSON.stringify(cards);
+    const cards = inSection(r.entries, "main");
+    const key = keyOf(r.entries);
     const pool = r.open && cards.length > 0 && !same.has(key);
     if (r.open) same.add(key);
-    return { version: r.version, id: r.id, name: r.name, by: r.by, pool, legal: isLegal(r.format, { categories: r.categories, entries: r.entries }), stars: Math.max(r.stars, stars.get(key) ?? 0), size: r.entries.reduce((n, e) => n + (e.section === "main" ? e.count : 0), 0), cards };
+    return { version: r.version, id: r.id, name: r.name, by: r.by, pool, legal: isLegal(r.format, { categories: r.categories, entries: r.entries }), stars: Math.max(r.stars, stars.get(key) ?? 0), size: r.entries.reduce((n, e) => n + (e.section === "main" ? e.count : 0), 0), cards, side: inSection(r.entries, "side") };
   });
 
-  const ids = [...new Set([...decks.flatMap((d) => d.cards.map((c) => c[0])), ...links.flatMap((l) => [l.versionA, l.versionB])])];
+  const ids = [...new Set([...decks.flatMap((d) => [...d.cards, ...d.side].map((c) => c[0])), ...links.flatMap((l) => [l.versionA, l.versionB])])];
   const pickCols = { id: cardVersion.id, card: cardVersion.cardId, no: cardVersion.versionNo, from: cardVersion.validFrom, data: cardVersion.data };
   const inDecks = ids.length ? await db.select(pickCols).from(cardVersion).where(inArray(cardVersion.id, ids)) : [];
   const cardIds = [...new Set(inDecks.map((v) => v.card))];
@@ -146,14 +147,15 @@ export async function excludeDeck(db: Db, b: Record<string, unknown>): Promise<v
 
 /** Stores the scores, unless the answers have changed since they were worked out. */
 export async function saveResult(db: Db, v: unknown, key: unknown): Promise<{ saved: boolean }> {
-  const src = (v ?? {}) as Record<string, { top?: unknown; cards?: unknown; old?: unknown }>;
+  const src = (v ?? {}) as Record<string, { top?: unknown; cards?: unknown; old?: unknown; side?: unknown; oldSide?: unknown }>;
   const data: TraitResult = {};
   for (const { id } of TRAITS) {
     const t = src[id];
     const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
     const byId = (x: object) => Object.fromEntries(Object.entries(x).filter(([k, n]) => /^\d+$/.test(k) && ok(n))) as Record<string, number>;
-    if (!t || !ok(t.top) || !t.cards || typeof t.cards !== "object" || !t.old || typeof t.old !== "object") throw new PlayError("Bad scores.");
-    data[id] = { top: t.top, cards: byId(t.cards), old: byId(t.old) };
+    const { cards, old, side, oldSide } = t ?? {};
+    if (!t || !ok(t.top) || ![cards, old, side, oldSide].every((x) => x && typeof x === "object")) throw new PlayError("Bad scores.");
+    data[id] = { top: t.top, cards: byId(cards!), old: byId(old!), side: byId(side!), oldSide: byId(oldSide!) };
   }
   const now = answersKey({
     picks: await db.select({ id: traitPick.id }).from(traitPick).orderBy(traitPick.id),
@@ -169,11 +171,14 @@ export async function saveResult(db: Db, v: unknown, key: unknown): Promise<{ sa
 export async function traitScores(db: Db): Promise<TraitScores> {
   const [row] = await db.select().from(traitResult).where(eq(traitResult.id, 1));
   if (!row) return {};
-  const ids = [...new Set(Object.values(row.data).flatMap((t) => Object.keys(t.cards).map(Number)))];
+  const ids = [...new Set(Object.values(row.data).flatMap((t) => Object.keys({ ...t.cards, ...t.side }).map(Number)))];
   const names = new Map(ids.length ? (await db.select({ id: card.id, name: card.name }).from(card).where(inArray(card.id, ids))).map((c) => [String(c.id), c.name.toLowerCase()]) : []);
+  const byName = (x: Record<string, number> = {}) => Object.fromEntries(Object.entries(x).flatMap(([c, n]) => (names.has(c) ? [[names.get(c)!, n]] : [])));
   return Object.fromEntries(Object.entries(row.data).map(([id, t]) => [id, {
     top: t.top,
-    cards: Object.fromEntries(Object.entries(t.cards).flatMap(([c, n]) => (names.has(c) ? [[names.get(c)!, n]] : []))),
+    cards: byName(t.cards),
     old: t.old,
+    side: byName(t.side),
+    oldSide: t.oldSide,
   }]));
 }

@@ -5,7 +5,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import type { Question } from "@/lib/traits/chooser";
 import { questionKey } from "@/lib/traits/chooser";
 import { EQUAL_WEIGHT, TRAITS, WEIGHTS } from "@/lib/traits/list";
-import { activePicks, answersKey, buildModel, cardScores, currentGroups, scoringGroups, toResult, traitIndex, versionQuestion, type Model, type Side, type TraitData, type TraitDeck } from "@/lib/traits/model";
+import { activePicks, answersKey, buildModel, cardScores, currentGroups, scoringCard, scoringGroups, toResult, traitIndex, versionQuestion, type Model, type Side, type TraitData, type TraitDeck } from "@/lib/traits/model";
 import { scaled, type Solution } from "@/lib/traits/solver";
 import { HoverArea } from "../hover";
 import { Mana } from "../mana";
@@ -19,7 +19,7 @@ async function post<T>(data: object): Promise<T> {
   return out as T;
 }
 
-/** The deck or card that every comparison must involve: that deck, or any deck with that card. */
+/** The deck or card that every comparison must involve: that deck, or any deck with that card in the main deck or the sideboard. */
 type Lock = { kind: "deck" | "card"; version: number };
 
 export function TraitCompare({ start }: { start: TraitData }) {
@@ -100,7 +100,7 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const locked = useMemo(() => {
     if (!lockedTo) return null;
     const card = model.groups.get(lockedTo.version);
-    return model.pool.filter((i) => (lockedTo.kind === "deck" ? data.decks[i]!.version === lockedTo.version : data.decks[i]!.cards.some(([v]) => model.groups.get(v) === card)));
+    return model.pool.filter((i) => (lockedTo.kind === "deck" ? data.decks[i]!.version === lockedTo.version : [...data.decks[i]!.cards, ...data.decks[i]!.side].some(([v]) => model.groups.get(v) === card)));
   }, [lockedTo, data, model]);
   const lockedRef = useRef(locked);
   lockedRef.current = locked;
@@ -144,11 +144,11 @@ export function TraitCompare({ start }: { start: TraitData }) {
   const sorting = useRef<{ asked: string; from: typeof solved }>({ asked: "", from: null });
   if (sorting.current.asked !== asked || !sorting.current.from) sorting.current = { asked, from: solved };
   const sortBy = sorting.current.from;
-  /** Points of a card for the traits being asked about, added together. */
+  /** Points of a card, in the main deck or the sideboard, for the traits being asked about, added together. */
   const points = useMemo(() => {
     if (!sortBy || !asked) return () => 0;
     const traits = [...new Set(asked.split("|").map((x) => Number.parseInt(x, 10)))].map((t) => cardScores(sortBy.model, sortBy.solution, t));
-    return (version: number) => Math.round(100 * traits.reduce((n, x) => n + x[sortBy.model.groups.get(version)!]!, 0));
+    return (version: number, side: boolean) => Math.round(100 * traits.reduce((n, x) => n + x[scoringCard(sortBy.model, version, side)]!, 0));
   }, [sortBy, asked]);
   const side = (s: Question["a"]): Side => ({ trait: TRAITS[s.trait]!.id, deck: data.decks[s.deck]!.version });
   const next = () => {
@@ -253,12 +253,12 @@ export function TraitCompare({ start }: { start: TraitData }) {
     // Versions that count as the same card for scoring are the same card here too.
     const cardsOf = (at: number) => {
       const m = new Map<number, number>();
-      for (const [v, n] of data.decks[at]!.cards) m.set(model.groups.get(v)!, (m.get(model.groups.get(v)!) ?? 0) + n);
+      for (const side of [false, true]) for (const [v, n] of data.decks[at]![side ? "side" : "cards"]) m.set(scoringCard(model, v, side), (m.get(scoringCard(model, v, side)) ?? 0) + n);
       return m;
     };
     const [inA, inB] = [cardsOf(question.a.deck), cardsOf(question.b.deck)];
-    const shared = (version: number) => {
-      const [x, y] = [inA.get(model.groups.get(version)!), inB.get(model.groups.get(version)!)];
+    const shared = (version: number, side: boolean) => {
+      const [x, y] = [inA.get(scoringCard(model, version, side)), inB.get(scoringCard(model, version, side))];
       return x && y ? (x === y ? "equal" : "differs") : null;
     };
     body = (
@@ -328,19 +328,21 @@ export function TraitCompare({ start }: { start: TraitData }) {
   );
 }
 
-/** Highest `points` first, then by mana cost. `shared`: whether the deck it is compared with has the card too, which greys it out, except for the number of copies if that differs. */
-function DeckCards({ deck, data, points, shared }: { deck: TraitDeck; data: TraitData; points: (version: number) => number; shared?: (version: number) => "equal" | "differs" | null }) {
+/** Highest `points` in the main deck and sideboard together first, then by mana cost; each card shows only those for where it is. `shared`: whether the deck it is compared with has the card in the same place too, which greys it out, except for the number of copies if that differs. */
+function DeckCards({ deck, data, points, shared }: { deck: TraitDeck; data: TraitData; points: (version: number, side: boolean) => number; shared?: (version: number, side: boolean) => "equal" | "differs" | null }) {
   const value = (cost: string) => [...cost.split("//")[0]!.matchAll(/\{([^}]+)\}/g)].reduce((n, m) => n + (/^\d+/.test(m[1]!) ? Number.parseInt(m[1]!, 10) : m[1] === "X" ? 0 : 1), 0);
-  const rows = deck.cards.map(([id, count]) => ({ id, count, v: data.versions[id]! }))
-    .sort((a, b) => Number(a.v.land) - Number(b.v.land) || points(b.id) - points(a.id) || value(a.v.cost) - value(b.v.cost) || a.v.name.localeCompare(b.v.name));
+  const both = (id: number) => points(id, false) + points(id, true);
+  const sorted = (cards: TraitDeck["cards"], side: boolean) => cards.map(([id, count]) => ({ id, count, side, v: data.versions[id]! }))
+    .sort((a, b) => Number(a.v.land) - Number(b.v.land) || both(b.id) - both(a.id) || value(a.v.cost) - value(b.v.cost) || a.v.name.localeCompare(b.v.name));
+  const rows = sorted(deck.cards, false);
   return (
     <HoverArea className="tc-cards">
-      {[rows.filter((r) => !r.v.land), rows.filter((r) => r.v.land)].map((list, i) => list.length > 0 && (
+      {[rows.filter((r) => !r.v.land), rows.filter((r) => r.v.land), sorted(deck.side, true)].map((list, i) => list.length > 0 && (
         <div key={i}>
-          <div className="cat">{i ? "Lands" : "Spells"} ({list.reduce((n, r) => n + r.count, 0)})</div>
+          <div className="cat">{["Spells", "Lands", "Sideboard"][i]} ({list.reduce((n, r) => n + r.count, 0)})</div>
           {list.map((r) => (
-            <div key={r.id} className={shared?.(r.id) ? `line shared ${shared(r.id)}` : "line"} data-name={r.v.name} data-pic={r.v.pic ?? ""} data-pic2={r.v.pic2 ?? undefined}>
-              <span className="n">{r.count}</span><span className="name">{r.v.name}</span><Mana cost={r.v.cost} /><b className="pts">{points(r.id) || ""}</b>
+            <div key={r.id} className={shared?.(r.id, r.side) ? `line shared ${shared(r.id, r.side)}` : "line"} data-name={r.v.name} data-pic={r.v.pic ?? ""} data-pic2={r.v.pic2 ?? undefined}>
+              <span className="n">{r.count}</span><span className="name">{r.v.name}</span><Mana cost={r.v.cost} /><b className="pts">{points(r.id, r.side) || ""}</b>
             </div>
           ))}
         </div>
@@ -388,7 +390,7 @@ function Scores({ data, solved, locked, lock }: { data: TraitData; solved: { mod
   for (const [id, g] of model.groups) if (!shown.has(g) || data.versions[id]!.no > data.versions[shown.get(g)!]!.no) shown.set(g, id);
   const current = currentGroups(data, model.groups);
   const scores = cardScores(model, s, trait);
-  const scoring = [...shown].map(([g, id]) => ({ id, old: !current.has(g), x: scores[g]! })).filter((c) => pct(c.x) > 0).sort((a, b) => b.x - a.x);
+  const scoring = [...shown].map(([g, id]) => ({ id, old: !current.has(g), x: scores[scoringCard(model, id, false)]!, side: scores[scoringCard(model, id, true)]! })).filter((c) => pct(c.x) > 0 || pct(c.side) > 0).sort((a, b) => b.x + b.side - a.x - a.side);
   const cards = hideOld ? scoring.filter((c) => !c.old) : scoring;
   const hidden = scoring.length - cards.length;
   return (
@@ -406,9 +408,9 @@ function Scores({ data, solved, locked, lock }: { data: TraitData; solved: { mod
         <>
           <label className="tc-old small"><input type="checkbox" checked={hideOld} onChange={(e) => setHideOld(e.target.checked)} /> Hide old cards{hidden > 0 && <span className="muted"> ({hidden} hidden)</span>}</label>
           <HoverArea className="tc-list tc-lines">
-            {cards.map(({ id, x, old }) => <div key={id} className="tc-row" data-name={data.versions[id]!.name} data-pic={data.versions[id]!.pic ?? ""}>
+            {cards.map(({ id, x, side, old }) => <div key={id} className="tc-row" data-name={data.versions[id]!.name} data-pic={data.versions[id]!.pic ?? ""}>
               <LockButton name={data.versions[id]!.name} what="a deck with this card" on={locked?.kind === "card" && model.groups.get(locked.version) === model.groups.get(id)} set={(on) => lock(on ? { kind: "card", version: id } : null)} />
-              <b>{pct(x)}</b><span>{data.versions[id]!.name}{old && " (old)"}</span>
+              <b>{pct(x)}</b><span className="tc-side" title="In the sideboard">({pct(side)})</span><span>{data.versions[id]!.name}{old && " (old)"}</span>
             </div>)}
             {!cards.length && <p className="muted small">None yet.</p>}
           </HoverArea>

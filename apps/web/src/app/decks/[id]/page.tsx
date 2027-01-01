@@ -47,14 +47,15 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
 
-  // The main deck with the card versions in the list, as on the trait comparison page; where only the picture or wording has changed, today's card
-  const mainCards = countedEntries(state).filter((e) => e.section === "main").flatMap((e) => {
-    const version = versionOf.get(`main:${e.name}`);
+  // The cards of a section with the card versions in the list, as on the trait comparison page; where only the picture or wording has changed, today's card
+  const cardsIn = (section: string) => countedEntries(state).filter((e) => e.section === section).flatMap((e) => {
+    const version = versionOf.get(`${section}:${e.name}`);
     const saved = versions.get(version ?? -1);
     const now = findCard(e.name);
     const card = saved && !saved.current ? { ...saved.card, name: now?.name ?? saved.card.name } : now ?? saved?.card;
     return card ? [{ card, count: e.count, version }] : [];
   });
+  const mainCards = cardsIn("main");
   const backCosts = Object.fromEntries(mainCards.flatMap(({ card }) => { const c = getPool().backCosts[card.name]; return c ? [[card.name, c]] : []; }));
 
   const resolve = (section: string, row: Row, art?: string | null) => {
@@ -90,7 +91,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         {me?.id === d.ownerId && !d.published && <DeleteDeckButton id={d.id} />}
         {deletableList && <DeleteDeckButton id={d.id} published />}
         {admin && <BotPickButton id={d.id} on={d.botPick} />}
-        <AnalysisButton entries={mainCards} backCosts={backCosts} />
+        <AnalysisButton entries={mainCards} side={cardsIn("side")} backCosts={backCosts} />
         <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} />
         <p className="muted deck-details">
           by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}

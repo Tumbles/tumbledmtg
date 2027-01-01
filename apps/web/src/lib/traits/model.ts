@@ -24,16 +24,18 @@ export interface TraitDeck {
   id: string;
   name: string;
   by: string;
-  /** Can be asked about. False for a list with the same main deck as another, or one that is no longer public. */
+  /** Can be asked about. False for a list with the same cards as another, or one that is no longer public. */
   pool: boolean;
   /** Follows the format's rules with today's cards. */
   legal: boolean;
-  /** Stars of this list, or of the most starred public one with the same main deck. */
+  /** Stars of this list, or of the most starred public one with the same cards. */
   stars: number;
   /** Cards in the main deck, including any without a known version. */
   size: number;
-  /** Card version ID and copies. */
+  /** The main deck: card version ID and copies. */
   cards: [version: number, count: number][];
+  /** The same for the sideboard. */
+  side: [version: number, count: number][];
 }
 
 export interface Side {
@@ -77,7 +79,7 @@ export const activePicks = (data: { picks: Pick[]; excluded: number[] }) =>
 
 /** Identifies the answers a result was worked out from, so an old browser tab can't overwrite newer scores. The number goes up when the calculation itself or what is stored changes. */
 export const answersKey = (d: { picks: { id: number }[]; links: VersionLink[]; excluded: number[] }) =>
-  JSON.stringify([12, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
+  JSON.stringify([13, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
 
 /** Classes answered "same" joined together, and the pairs of those answered "different". */
 function joined(versions: Versions, links: readonly VersionLink[]) {
@@ -132,7 +134,7 @@ export function versionQuestion(data: TraitData, scores: (version: number) => bo
   const { find, apart } = joined(versions, data.links);
   const compared = new Set(activePicks(data).flatMap((p) => [p.hi.deck, p.lo.deck]));
   const seen = new Map<number, Map<number, number>>();
-  for (const d of data.decks) if (compared.has(d.version)) for (const [v] of d.cards) {
+  for (const d of data.decks) if (compared.has(d.version)) for (const [v] of [...d.cards, ...d.side]) {
     const info = versions[v]!;
     const roots = seen.get(info.card) ?? new Map<number, number>();
     const r = find(info.cls);
@@ -153,6 +155,7 @@ export function versionQuestion(data: TraitData, scores: (version: number) => bo
 
 export interface Model {
   decks: SolverDeck[];
+  /** Twice the number of cards in `groups`: a card in the sideboard is a different scoring card from the same one in the main deck. */
   cardCount: number;
   /** Copies that count as one full unit of each scoring card: 4, or more for cards decks play more of. */
   scale: Float64Array;
@@ -166,15 +169,21 @@ export interface Model {
   floor: Floor;
 }
 
+/** The scoring card that stands for a card version in the main deck or in the sideboard. */
+export const scoringCard = (model: { groups: Map<number, number>; cardCount: number }, version: number, side: boolean) => model.groups.get(version)! + (side ? model.cardCount / 2 : 0);
+
 export const traitIndex = (id: string) => TRAITS.findIndex((t) => t.id === id);
 
 export function buildModel(data: TraitData): Model {
   const groups = groupVersions(data.versions, data.links);
-  const cardCount = Math.max(-1, ...groups.values()) + 1;
+  const cardCount = 2 * (Math.max(-1, ...groups.values()) + 1);
   const scale = new Float64Array(cardCount).fill(4);
   const counts = data.decks.map((d) => {
     const m = new Map<number, number>();
-    for (const [v, n] of d.cards) m.set(groups.get(v)!, (m.get(groups.get(v)!) ?? 0) + n);
+    for (const [cards, side] of [[d.cards, false], [d.side, true]] as const) for (const [v, n] of cards) {
+      const c = scoringCard({ groups, cardCount }, v, side);
+      m.set(c, (m.get(c) ?? 0) + n);
+    }
     if (!data.excluded.includes(d.version)) for (const [g, n] of m) scale[g] = Math.max(scale[g]!, n);
     return m;
   });
@@ -186,9 +195,9 @@ export function buildModel(data: TraitData): Model {
     .filter((p) => [p.hi, p.lo].every((s) => s.trait >= 0 && s.deck >= 0));
   const core = TRAITS.flatMap((t, i) => (t.color ? [i] : []));
   return {
-    decks: counts.map((m, i) => ({ cards: Int32Array.from(m.keys()), amounts: Float64Array.from([...m], ([g, n]) => (n * sizeFactor(data.decks[i]!.size)) / scale[g]!) })),
+    decks: counts.map((m, i) => ({ cards: Int32Array.from(m.keys()), amounts: Float64Array.from([...m], ([g, n]) => (n * (g < cardCount / 2 ? sizeFactor(data.decks[i]!.size) : 1)) / scale[g]!) })),
     cardCount, scale, groups,
-    // Lists with the same main deck score the same, so one of them is enough.
+    // Lists with the same cards score the same, so one of them is enough.
     floor: {
       decks: [...new Map(data.decks.flatMap((d, i) => (data.excluded.includes(d.version) || !d.cards.length ? [] : [[JSON.stringify([...counts[i]!].sort((a, b) => a[0] - b[0])), i] as const]))).values()],
       traits: core,
@@ -201,7 +210,7 @@ export function buildModel(data: TraitData): Model {
   };
 }
 
-/** Every scoring card's score for a trait, 0 to 1. The strongest card is at 1, measured per copy. */
+/** Every scoring card's score for a trait, 0 to 1, in the order of `scoringCard`. The strongest one, in the main deck or the sideboard, is at 1, measured per copy. */
 export function cardScores(model: Model, s: Solution, trait: number): number[] {
   const each = Array.from(s.weights[trait]!, (x, g) => x / model.scale[g]!);
   const most = Math.max(0, ...each);
@@ -211,24 +220,23 @@ export function cardScores(model: Model, s: Solution, trait: number): number[] {
 /** From this score up, a card's versions are asked about. Most cards score a little, and asking about all of those would take over a hundred questions. */
 const ASK_FROM = 4;
 
-/** Scoring cards that score enough for some trait to ask about their versions. */
+/** Cards (as in `groups`) that score enough for some trait, in the main deck or the sideboard, to ask about their versions. */
 export function scoringGroups(model: Model, s: Solution): Set<number> {
-  return new Set(s.weights.flatMap((_, t) => cardScores(model, s, t).flatMap((x, g) => (Math.round(100 * x) >= ASK_FROM ? [g] : []))));
+  return new Set(s.weights.flatMap((_, t) => cardScores(model, s, t).flatMap((x, g) => (Math.round(100 * x) >= ASK_FROM ? [g % (model.cardCount / 2)] : []))));
 }
 
-/** What the rest of the site needs: per trait, what one copy of each card's current version adds, and of each older version that counts as a different card. */
+/** What the rest of the site needs: per trait, what one copy of each card's current version adds, and of each older version that counts as a different card. Separately for the main deck and the sideboard. */
 export function toResult(data: TraitData, model: Model, s: Solution): TraitResult {
-  return Object.fromEntries(TRAITS.map((t, i) => [t.id, {
-    top: s.top[i]!,
-    cards: Object.fromEntries(Object.entries(data.latest).flatMap(([card, version]) => {
-      const g = model.groups.get(version)!;
-      const v = s.weights[i]![g]! / model.scale[g]!;
-      return v > 1e-9 ? [[card, v]] : [];
-    })),
-    old: Object.fromEntries(Object.entries(data.versions).flatMap(([id, { card }]) => {
-      const g = model.groups.get(Number(id))!;
-      const now = data.latest[card];
-      return now === undefined || g === model.groups.get(now) ? [] : [[id, s.weights[i]![g]! / model.scale[g]!]];
-    })),
-  }]));
+  return Object.fromEntries(TRAITS.map((t, i) => {
+    const adds = (version: number, side: boolean) => {
+      const c = scoringCard(model, version, side);
+      return s.weights[i]![c]! / model.scale[c]!;
+    };
+    const now = (side: boolean) => Object.fromEntries(Object.entries(data.latest).map(([card, version]) => [card, adds(version, side)] as const).filter(([, v]) => v > 1e-9));
+    const old = (side: boolean) => Object.fromEntries(Object.entries(data.versions).flatMap(([id, { card }]) => {
+      const latest = data.latest[card];
+      return latest === undefined || model.groups.get(Number(id)) === model.groups.get(latest) ? [] : [[id, adds(Number(id), side)]];
+    }));
+    return [t.id, { top: s.top[i]!, cards: now(false), old: old(false), side: now(true), oldSide: old(true) }];
+  }));
 }

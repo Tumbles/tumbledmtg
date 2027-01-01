@@ -44,7 +44,10 @@ export function Pie({ title, slices, empty }: { title: string; slices: Slice[]; 
   );
 }
 
-export function Analysis({ entries, backCosts }: { entries: { card: SiteCard; count: number; version?: number | null }[]; backCosts: Record<string, string> }) {
+export interface AnalysisEntry { card: SiteCard; count: number; version?: number | null }
+
+/** `entries` is the main deck. The sideboard counts only for the traits. */
+export function Analysis({ entries, side, backCosts }: { entries: AnalysisEntry[]; side: AnalysisEntry[]; backCosts: Record<string, string> }) {
   const c = useMemo(() => deckCharts(entries, backCosts), [entries, backCosts]);
   const [scores, setScores] = useState<TraitScores | null>(null);
   useEffect(() => {
@@ -53,9 +56,9 @@ export function Analysis({ entries, backCosts }: { entries: { card: SiteCard; co
     return () => { live = false; };
   }, []);
   const traits = useMemo(() => {
-    const x = scores && deckTraits(scores, entries.map((e) => ({ name: e.card.name, count: e.count, version: e.version })));
+    const x = scores && deckTraits(scores, [entries, side].flatMap((list, i) => list.map((e) => ({ name: e.card.name, count: e.count, version: e.version, side: i === 1 }))));
     return x && TRAITS.map((t, i) => ({ ...t, value: x[i]!, shown: Math.round(100 * x[i]!) }));
-  }, [scores, entries]);
+  }, [scores, entries, side]);
   const top = Math.max(1, ...c.curve.map((b) => b.count));
   return (
     <div className="analysis">

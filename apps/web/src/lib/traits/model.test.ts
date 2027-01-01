@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { deckTraits, TRAITS } from "./list";
-import { buildModel, currentGroups, groupVersions, toResult, versionQuestion, type TraitData, type VersionInfo } from "./model";
+import { cardTrait, deckTraits, TRAITS } from "./list";
+import { buildModel, currentGroups, groupVersions, scoringCard, toResult, versionQuestion, type TraitData, type VersionInfo } from "./model";
 import type { Solution } from "./solver";
 
 const v = (card: number, no: number, cls: number) => ({ card, no, cls }) as VersionInfo;
@@ -8,7 +8,7 @@ const v = (card: number, no: number, cls: number) => ({ card, no, cls }) as Vers
 const versions = { 10: v(1, 1, 10), 11: v(1, 2, 10), 12: v(1, 3, 12), 13: v(1, 4, 13), 20: v(2, 1, 20) };
 const data = (links: TraitData["links"], decks: number[][]): TraitData => ({
   versions, latest: {}, gone: [], links, excluded: [],
-  decks: decks.map((c, i) => ({ version: i, id: "", name: "", by: "", pool: true, legal: true, stars: 0, size: 60, cards: c.map((x) => [x, 4]) })),
+  decks: decks.map((c, i) => ({ version: i, id: "", name: "", by: "", pool: true, legal: true, stars: 0, size: 60, cards: c.map((x) => [x, 4]), side: [] })),
   picks: decks.length > 1 ? [{ id: 1, weight: 1, equal: false, hi: { trait: "combo", deck: 0 }, lo: { trait: "combo", deck: 1 } }] : [],
 });
 
@@ -83,6 +83,35 @@ describe("scores for the rest of the site", () => {
     const scores = { combo: { ...r.combo!, cards: { bolt: r.combo!.cards[1]! } } };
     const of = (version?: number) => deckTraits(scores, [{ name: "Bolt", count: 4, version }])[0];
     expect([of(10), of(12), of(13), of()]).toEqual([0, 1, 1, 1]);
+  });
+});
+
+describe("the sideboard", () => {
+  it("counts with the main deck when cards are sorted", () => {
+    const scores = { combo: { top: 4, cards: { bolt: 1 }, side: { bolt: 2, duress: 1 } } };
+    expect(["Bolt", "Duress", "Island"].map((n) => cardTrait(scores, "combo", n))).toEqual([3, 1, 0]);
+  });
+  it("scores a card there as a different card, on top of the main deck's average", () => {
+    const d = { ...data([{ a: 10, b: 13, same: false }], [[10], [20]]), latest: { 1: 13, 2: 20 } };
+    d.decks[0]!.side = [[10, 2], [20, 1]];
+    d.decks[0]!.size = 120;
+    const m = buildModel(d);
+    const main = scoringCard(m, 10, false);
+    const side = scoringCard(m, 10, true);
+    expect(main).not.toBe(side);
+    const at = new Map([...m.decks[0]!.cards].map((c, i) => [c, m.decks[0]!.amounts[i]]));
+    expect([at.get(main), at.get(side), at.get(scoringCard(m, 20, true)), at.get(scoringCard(m, 20, false))]).toEqual([0.5, 0.5, 0.25, undefined]);
+    const w = new Float64Array(m.cardCount);
+    w[main] = 4;
+    w[side] = 8;
+    const r = toResult(d, m, { weights: TRAITS.map(() => w), top: TRAITS.map(() => 10) } as unknown as Solution);
+    // 2 (4 copies of 120) + 4 (2 in the sideboard), of 10.
+    expect(deckTraits(r, [{ name: "Bolt", count: 4, version: 10 }, { name: "Other", count: 116 }, { name: "Bolt", count: 2, version: 10, side: true }])[0]).toBeCloseTo(0.6);
+  });
+  it("counts for version questions", () => {
+    const d = data([], [[20], [10]]);
+    d.decks[0]!.side = [[12, 1]];
+    expect(versionQuestion(d)).toEqual({ a: 10, b: 12 });
   });
 });
 

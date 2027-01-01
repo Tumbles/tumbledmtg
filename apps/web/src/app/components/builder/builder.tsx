@@ -13,7 +13,7 @@ import { hideHover, HoverPreview } from "../hover";
 import { dnd, PoolPanel, SectionView, type Ctx, type Hovered, type LoadedPool, type Payload } from "./lists";
 import { addLocalAutosave, localAutosaves, localDecks, newLocalId, putLocalDeck, removeLocalDeck, type LocalAutosave } from "./local";
 import { switchBuilder } from "./local";
-import { Analysis } from "./analysis";
+import { Analysis, type AnalysisEntry } from "./analysis";
 import "./builder.css";
 
 export interface StartDeck {
@@ -453,10 +453,10 @@ export default function Builder(props: BuilderProps) {
     return () => window.removeEventListener("keydown", k);
   }, []);
 
-  const mainCards = useMemo(() => countedEntries(deck).flatMap((e) => {
-    const card = e.section === "main" ? lookup(e.name) : undefined;
+  const [mainCards, sideCards] = useMemo(() => ["main", "side"].map((section) => countedEntries(deck).flatMap((e) => {
+    const card = e.section === section ? lookup(e.name) : undefined;
     return card ? [{ card, count: e.count }] : [];
-  }), [deck, lookup]);
+  })) as [AnalysisEntry[], AnalysisEntry[]], [deck, lookup]);
 
   // ----- render -----
 
@@ -570,7 +570,7 @@ export default function Builder(props: BuilderProps) {
       )}
       {dialog === "analysis" && (
         <Modal title="Analysis" onClose={() => setDialog(null)}>
-          <Analysis entries={mainCards} backCosts={pool?.backCosts ?? {}} />
+          <Analysis entries={mainCards} side={sideCards} backCosts={pool?.backCosts ?? {}} />
         </Modal>
       )}
       {dialog === "signin" && <SignInDialog onClose={() => setDialog(null)} />}

@@ -16,22 +16,32 @@ export const starWeight = (stars: number) => 1 + stars / 2;
 export const isTrait = (id: unknown): id is string => TRAITS.some((t) => t.id === id);
 export const isCrossTrait = (id: unknown) => TRAITS.some((t) => t.id === id && t.color);
 
-/** A deck scores the average of its cards, as if it had 60, so extra cards add nothing by themselves. A smaller list (one still being built) counts its missing cards as 0. */
+/** A main deck scores the average of its cards, as if it had 60, so extra cards add nothing by themselves. A smaller list (one still being built) counts its missing cards as 0.
+ * What the sideboard's cards add comes on top of that in full. */
 export const sizeFactor = (cards: number) => 60 / Math.max(60, cards);
 
 /** What is stored for the rest of the site: per trait, the most extreme compared deck's raw score (for 60 cards) and what one copy of each card (current version) adds.
- * `old`: the same by card version ID, for versions that count as a different card than the current one. */
-export type TraitResult = Record<string, { top: number; cards: Record<string, number>; old?: Record<string, number> }>;
+ * `old`: the same by card version ID, for versions that count as a different card than the current one.
+ * `side` and `oldSide`: the same for copies in the sideboard, where a card scores as a different card. */
+export type TraitResult = Record<string, { top: number; cards: Record<string, number>; old?: Record<string, number>; side?: Record<string, number>; oldSide?: Record<string, number> }>;
 
 /** Sent to the deckbuilder: the same with card names, lower-cased. */
 export type TraitScores = TraitResult;
 
-/** A main deck's scores, 0 to 1, in the order of TRAITS. `version`: the card version in the list; without it the current one counts. */
-export function deckTraits(scores: TraitScores, cards: readonly { name: string; count: number; version?: number | null }[]): number[] {
-  const f = sizeFactor(cards.reduce((n, c) => n + c.count, 0));
+/** A deck's scores, 0 to 1, in the order of TRAITS. `version`: the card version in the list; without it the current one counts. `side`: in the sideboard. */
+export function deckTraits(scores: TraitScores, cards: readonly { name: string; count: number; version?: number | null; side?: boolean }[]): number[] {
+  const f = sizeFactor(cards.reduce((n, c) => n + (c.side ? 0 : c.count), 0));
   return TRAITS.map(({ id }) => {
     const t = scores[id];
     if (!t || t.top <= 0) return 0;
-    return Math.min(1, (f * cards.reduce((n, c) => n + c.count * (t.old?.[c.version ?? -1] ?? t.cards[c.name.toLowerCase()] ?? 0), 0)) / t.top);
+    const one = (c: (typeof cards)[number]) => (c.side ? t.oldSide : t.old)?.[c.version ?? -1] ?? (c.side ? t.side : t.cards)?.[c.name.toLowerCase()] ?? 0;
+    return Math.min(1, cards.reduce((n, c) => n + (c.side ? 1 : f) * c.count * one(c), 0) / t.top);
   });
 }
+
+/** What a card's current version adds to a trait in the main deck and in the sideboard together, which cards are sorted by. Only for comparing cards: it isn't on the 0 to 100 scale. */
+export const cardTrait = (scores: TraitScores, trait: string, name: string): number => {
+  const t = scores[trait];
+  const key = name.toLowerCase();
+  return (t?.cards[key] ?? 0) + (t?.side?.[key] ?? 0);
+};

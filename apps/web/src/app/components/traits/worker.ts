@@ -1,6 +1,6 @@
 import { chooseQuestion, questionKey, type Question } from "@/lib/traits/chooser";
 import { TRAITS } from "@/lib/traits/list";
-import type { Model } from "@/lib/traits/model";
+import { scoringCard, type Model } from "@/lib/traits/model";
 import { solve, solvePressed, type Solution } from "@/lib/traits/solver";
 
 type Work = { run: number; model: Model; skip: string[]; want: number; only: number | null; locked: number[] | null; thorough?: boolean };
@@ -17,7 +17,7 @@ function carried(costs: Float64Array | undefined, was: Model, now: Model) {
   if (!costs) return undefined;
   const out = new Float64Array((now.cardCount + 1) * TRAITS.length);
   TRAITS.forEach((_, t) => {
-    for (const [version, card] of now.groups) out[t * now.cardCount + card] = costs[t * was.cardCount + was.groups.get(version)!]!;
+    for (const version of now.groups.keys()) for (const side of [false, true]) out[t * now.cardCount + scoringCard(now, version, side)] = costs[t * was.cardCount + scoringCard(was, version, side)]!;
     out[now.cardCount * TRAITS.length + t] = costs[was.cardCount * TRAITS.length + t]!;
   });
   return out;

@@ -2,13 +2,16 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-export function CopyButtons({ plain }: { plain: string }) {
-  const [copied, setCopied] = useState<string | null>(null);
-  const copy = (k: string, text: string) => navigator.clipboard.writeText(text).then(() => setCopied(k));
+/** Copies the decklist as text; the icon turns into a tick for a moment. */
+export function CopyButton({ plain }: { plain: string }) {
+  const [copied, setCopied] = useState(false);
   return (
-    <>
-      <button type="button" className="secondary" onClick={() => copy("plain", plain)}>{copied === "plain" ? "Copied" : "Copy to clipboard"}</button>
-    </>
+    <button type="button" className={copied ? "secondary icon-btn copied" : "secondary icon-btn"} aria-label={copied ? "Decklist copied" : "Copy decklist"} title={copied ? "Copied" : "Copy decklist"}
+      onClick={() => navigator.clipboard.writeText(plain).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {copied ? <path d="M5 13l4 4L19 7" /> : <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>}
+      </svg>
+    </button>
   );
 }
 

@@ -93,6 +93,7 @@ button.toggle-btn { display: block; background: var(--bg); color: var(--text); b
 .deck-table td.stars-cell span { position: relative; top: -1px; }
 .deck-table td.legal-cell { padding-right: 0; width: 1%; text-align: center; }
 .deck-table td.stars-cell { width: 1%; min-width: 5em; white-space: nowrap; text-align: right; padding-right: 8px; }
+.tour-list td.stars-cell { min-width: 4.5em; text-align: left; }
 .color-bar { display: flex; width: 50px; height: 15px; border-radius: 3px; overflow: hidden; background: var(--line); vertical-align: middle; }
 .color-bar > span { min-width: 0; }
 /* Browse decks on phones and tablets: each deck becomes a short card (colours, title, then who/format/date) */
@@ -113,8 +114,13 @@ button.toggle-btn { display: block; background: var(--bg); color: var(--text); b
 .local-decks-btn { background: none; color: var(--muted); border: 0; font-weight: 400; padding: 0; text-decoration: underline; }
 .local-decks-btn:hover { color: var(--text); }
 .offer { display: flex; gap: 12px; align-items: center; padding-top: 10px; }
-.deck-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.deck-head h1 { margin: 0; }
+.deck-head { display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.deck-title { display: flex; align-items: baseline; gap: 12px; min-width: 0; }
+.deck-title h1 { margin: 0; overflow-wrap: anywhere; }
+.deck-stars { color: var(--accent); font-size: 1.5rem; letter-spacing: 2px; white-space: nowrap; }
+.deck-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+button.icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 8px 10px; }
+button.icon-btn.copied { color: var(--ok); border-color: var(--ok); }
 .description { white-space: pre-line; max-width: 760px; }
 .banner { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 14px; margin: 12px 0; }
 .play-notice { position: fixed; right: 16px; bottom: 56px; z-index: 50; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 14px; box-shadow: 0 8px 24px #0009; display: flex; gap: 10px; align-items: center; max-width: calc(100vw - 32px); flex-wrap: wrap; }
@@ -350,21 +356,17 @@ input[type="checkbox"] { accent-color: var(--accent); }
 button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%); border: 1px solid #465945; border-radius: 12px; color: var(--accent); }
 /* Deck pages on phones and tablets: title on its own row, bigger tap targets, stacks scroll sideways at a readable card size */
 @media (max-width: 700px) {
-  .deck-head h1 { flex-basis: 100%; font-size: 1.6rem; overflow-wrap: anywhere; }
-  .deck-head .button, .deck-head button { padding: 10px 14px; }
+  .deck-title h1 { font-size: 1.6rem; }
   .view-toggle button { padding: 8px 18px; }
   .decklist .line { padding: 5px 0; }
   .stacks { grid-template-columns: repeat(4, 130px); overflow-x: auto; padding-bottom: 10px; }
 }
-/* Deck page header: the details line sits under the title; on phones the buttons form a tidy two-column grid below it */
-.deck-details { flex-basis: 100%; margin: 4px 0 0; }
+/* Deck page header: stars beside the title, buttons to its right (below it on narrow screens), one details line under both */
+.deck-details { margin: 6px 0 0; }
 @media (max-width: 700px) {
   .deck-head { gap: 8px; }
-  .deck-head > * { order: 3; }
-  .deck-head > h1 { order: 1; }
-  .deck-head > .deck-details { order: 2; margin: 0 0 6px; }
-  .deck-head > .button, .deck-head > button { flex: 1 1 calc(50% - 4px); text-align: center; }
-  .deck-head > .error { flex-basis: 100%; }
+  .deck-actions .button, .deck-actions button { padding: 10px 14px; }
+  .deck-actions button.icon-btn { padding: 10px 12px; }
 }
 /* Tournament forms: the TumbleBot settings fold away */
 .bot-settings { margin: 8px 0; }

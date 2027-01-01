@@ -286,6 +286,7 @@ export interface LoadedDeck {
   sourceDeckId: string | null;
   description: string;
   versionNo: number;
+  stars: number;
   /** False when an older version was asked for. */
   current: boolean;
   updatedAt: Date;
@@ -310,7 +311,10 @@ export async function getDeck(db: Db, id: string, viewerId: string | null, versi
   const [row] = await db
     .select({ d: deck, v: deckVersion, owner: ownerName, ownerUsername: user.username })
     .from(deck)
-    .innerJoin(deckVersion, versionNo ? and(eq(deckVersion.deckId, deck.id), eq(deckVersion.versionNo, versionNo)) : eq(deckVersion.id, deck.currentVersionId))
+    .innerJoin(deckVersion, versionNo
+      // A published list is a locked copy, so it only has its current version; earlier versions are for a personal deck
+      ? or(and(eq(deck.published, false), eq(deckVersion.deckId, deck.id), eq(deckVersion.versionNo, versionNo)), and(eq(deck.published, true), eq(deckVersion.id, deck.currentVersionId)))
+      : eq(deckVersion.id, deck.currentVersionId))
     .leftJoin(user, eq(user.id, deck.ownerId))
     .leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId))
     .where(and(eq(deck.id, id), isNull(deck.deletedAt)));
@@ -320,7 +324,7 @@ export async function getDeck(db: Db, id: string, viewerId: string | null, versi
   const { d, v } = row;
   return {
     id: d.id, ownerId: d.ownerId, owner: row.owner, ownerUsername: row.ownerUsername, name: d.name, format: d.format, visibility: d.visibility, published: d.published, withMaybe: d.withMaybe, sourceDeckId: d.sourceDeckId, description: d.description,
-    versionNo: v.versionNo, current: v.id === d.currentVersionId, updatedAt: d.updatedAt, botPick: d.botPick, list: { categories: v.categories, entries: v.entries },
+    versionNo: v.versionNo, stars: d.stars, current: v.id === d.currentVersionId, updatedAt: d.updatedAt, botPick: d.botPick, list: { categories: v.categories, entries: v.entries },
     placeholders: viewerId && d.ownerId === viewerId ? v.placeholders : [],
   };
 }

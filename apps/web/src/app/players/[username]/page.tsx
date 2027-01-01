@@ -79,7 +79,7 @@ export default async function PlayerPage({ params }: { params: Params }) {
                 <tr key={r.id}>
                   <td><Link href={`/league/${r.month}`}>{monthLabel(r.month)}</Link></td>
                   <td>{r.wins}–{r.losses}{r.status === "active" && <span className="muted"> · in progress</span>}</td>
-                  <td>{r.status === "ended" ? <Link href={`/decks/${r.deckId}?v=${r.versionNo}`}>{r.deckName}</Link> : <span className="muted">Hidden until the run ends</span>}</td>
+                  <td>{r.status === "ended" ? <Link href={`/decks/${r.deckId}`}>{r.deckName}</Link> : <span className="muted">Hidden until the run ends</span>}</td>
                   <td>{r.trophy && <span title="5–0 run">🏆</span>}</td>
                 </tr>
               ))}

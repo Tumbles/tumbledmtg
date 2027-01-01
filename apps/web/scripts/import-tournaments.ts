@@ -67,9 +67,11 @@ for (const file of readdirSync(values.dir).filter((f) => f.endsWith(".json")).so
     const entry = owner ? entriesOf(owner).find((e) => e.url === url) : undefined;
     const listed = raw.description?.find((d) => norm(d.name) === norm(p.name));
     const wanted = deckId(listed?.decklist) ?? deckId(entry?.decklistUsed);
-    const [d] = wanted ? await db.select({ id: deck.id, version: deck.currentVersionId }).from(deck).where(eq(deck.id, wanted)) : [];
+    const [d] = wanted ? await db.select({ id: deck.id, version: deck.currentVersionId, stars: deck.stars }).from(deck).where(eq(deck.id, wanted)) : [];
     await db.insert(tournamentPlayer).values({
       tournamentId: id, userId: owner?.claimedBy ?? null, legacyUserId: owner?.id ?? null, name: p.name, deckId: d?.id ?? null, deckVersionId: d?.version ?? null,
+      // The stars the old site gave the deck that was played
+      stars: d?.stars || null,
       seed: p.seed ?? null, placeLow: rank, placeHigh: rank === null ? null : rank + tied - 1, registeredAt: p.created_at ? new Date(p.created_at) : startsAt,
     });
     players++;

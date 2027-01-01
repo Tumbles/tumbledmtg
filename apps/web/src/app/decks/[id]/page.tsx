@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { countedEntries, exportDeckText, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
 import { AnalysisButton } from "../../components/decks/analysis-button";
-import { BotPickButton, CopyButtons, DeleteDeckButton, PublishDeckButton } from "../../components/decks/deck-actions";
+import { BotPickButton, CopyButton, DeleteDeckButton, PublishDeckButton } from "../../components/decks/deck-actions";
 import { DeckStacks, landsLast, realBack, sectionGroups } from "../../components/decks/stacks";
 import { DeckViewToggle } from "../../components/decks/view-toggle";
 import { HoverArea } from "../../components/hover";
@@ -84,31 +84,34 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   return (
     <>
       <div className="deck-head">
-        <h1>{d.name}</h1>
-        {me?.id === d.ownerId && !d.published && <Link className="button" href={`/decks/${d.id}/edit`}>Edit</Link>}
-        {me?.id === d.ownerId && !d.published && d.current && <PublishDeckButton id={d.id} />}
-        <Link className="button secondary" href={`/build?from=${d.id}`}>Edit a Copy</Link>
-        {me?.id === d.ownerId && !d.published && <DeleteDeckButton id={d.id} />}
-        {deletableList && <DeleteDeckButton id={d.id} published />}
-        {admin && <BotPickButton id={d.id} on={d.botPick} />}
-        <AnalysisButton entries={mainCards} side={cardsIn("side")} backCosts={backCosts} />
-        <CopyButtons plain={exportDeckText(d.list, format, findCard, "plain")} />
-        <p className="muted deck-details">
-          by <PlayerLink username={d.ownerUsername} name={d.owner} /> · updated {d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
-        </p>
+        <div className="deck-title">
+          <h1>{d.name}</h1>
+          {d.stars > 0 && <span className="deck-stars" title={`${d.stars} ${d.stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(d.stars, 5))}</span>}
+        </div>
+        <div className="deck-actions">
+          {me?.id === d.ownerId && !d.published && <Link className="button" href={`/decks/${d.id}/edit`}>Edit</Link>}
+          {me?.id === d.ownerId && !d.published && d.current && <PublishDeckButton id={d.id} />}
+          <Link className="button secondary" href={`/build?from=${d.id}`}>Edit a Copy</Link>
+          {me?.id === d.ownerId && !d.published && <DeleteDeckButton id={d.id} />}
+          {deletableList && <DeleteDeckButton id={d.id} published />}
+          <AnalysisButton entries={mainCards} side={cardsIn("side")} backCosts={backCosts} />
+          <CopyButton plain={exportDeckText(d.list, format, findCard, "plain")} />
+          {admin && <BotPickButton id={d.id} on={d.botPick} />}
+        </div>
       </div>
-      {eventUse?.byEvent && (
-        <p className="small">
-          {"From "}
-          {eventUse.kind === "tournament"
-            ? <>the tournament <Link href={`/tournaments/${eventUse.id}`}>{eventUse.name}</Link></>
-            : <>the <Link href={`/league/${eventUse.month}`}>{monthLabel(eventUse.month)} league</Link></>}
-          {", played by "}<PlayerLink username={d.ownerUsername} name={d.owner} />.
-        </p>
-      )}
+      <p className="muted deck-details">
+        by <PlayerLink username={d.ownerUsername} name={d.owner} />
+        {eventUse?.byEvent && (
+          <>
+            {" · played in "}
+            {eventUse.kind === "tournament" ? <Link href={`/tournaments/${eventUse.id}`}>{eventUse.name}</Link> : <Link href={`/league/${eventUse.month}`}>{monthLabel(eventUse.month)} league</Link>}
+          </>
+        )}
+        {" · updated "}{d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}
+      </p>
       {source && !eventUse?.byEvent && <p className="small">Published from your deck <Link href={`/decks/${source.id}`}>{source.name}</Link>.</p>}
       {trophies.length > 0 && <p>{"🏆"} 5–0 in the <Link href="/league">league</Link>: {trophies.map((t, i) => <span key={t}>{i > 0 && ", "}<Link href={`/league/${t}`}>{monthLabel(t)}</Link></span>)}</p>}
-      {!d.current && <p className="banner">Version {d.versionNo}, as played in a match. <Link href={`/decks/${d.id}`}>Current version</Link></p>}
+      {!d.current && <p className="banner">An older version of this deck. <Link href={`/decks/${d.id}`}>Current version</Link></p>}
       {d.description && <p className="description">{d.description}</p>}
       {v.problems.length > 0 && (
         <p className="small">

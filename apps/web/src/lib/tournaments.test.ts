@@ -135,7 +135,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("tournaments (needs TEST_DATABAS
     expect(await db.select().from(s.deck).where(eq(s.deck.published, true))).toHaveLength(4);
     const { getDeck } = await import("./decks");
     const winner = done!.players.find((x) => x.placeLow === 1)!;
-    expect(await getDeck(db, winner.deck!.id, null, winner.deck!.versionNo)).not.toBeNull();
+    expect(await getDeck(db, winner.deck!.id, null)).not.toBeNull();
     const [d] = await db.select({ stars: s.deck.stars, published: s.deck.published }).from(s.deck).where(eq(s.deck.id, winner.deck!.id));
     expect(d!.stars).toBe(2);
     expect(d!.published).toBe(true); // the decks that played are now published, locked copies

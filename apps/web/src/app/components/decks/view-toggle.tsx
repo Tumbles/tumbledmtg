@@ -5,9 +5,9 @@ const KEY = "tbld-deck-view";
 const subs = new Set<() => void>();
 const read = () => {
   try {
-    return localStorage.getItem(KEY) === "stacks" ? "stacks" : "list";
+    return localStorage.getItem(KEY) === "list" ? "list" : "stacks";
   } catch {
-    return "list";
+    return "stacks";
   }
 };
 
@@ -19,7 +19,7 @@ export function DeckViewToggle({ list, stacks }: { list: ReactNode; stacks: Reac
       return () => void subs.delete(cb);
     },
     read,
-    () => "list",
+    () => "stacks",
   );
   const set = (m: "list" | "stacks") => {
     try {
@@ -30,8 +30,8 @@ export function DeckViewToggle({ list, stacks }: { list: ReactNode; stacks: Reac
   return (
     <>
       <div className="view-toggle" role="group" aria-label="Deck view">
-        <button type="button" className={mode === "list" ? "secondary active" : "secondary"} onClick={() => set("list")}>List</button>
         <button type="button" className={mode === "stacks" ? "secondary active" : "secondary"} onClick={() => set("stacks")}>Stacks</button>
+        <button type="button" className={mode === "list" ? "secondary active" : "secondary"} onClick={() => set("list")}>List</button>
       </div>
       {mode === "list" ? list : stacks}
     </>

@@ -49,7 +49,7 @@ export async function LeaguePage({ month }: { month: string }) {
                 <tr key={r.id}>
                   <td><PlayerLink username={r.username} name={r.name} /></td>
                   <td>{r.wins}–{r.losses}{r.trophy && " 🏆"}{r.status === "active" && <span className="muted"> · in progress</span>}</td>
-                  <td>{r.status === "ended" ? <Link href={`/decks/${r.deckId}?v=${r.versionNo}`}>{r.deckName}</Link> : <span className="muted">Shown when the run ends</span>}</td>
+                  <td>{r.status === "ended" ? <Link href={`/decks/${r.deckId}`}>{r.deckName}</Link> : <span className="muted">Shown when the run ends</span>}</td>
                 </tr>
               ))}
             </tbody>

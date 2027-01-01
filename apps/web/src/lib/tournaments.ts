@@ -750,7 +750,7 @@ export interface PlayerView {
   userId: string | null;
   name: string;
   username: string | null;
-  deck: { id: string; name: string; versionNo: number } | null;
+  deck: { id: string; name: string } | null;
   checkedIn: boolean;
   voted: boolean;
   removed: boolean;
@@ -818,9 +818,9 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
   const [t] = await db.select().from(tournament).where(eq(tournament.id, id));
   if (!t) return null;
   const st = await loadState(db, id);
-  const extra = await db.select({ id: tournamentPlayer.id, username: user.username, deckName: deck.name, versionNo: deckVersion.versionNo, legacyName: legacyUser.username })
+  const extra = await db.select({ id: tournamentPlayer.id, username: user.username, deckName: deck.name, legacyName: legacyUser.username })
     .from(tournamentPlayer).leftJoin(user, eq(user.id, tournamentPlayer.userId)).leftJoin(deck, eq(deck.id, tournamentPlayer.deckId))
-    .leftJoin(deckVersion, eq(deckVersion.id, tournamentPlayer.deckVersionId)).leftJoin(legacyUser, eq(legacyUser.id, tournamentPlayer.legacyUserId))
+    .leftJoin(legacyUser, eq(legacyUser.id, tournamentPlayer.legacyUserId))
     .where(eq(tournamentPlayer.tournamentId, id));
   const oldNames = t.kind === "legacy" ? await legacyUsernames(db, eq(tournamentPlayer.tournamentId, id)) : null;
   // Other players' decklists stay hidden until the tournament begins, when every deck in it is locked.
@@ -829,7 +829,7 @@ export async function tournamentView(db: Db, id: string, viewerId: string | null
     const x = extra.find((e) => e.id === p.id);
     const showDeck = p.deckId && x?.deckName && (t.kind === "legacy" || (begun && p.seed !== null) || (viewerId !== null && p.userId === viewerId));
     return {
-      id: p.id, userId: keyOf(p), name: p.name, username: x?.username ?? oldNames?.get(p.id) ?? null, deck: showDeck ? { id: p.deckId!, name: x.deckName!, versionNo: x.versionNo ?? 1 } : null,
+      id: p.id, userId: keyOf(p), name: p.name, username: x?.username ?? oldNames?.get(p.id) ?? null, deck: showDeck ? { id: p.deckId!, name: x.deckName! } : null,
       checkedIn: Boolean(p.checkedInAt), voted: Boolean(p.votedAt), removed: Boolean(p.removedAt), dropped: Boolean(p.droppedAt), seed: p.seed,
       placeLow: p.placeLow, placeHigh: p.placeHigh, stars: p.starsOverride ?? p.stars,
     };
@@ -886,9 +886,8 @@ export async function placings(db: Db, userId: string): Promise<PlacingRow[]> {
   const claimed = db.select({ id: legacyUser.id }).from(legacyUser).where(eq(legacyUser.claimedBy, userId));
   return db.select({
     tournamentId: tournament.id, name: tournament.name, startsAt: tournament.startsAt, placeLow: tournamentPlayer.placeLow, placeHigh: tournamentPlayer.placeHigh,
-    // Old tournaments carry no computed stars: show the stars the old site gave the deck that was played.
-    stars: sql<number | null>`coalesce(${tournamentPlayer.starsOverride}, ${tournamentPlayer.stars}, case when ${tournament.kind} = 'legacy' and ${deck.stars} > 0 then ${deck.stars} end)`, players: count, deckId: tournamentPlayer.deckId,
-  }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId)).leftJoin(deck, eq(deck.id, tournamentPlayer.deckId))
+    stars: sql<number | null>`coalesce(${tournamentPlayer.starsOverride}, ${tournamentPlayer.stars})`, players: count, deckId: tournamentPlayer.deckId,
+  }).from(tournamentPlayer).innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
     .where(and(eq(tournament.status, "finished"), or(eq(tournamentPlayer.userId, userId), inArray(tournamentPlayer.legacyUserId, claimed))))
     .orderBy(desc(tournament.startsAt));
 }

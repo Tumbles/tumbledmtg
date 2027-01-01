@@ -19,6 +19,12 @@ export interface Winner {
 /** "TumbledMTG Weekly 2022-04-08" reads as "Weekly": the home page shows no dates. */
 export const tournamentLabel = (name: string) => name.replace(/^TumbledMTG\s+/, "").replace(/\s+\d{4}-\d{2}-\d{2}$/, "");
 
+/** "Won TBLD Friday"; an old weekly has no name left without its date. */
+export function wonLabel(name: string): string {
+  const label = tournamentLabel(name);
+  return label === "Weekly" ? "Won a weekly tournament" : `Won ${label}`;
+}
+
 /** "5-0 in the January league"; a league of an earlier year says which. */
 export function runLabel(wins: number, losses: number, month: string, now = new Date()): string {
   const [name, year] = monthLabel(month).split(" ");
@@ -53,7 +59,7 @@ export async function recentWinners(db: Db, n = 10, now = new Date()): Promise<W
     .where(and(eq(leagueRun.status, "ended"), gte(leagueRun.wins, 4), visible));
   return newestWinners([
     // An imported tournament was only marked finished when it was imported or tidied, so its start is its date
-    ...won.map((r) => ({ deckId: r.deckId, name: r.name, stars: r.stars, pilot: pilotName(r), result: `Won ${tournamentLabel(r.event)}`, at: (r.kind === "legacy" ? null : r.finishedAt) ?? r.startsAt })),
+    ...won.map((r) => ({ deckId: r.deckId, name: r.name, stars: r.stars, pilot: pilotName(r), result: wonLabel(r.event), at: (r.kind === "legacy" ? null : r.finishedAt) ?? r.startsAt })),
     ...runs.flatMap((r) => (r.endedAt ? [{ deckId: r.deckId, name: r.name, stars: r.stars, pilot: pilotName(r), result: runLabel(r.wins, r.losses, r.month, now), at: r.endedAt }] : [])),
   ], n);
 }

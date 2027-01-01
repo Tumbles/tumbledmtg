@@ -28,10 +28,10 @@
 .home-published .deck-row-by { flex: 0 20 auto; min-width: 3.5em; flex-wrap: nowrap; font-size: 13px; }
 .home-published .deck-row-by span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.home-next { display: flex; align-items: center; gap: 14px; }
-.home-next .date-tile { min-width: 70px; padding: 6px 12px; }
-.home-next .date-tile b { font-size: 1.9rem; }
-.home-next > div { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.home-next-row { display: flex; align-items: center; gap: 14px; }
+.home-next-row .date-tile { min-width: 70px; padding: 6px 12px; }
+.home-next-row .date-tile b { font-size: 1.9rem; }
+.home-next-row > div { display: grid; gap: 8px; justify-items: start; min-width: 0; }
 .home-search form { display: flex; gap: 8px; }
 .home-search input { flex: 1; min-width: 0; }
 .home-search p { margin: 8px 0 0; font-size: 14px; }
@@ -51,4 +51,5 @@
   .home-fan img:first-child, .home-fan img:last-child { display: none; }
   .home-points { flex-direction: column; gap: 6px; }
   .home-intro-buttons { gap: 10px; flex-wrap: nowrap; }
+  .home-intro-buttons .button.big { padding: 12px 18px; font-size: 16px; }
 }

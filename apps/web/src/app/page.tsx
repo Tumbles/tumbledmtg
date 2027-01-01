@@ -173,11 +173,14 @@ async function Lists() {
       </section>
       <div className="home-side">
         {next && (
-          <section className="panel home-next">
-            <LocalDateTile iso={next.startsAt.toISOString()} />
-            <div>
-              <Link href={`/tournaments/${next.id}`}><b>{next.name}</b></Link>
-              <Link className="button outline" href={`/tournaments/${next.id}`}>Register</Link>
+          <section className="panel">
+            <h2>Next tournament</h2>
+            <div className="home-next-row">
+              <LocalDateTile iso={next.startsAt.toISOString()} />
+              <div>
+                <Link href={`/tournaments/${next.id}`}><b>{next.name}</b></Link>
+                <Link className="button outline" href={`/tournaments/${next.id}`}>Register</Link>
+              </div>
             </div>
           </section>
         )}

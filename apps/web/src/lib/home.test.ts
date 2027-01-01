@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isHandPublished, newestWinners, runLabel, tournamentLabel, type Winner } from "./home";
+import { isHandPublished, newestWinners, runLabel, tournamentLabel, wonLabel, type Winner } from "./home";
 
 const w = (deckId: string, day: number): Winner => ({ deckId, name: deckId, stars: 0, pilot: "p", result: "r", at: new Date(Date.UTC(2026, 0, day)) });
 
@@ -14,6 +14,8 @@ describe("home page lists", () => {
   });
   it("names results without dates", () => {
     expect(tournamentLabel("TumbledMTG Weekly 2022-04-08")).toBe("Weekly");
+    expect(wonLabel("TumbledMTG Weekly 2022-04-08")).toBe("Won a weekly tournament");
+    expect(wonLabel("TBLD FRIDAY")).toBe("Won TBLD FRIDAY");
     expect(runLabel(5, 0, "2027-01", new Date("2027-02-01"))).toBe("5-0 in the January league");
     expect(runLabel(4, 1, "2026-12", new Date("2027-02-01"))).toBe("4-1 in the December 2026 league");
   });

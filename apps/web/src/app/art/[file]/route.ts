@@ -17,6 +17,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ file: st
   if (!width || !height) return Response.json({ error: "Not found." }, { status: 404 });
   // The artwork box of the card frame as shares of the picture (measured on 375x523 cards), a little inside it so no frame shows
   const left = Math.round(width * 0.09), top = Math.round(height * 0.118);
-  const out = await img.extract({ left, top, width: Math.round(width * 0.82), height: Math.round(height * 0.41) }).resize({ width: new URL(req.url).searchParams.get("s") === "l" ? 960 : 420, withoutEnlargement: true }).jpeg({ quality: 72, mozjpeg: true }).toBuffer();
+  // The large size is for headers: the crop at the picture's own resolution (never enlarged) and near-lossless, since the stored picture is already a JPEG
+  const large = new URL(req.url).searchParams.get("s") === "l";
+  const out = await img.extract({ left, top, width: Math.round(width * 0.82), height: Math.round(height * 0.41) }).resize({ width: large ? 960 : 420, withoutEnlargement: true }).jpeg(large ? { quality: 95, chromaSubsampling: "4:4:4" } : { quality: 72, mozjpeg: true }).toBuffer();
   return new Response(new Uint8Array(out), { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable" } });
 }

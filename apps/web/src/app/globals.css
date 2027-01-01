@@ -26,7 +26,7 @@ input[type=text], input[type=email], input[type=password], input[type=search] {
   background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; width: 100%;
 }
 button, .button { background: var(--accent); color: #0d1511; border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; font-weight: 600; display: inline-block; }
-button.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
+button.secondary, .button.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
 button:disabled { opacity: .6; cursor: default; }
 .discord-feature { margin: 4px 0 14px; }
 .discord-btn { width: 100%; padding: 12px 14px; font-size: 16px; background: #5865f2; color: #fff; }
@@ -39,7 +39,7 @@ label { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
 .searchbar { display: flex; gap: 8px; margin: 12px 0 8px; }
 .bot-pick-icon { color: var(--accent); display: inline-flex; vertical-align: middle; }
 .stars-filter svg { vertical-align: middle; }
-.searchbar .stars-filter.on { outline: 2px solid currentColor; }
+.searchbar .stars-filter.secondary { padding: 7px 13px; }
 .searchbar .stars-filter { white-space: nowrap; font: inherit; font-weight: 600; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
 .tile { display: grid; gap: 6px; color: var(--text); position: relative; }

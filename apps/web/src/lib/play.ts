@@ -9,6 +9,7 @@ import { BOT_AVATAR } from "./bot";
 import { findCard } from "./cards";
 import { listPublicDecksRanked } from "./decks";
 import { eventsUrl, gameServer, gameServerMatchCount, siteUrl, type GameDeckCard } from "./game-server";
+import { isGuestEmail } from "./guest";
 import { afterLeagueMatch, joinLeagueQueue, myRun, type MyRun } from "./leagues";
 import { maintenance } from "./maintenance";
 import { isAway, onlineIds, playChanged } from "./play-bus";
@@ -159,7 +160,7 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
   const [m] = await db.select().from(match).where(eq(match.id, id));
   if (!m) return;
   const players = await db
-    .select({ seat: matchPlayer.seat, userId: matchPlayer.userId, name: matchPlayer.name, gamesWon: matchPlayer.gamesWon, entries: deckVersion.entries, username: user.username, image: user.image, uploaded: userAvatar.updatedAt })
+    .select({ seat: matchPlayer.seat, userId: matchPlayer.userId, name: matchPlayer.name, gamesWon: matchPlayer.gamesWon, entries: deckVersion.entries, username: user.username, image: user.image, uploaded: userAvatar.updatedAt, email: user.email, deckId: matchPlayer.deckId })
     .from(matchPlayer)
     .innerJoin(deckVersion, eq(deckVersion.id, matchPlayer.deckVersionId))
     .leftJoin(user, eq(user.id, matchPlayer.userId))
@@ -167,8 +168,10 @@ export async function sendMatch(db: Db, id: string): Promise<void> {
     .where(eq(matchPlayer.matchId, id))
     .orderBy(asc(matchPlayer.seat));
   const seconds = clockById(m.clock)?.seconds ?? null;
+  const guest = players.find((p) => isGuestEmail(p.email));
   try {
     await gameServer().createMatch({
+      guest: guest?.deckId ? { seat: guest.seat, deckId: guest.deckId } : undefined,
       matchId: id, format: m.format, bestOf: m.bestOf, wins: players.some((p) => p.gamesWon) ? players.map((p) => p.gamesWon) : undefined, clock: seconds === null ? null : { seconds }, disconnectSeconds: DISCONNECT_SECONDS,
       spectators: spectatable(m.source),
       endless: isBotLoop(id) || undefined,

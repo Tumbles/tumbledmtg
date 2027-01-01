@@ -28,12 +28,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("guests (needs TEST_DATABASE_URL
   let p: typeof import("./play");
   let guest: string;
   let deckId: string;
+  const sent: import("./game-server").GameServerMatch[] = [];
 
   beforeAll(async () => {
     process.env.GAME_SERVER_SECRET = "test-secret";
     db = await resetTestDb();
     p = await import("./play");
-    (await import("./game-server")).setGameServer({ createMatch: async () => {}, deleteMatch: async () => {} });
+    (await import("./game-server")).setGameServer({ createMatch: async (m) => void sent.push(m), deleteMatch: async () => {} });
     const { importCards } = await import("./card-import");
     await importCards(db, cards, { date: "2026-01-01", source: "import" });
     const s = await import("@/db/schema");
@@ -52,6 +53,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("guests (needs TEST_DATABASE_URL
     const { getMatch } = p;
     const id = await p.startTumbleBotGame(db, guest, deckId);
     expect((await getMatch(db, id))!.players.map((x) => x.name)).toEqual(["Guest", "TumbleBot"]);
+    // The game server is told which seat is a visitor's, for the end-of-game window
+    expect(sent.at(-1)!.guest).toEqual({ seat: 1, deckId });
     await expect(p.startTumbleBotGame(db, guest, deckId)).rejects.toThrow("Finish your current match");
     expect(isGuestEmail("a@x.test")).toBe(false);
   });

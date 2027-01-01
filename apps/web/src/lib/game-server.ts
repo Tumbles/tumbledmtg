@@ -38,6 +38,8 @@ export interface GameServerMatch {
   returnUrl: string;
   /** Tournament matches: the tournament's page, for the button back in the end-of-match popup. */
   tournamentUrl?: string;
+  /** A visitor with no account, and the deck they chose: the game client gives that seat the visitors' end-of-game window. */
+  guest?: { seat: number; deckId: string };
 }
 
 export interface GameServerClient {
@@ -88,6 +90,12 @@ export function hasSecret(req: Request): boolean {
   const got = Buffer.from(req.headers.get("authorization") ?? "");
   const want = Buffer.from(`Bearer ${key}`);
   return Boolean(key) && got.length === want.length && timingSafeEqual(got, want);
+}
+
+/** The game client's origin, as a browser names it. */
+export function gameOrigin(): string | null {
+  const base = process.env.GAME_CLIENT_URL || process.env.GAME_SERVER_URL || "";
+  return URL.canParse(base) ? new URL(base).origin : null;
 }
 
 /** Where players open a match: the game client, with the seat token in the fragment (never sent to a server). */

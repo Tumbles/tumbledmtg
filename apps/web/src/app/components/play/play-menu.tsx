@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { OpenGameView, PlayState } from "@/lib/play";
 import { CLOCK_CHOICES, clockById, DEFAULT_BEST_OF, PLAY_FORMATS, QUEUES, SOURCE_LABELS, type QueueDef } from "@/lib/play-config";
 import { STRUCTURE_LABELS } from "@/lib/tournament-config";
+import { BotFace } from "../bot-face";
 import { LocalTime } from "../tournaments/local-time";
 import { TournamentButton } from "../tournaments/tournament-buttons";
 import { ALERT_KEY, queueAlertOn, call, DeckChoice, Modal, SignInGate, useGated, usePlayState } from "./play-client";
@@ -249,7 +250,9 @@ function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
   useEffect(() => { try { if (localStorage.getItem(infoKey) === "1") setShowInfo(true); } catch {} }, [infoKey]);
   const toggleInfo = () => { setShowInfo((v) => { try { localStorage.setItem(infoKey, v ? "0" : "1"); } catch {} return !v; }); };
   const details = <div className="queue-info"><p className="muted small">{gameLabel(q)} · <Link href={league ? "/league" : "/ladder"}>{league ? "Standings" : "Ladder"}</Link></p><QueueAlertCheck queueId={q.id} /></div>;
-  const label = `Play ${q.label} Game (${c.waiting + c.playing})`;
+  const visitor = !s.me;
+  const count = c.waiting + c.playing;
+  const label = visitor ? `Play ${q.label} Game${count > 0 ? ` (${count})` : ""}` : `Play ${q.label} Game (${count})`;
   return (
     <div className="queue-slot">
     <section className="panel hero" data-queue={q.id}>
@@ -269,6 +272,8 @@ function QueuePanel({ q, s }: { q: QueueDef; s: PlayState }) {
           <button className="big" disabled={busy} onClick={gated(() => void run("POST", "/api/play/queue", { queue: q.id }))}>{label}</button>
           {error && <p className="error small">{error}</p>}
         </>
+      ) : visitor ? (
+        <button className="big secondary signin-btn" onClick={gated(() => undefined)}>Sign in to play</button>
       ) : q.open ? (
         <PlayButton spec={{ kind: league ? "league" : "queue", queue: q }} className="big">{label}</PlayButton>
       ) : (
@@ -307,9 +312,19 @@ function QueueAlertCheck({ queueId }: { queueId: string }) {
 
 /** Play vs AI: a single big button, above the custom games. A visitor gets the deck picker, which needs no account. */
 function VsAi({ signedIn }: { signedIn: boolean }) {
-  if (!signedIn) return <Link className="button big vs-ai-btn" href="/play/tumblebot">Play vs TumbleBot</Link>;
   return (
-    <PlayButton spec={{ kind: "ai" }} className="big vs-ai-btn">Play vs TumbleBot</PlayButton>
+    <PlayButton spec={{ kind: "ai" }} className="big vs-ai-btn"><BotFace size={24} />Play vs TumbleBot</PlayButton>
+  );
+}
+
+/** What a visitor sees first: TumbleBot, with no account needed. */
+function VisitorHero() {
+  return (
+    <section className="visitor-hero">
+      <span className="visitor-hero-icon"><BotFace size={38} /></span>
+      <div><h2>Play TumbleBot</h2><p>No account needed. Pick a deck and your game starts right away.</p></div>
+      <Link className="button big" href="/play/tumblebot">Pick a deck</Link>
+    </section>
   );
 }
 
@@ -317,6 +332,7 @@ function CustomGames({ s }: { s: PlayState }) {
   const me = s.me?.id;
   const mine = s.games.filter((g) => g.hostId === me && !g.invitedId);
   const open = s.games.filter((g) => !g.invitedId && g.hostId !== me);
+  if (!s.me && !open.length) return null;
   return (
     <section className="panel custom">
       <div className="panel-head">
@@ -344,33 +360,37 @@ function CustomGames({ s }: { s: PlayState }) {
 }
 
 function Tournaments({ s, signedIn }: { s: PlayState; signedIn: boolean }) {
+  const gated = useGated();
+  const list = signedIn ? s.tournaments : s.tournaments.filter((t) => t.status !== "cancelled");
+  if (!signedIn && !list.length) return null;
   return (
-    <section className="panel">
+    <section className="panel trn-panel">
       <div className="panel-head">
         <h2>Tournaments</h2>
         <Link className="small" href="/tournaments">Tournament History</Link>
       </div>
-      {s.tournaments.map((t) => (
+      {list.map((t) => (
         <div key={t.id} className="game">
           <div>
             <Link href={`/tournaments/${t.id}`}><b>{t.name}</b></Link>
             <div className="small muted">
               {t.status === "running" ? "In progress" : t.status === "waiting" ? "Waiting for players" : <LocalTime iso={t.startsAt} />}</div>
             <div className="small muted">
-              {STRUCTURE_LABELS[t.structure] ?? t.structure} · {t.players} {t.players === 1 ? "player" : "players"}
+              {STRUCTURE_LABELS[t.structure] ?? t.structure}{(signedIn || t.players > 0) && <> · {t.players} {t.players === 1 ? "player" : "players"}</>}
               {t.me?.registered && " · you're in"}
             </div>
           </div>
-          <TournamentButton id={t.id} status={t.status} startsAt={t.startsAt} me={t.me} signedIn={signedIn} />
+          {signedIn ? <TournamentButton id={t.id} status={t.status} startsAt={t.startsAt} me={t.me} signedIn={signedIn} /> : t.status === "upcoming" && Date.parse(t.startsAt) > Date.now() ? <button className="secondary signin-btn" onClick={gated(() => undefined)}>Sign in to register</button> : null}
         </div>
       ))}
-      {!s.tournaments.length && <p className="muted small">No tournaments scheduled yet.</p>}
+      {!list.length && <p className="muted small">No tournaments scheduled yet.</p>}
     </section>
   );
 }
 
 function Online({ s }: { s: PlayState }) {
   const others = s.online.filter((u) => u.id !== s.me?.id);
+  if (!s.me && !others.length) return null;
   return (
     <section className="panel online">
       <h2>Online now <span className="muted">{s.online.length}</span></h2>
@@ -386,6 +406,7 @@ function Online({ s }: { s: PlayState }) {
 }
 
 function LiveGames({ s }: { s: PlayState }) {
+  if (!s.me && !s.live.length) return null;
   return (
     <section className="panel online">
       <h2>Watch <span className="muted">{s.live.length}</span></h2>
@@ -407,18 +428,20 @@ function Menu({ initial, signedIn }: { initial: PlayState; signedIn: boolean }) 
     <div className="play-page">
       <div className="play-head">
         <h1>Play TumbledMTG</h1>
-        <span className="muted small">{s.online.length} online · {s.playing} {s.playing === 1 ? "game" : "games"} in progress</span>
+        <span className="muted small">{s.me ? `${s.online.length} online · ${s.playing} ${s.playing === 1 ? "game" : "games"} in progress` : [s.online.length > 0 && `${s.online.length} online`, s.playing > 0 && `${s.playing} ${s.playing === 1 ? "game" : "games"} in progress`].filter(Boolean).join(" · ")}</span>
         <span className="spacer" />
         {s.me?.username && <Link className="small" href={`/players/${s.me.username}`}>Your History</Link>}
       </div>
       {s.maintenance && <div className="maintenance-banner" role="alert"><b>Update in Progress</b><span>{s.maintenance}</span></div>}
+      <div className="phone-warning" role="note"><span aria-hidden>📱</span><span><b>Playing on a phone doesn&apos;t work well yet.</b> You can still browse, sign up for tournaments and check results here. For a game, use a computer.</span></div>
       <Notices s={s} />
       <div className="play-grid">
         <div className="col main">
+          {!s.me && <VisitorHero />}
           <div className="queues">{QUEUES.map((q) => <QueuePanel key={q.id} q={q} s={s} />)}</div>
           <Tournaments s={s} signedIn={Boolean(s.me)} />
         </div>
-        <div className="col side"><VsAi signedIn={signedIn} /><CustomGames s={s} /><Online s={s} /><LiveGames s={s} /></div>
+        <div className="col side">{s.me && <VsAi signedIn={signedIn} />}<CustomGames s={s} /><Online s={s} /><LiveGames s={s} /></div>
       </div>
     </div>
   );

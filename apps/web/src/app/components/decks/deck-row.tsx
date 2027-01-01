@@ -12,7 +12,7 @@ export function DeckRow({ id, name, owner, result, date, stars, colors, art, chi
   name: string;
   /** Whoever the deck is credited to: the pilot of a list an event published, the author of one published by hand. */
   owner: string;
-  /** What the deck did, shown before the name of whoever played it. */
+  /** What the deck did, shown after the name of whoever played it. */
   result?: string;
   /** The date shown after the name, already formatted. */
   date?: string;
@@ -34,8 +34,8 @@ export function DeckRow({ id, name, owner, result, date, stars, colors, art, chi
           {stars > 0 && <span className="deck-row-stars" title={`${stars} ${stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(stars, 5))}</span>}
         </div>
         <div className="deck-row-by">
-          {result && <><span className="deck-row-result">{result}</span><span aria-hidden>·</span></>}
           <span>{owner}</span>
+          {result && <><span aria-hidden>·</span><span className="deck-row-result">{result}</span></>}
           {date && <span>{date}</span>}
         </div>
       </div>

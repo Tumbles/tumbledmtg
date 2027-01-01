@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { getFormat } from "@tbld/rules";
 import { Bracket, DoubleBracket } from "../../components/tournaments/bracket";
 import { AutoRefresh } from "../../components/tournaments/auto-refresh";
-import { LocalTime } from "../../components/tournaments/local-time";
+import { LocalDateTile, LocalTime } from "../../components/tournaments/local-time";
 import { CancelTournament, RemovePlayer, SetResult, SetStars } from "../../components/tournaments/organiser-tools";
 import { EditTournament } from "../../components/tournaments/tournament-forms";
 import { DeckStacks } from "../../components/decks/stacks";
@@ -83,6 +83,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
   const live = ["upcoming", "waiting", "running"].includes(t.status);
   const active = v.players.filter((p) => !p.removed);
   const finished = t.status === "finished";
+  const before = !legacy && (t.status === "upcoming" || t.status === "waiting");
   const stageFirst = (stage: string) => v.rounds.find((r) => r.stage === stage)?.roundNo ?? 1;
   const bracketTotal = () => v.bracketRounds;
   const isFinalRound = (r: { stage: string; roundNo: number }) => r.roundNo - stageFirst(r.stage) + 1 === bracketTotal();
@@ -94,11 +95,14 @@ export default async function TournamentPage({ params }: { params: Params }) {
     <>
       {live && <AutoRefresh />}
       <p className="small"><Link href="/tournaments">← Tournaments</Link></p>
+      <div className={before ? "trn-hero" : undefined}>
+      {before && <LocalDateTile iso={t.startsAt.toISOString()} />}
+      <div className="trn-hero-main">
       <h1>{t.name}</h1>
       <div className="trn-chips">
         <span className="chip"><b>{legacy ? "Challonge" : STRUCTURE_LABELS[t.structure] ?? t.structure}{!legacy && t.structure === "swiss" && t.topCut ? ` with a top ${t.topCut}` : ""}</b>{legacy && t.legacy?.type ? ` (${t.legacy.type})` : ""}</span>
         {!legacy && <span className="chip">Best of 3{t.structure === "double_elim" ? " (Grand Final best of 5)" : ""}</span>}
-        <span className="chip"><LocalTime iso={t.startsAt.toISOString()} long /></span>
+        {!before && <span className="chip"><LocalTime iso={t.startsAt.toISOString()} long /></span>}
         {active.length > 0 && <span className="chip"><b>{active.length}</b> {active.length === 1 ? "player" : "players"}</span>}
         <span className={`chip ${finished ? "go" : ""}`}>{STATUS_LABELS[t.status]}</span>
         {t.kind === "weekly" && <span className="chip">weekly</span>}
@@ -111,6 +115,8 @@ export default async function TournamentPage({ params }: { params: Params }) {
         me={v.me ? { ...v.me, registered: v.me.registered } : null} legacy={legacy}
         missing={active.filter((p) => !p.checkedIn).length} checked={active.filter((p) => p.checkedIn).length} votes={active.filter((p) => p.voted).length}
       />
+      </div>
+      </div>
       {v.organiser && !legacy && live && (
         <p className="organiser-bar">
           {t.status === "upcoming" && <EditTournament id={t.id} weekly={t.kind === "weekly"} initial={{ name: t.name, description: t.description, structure: t.structure, seeding: t.seeding, topCut: t.topCut, swissRounds: t.swissRounds, startsAt: t.startsAt.toISOString(), botMin: t.botMin, botFill: t.botFill }} />}

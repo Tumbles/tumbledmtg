@@ -1,6 +1,6 @@
 "use client";
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { COLOR_MODES, COLOURS, sortOptions, STATS, tagState, traitSort, type Bounds, type Filters, type Range, type SortKey } from "@/lib/card-filters";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { COLOR_MODES, COLOURS, sortOptions, STATS, tagState, traitSort, type Bounds, type Filters, type Range, type SideScores, type SortKey, type SortScores } from "@/lib/card-filters";
 import { Mana } from "./mana";
 import type { TraitScores } from "@/lib/traits/list";
 
@@ -65,18 +65,27 @@ export function TextButton({ onClick }: { onClick: () => void }) {
 }
 
 let traitScoresLoad: Promise<TraitScores | null> | null = null;
-/** The trait scores, fetched once the first time a trait sort is chosen; null until they arrive. */
-export function useTraitScores(sort: SortKey): TraitScores | null {
-  const [scores, setScores] = useState<TraitScores | null>(null);
-  const wanted = traitSort(sort) !== null;
+const getJson = <T,>(url: string): Promise<T | null> => fetch(url).then((r) => (r.ok ? (r.json() as Promise<T>) : null)).catch(() => null);
+/** The scores the chosen sort needs, fetched when it is chosen (trait scores only once); empty until they arrive. */
+export function useSortScores(sort: SortKey): SortScores {
+  const [traits, setTraits] = useState<TraitScores | null>(null);
+  const [side, setSide] = useState<SideScores | null>(null);
+  const wantsTraits = traitSort(sort) !== null;
+  const wantsSide = sort === "side";
   useEffect(() => {
-    if (!wanted) return;
+    if (!wantsTraits) return;
     let live = true;
-    traitScoresLoad ??= fetch("/api/trait-scores").then((r) => (r.ok ? (r.json() as Promise<TraitScores>) : null)).catch(() => null);
-    traitScoresLoad.then((s) => { if (live && s) setScores(s); else if (!s) traitScoresLoad = null; });
+    traitScoresLoad ??= getJson<TraitScores>("/api/trait-scores");
+    traitScoresLoad.then((s) => { if (live && s) setTraits(s); else if (!s) traitScoresLoad = null; });
     return () => { live = false; };
-  }, [wanted]);
-  return scores;
+  }, [wantsTraits]);
+  useEffect(() => {
+    if (!wantsSide) return;
+    let live = true;
+    getJson<SideScores>("/api/side-scores").then((s) => { if (live && s) setSide(s); });
+    return () => { live = false; };
+  }, [wantsSide]);
+  return useMemo(() => ({ traits, side }), [traits, side]);
 }
 
 /** The sort drop-down, shared by the card search and both deckbuilders. */

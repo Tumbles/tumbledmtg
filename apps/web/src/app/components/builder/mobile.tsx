@@ -14,7 +14,7 @@ import {
   type BuilderProps, type Meta,
 } from "./builder";
 import { poolQuery, realBackSha } from "./lists";
-import { ColourFilter, SortMenu, StatsFilter, useTraitScores, TagList, TypeFilter } from "../card-filters";
+import { ColourFilter, SortMenu, StatsFilter, useSortScores, TagList, TypeFilter } from "../card-filters";
 import { filtersActive, NO_FILTERS, orderedTags, sortCards, statBounds, statsActive, typeOptions, withTag, type Filters, type SortKey } from "@/lib/card-filters";
 import { addLocalAutosave, localAutosaves, newLocalId, putLocalDeck, removeLocalDeck, switchBuilder } from "./local";
 import "./builder.css";
@@ -80,14 +80,14 @@ export default function MobileBuilder(props: BuilderProps) {
   const dq = useDeferredValue(q);
   const also = poolQuery(f);
   const [sort, setSort] = useState<SortKey>("normal");
-  const traitScores = useTraitScores(sort);
+  const sortScores = useSortScores(sort);
   const result = useMemo(() => {
     if (!pool) return null;
     const r = search(pool.index, dq, also);
-    return { ...r, cards: sortCards(r.cards, sort, traitScores) };
-  }, [pool, dq, also, sort, traitScores]);
+    return { ...r, cards: sortCards(r.cards, sort, sortScores) };
+  }, [pool, dq, also, sort, sortScores]);
   const [limit, setLimit] = useState(100);
-  useEffect(() => setLimit(100), [dq, also, sort, traitScores]);
+  useEffect(() => setLimit(100), [dq, also, sort, sortScores]);
   const types = useMemo(() => typeOptions((pool?.cards ?? []).filter((c) => c.status === "implemented")), [pool]);
   const [statsOpen, setStatsOpen] = useState(false);
   const bounds = useMemo(() => statBounds(pool?.cards ?? []), [pool]);

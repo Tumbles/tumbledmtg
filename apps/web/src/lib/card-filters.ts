@@ -15,24 +15,34 @@ export type StatKey = (typeof STATS)[number]["key"];
 
 /** How results are ordered: "normal" is the search's own order; the rest go from highest to lowest. */
 export const SORTS = [
+  { key: "side", label: "Sideboard Card" },
   { key: "mv", label: "Mana value" },
   { key: "pow", label: "Power" },
   { key: "tou", label: "Toughness" },
 ] as const;
 /** "trait:<id>" sorts by that trait's score: what the card adds in the main deck and the sideboard together. */
 export type SortKey = "normal" | (typeof SORTS)[number]["key"] | `trait:${string}`;
-/** Every option of the sort menu after "normal": the stats, then the traits: Aggro, the other core traits, then the non-core ones. */
+/** Every option of the sort menu after "normal": the sideboard score, the stats, then the traits: Aggro, the other core traits, then the non-core ones. */
 export const sortOptions = (): { key: SortKey; label: string }[] => [...SORTS, ...[...TRAITS].sort((a, b) => Number(!!b.color) - Number(!!a.color) || Number(b.id === "aggro") - Number(a.id === "aggro")).map((t) => ({ key: `trait:${t.id}` as const, label: `${t.name} score` }))];
 export const sortFromParam = (v: string | string[] | undefined): SortKey => sortOptions().find((o) => o.key === v)?.key ?? "normal";
 export const traitSort = (sort: SortKey): string | null => (sort.startsWith("trait:") && isTrait(sort.slice(6)) ? sort.slice(6) : null);
 
+/** Sideboard scores by lower-case card name (lib/side-scores.ts). */
+export type SideScores = Record<string, number>;
+/** What the sorts by score need, loaded from the server. */
+export interface SortScores {
+  traits?: TraitScores | null;
+  side?: SideScores | null;
+}
+
 /** The cards highest to lowest by the sort; cards without a value for it (lands by power) follow in their original order. "normal" returns the list as it is. */
-export function sortCards<T extends SiteCard>(cards: readonly T[], sort: SortKey, scores: TraitScores | null = null): readonly T[] {
+export function sortCards<T extends SiteCard>(cards: readonly T[], sort: SortKey, { traits, side }: SortScores = {}): readonly T[] {
   if (sort === "normal") return cards;
   const trait = traitSort(sort);
-  if (trait !== null && !scores) return cards;
+  if ((trait !== null && !traits) || (sort === "side" && !side)) return cards;
   const value = (c: T): number | null => {
-    if (trait !== null) return cardTrait(scores!, trait, c.name) || null;
+    if (trait !== null) return cardTrait(traits!, trait, c.name) || null;
+    if (sort === "side") return side![c.name.toLowerCase()] ?? null;
     return indexCard(c)[sort as StatKey];
   };
   const rows = cards.map((card) => ({ card, v: value(card) }));

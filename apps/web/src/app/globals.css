@@ -463,7 +463,7 @@ button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%
 .tl-up-text > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-year { margin: 26px 0 8px; font-size: 1.05rem; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .tl-rows { display: grid; gap: 6px; }
-.tl-row { position: relative; display: grid; grid-template-columns: minmax(0, 1.5fr) 90px minmax(0, 1.3fr) 130px; gap: 12px; align-items: center; padding: 10px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; min-height: 56px; }
+.tl-row { position: relative; display: grid; grid-template-columns: minmax(0, 1.4fr) 90px minmax(0, 1.2fr) 215px; gap: 12px; align-items: center; padding: 10px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; min-height: 56px; }
 .tl-row > * { position: relative; z-index: 2; }
 .tl-name { font-weight: 600; }
 .tl-players { font-size: 14px; }
@@ -471,7 +471,7 @@ button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%
 .tl-who { display: inline-flex; align-items: center; min-width: 0; }
 .tl-who .player-link { display: inline-flex; align-items: center; gap: 8px; line-height: 1.2; }
 .tl-winner .stars { display: inline-flex; align-items: center; line-height: 1; color: #e6c35c; letter-spacing: 1px; white-space: nowrap; }
-.tl-date { text-align: right; font-size: 14px; text-shadow: 0 1px 4px #000; }
+.tl-date { text-align: right; font-size: 14px; white-space: nowrap; text-shadow: 0 1px 4px #000; }
 .tl-art { position: absolute !important; right: 0; top: 0; bottom: 0; width: 38%; z-index: 1 !important; -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); mask-image: linear-gradient(90deg, transparent, #000 85%); opacity: .7; pointer-events: none; }
 .tl-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; }
 .tl-cancelled { margin-top: 22px; }

@@ -474,7 +474,9 @@ button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%
 .tl-winner .stars { display: inline-flex; align-items: center; line-height: 1; color: #e6c35c; letter-spacing: 1px; white-space: nowrap; }
 .tl-date { text-align: right; font-size: 14px; white-space: nowrap; text-shadow: 0 1px 4px #000; }
 .tl-art { position: absolute !important; right: 0; top: 0; bottom: 0; width: 38%; z-index: 1 !important; -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); mask-image: linear-gradient(90deg, transparent, #000 85%); opacity: .7; transition: opacity .15s; }
-.tl-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; }
+/* Which slice of the art shows, measured from the top (faces and subjects are usually in the upper third): the one value for desktop and phone */
+.tl-art { --tl-art-y: 30%; }
+.tl-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% var(--tl-art-y); display: block; }
 .tl-art:hover, .tl-art:focus-visible { opacity: 1; }
 .tl-art:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* The date, player count and the space around the winner let a click through to the art link; the name and the winner stay links of their own */

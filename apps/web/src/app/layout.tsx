@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { AdminNavLink } from "./components/admin-nav-link";
 import { BugReportButton } from "./components/bug-report-button";
 import { LocalDeckOffer } from "./components/decks/local-decks";
 import { PlayNotice } from "./components/play/play-notice";
 import { UserMenu } from "./components/user-menu";
+import { getDb } from "@/db";
+import { currentUser } from "@/lib/session";
+import { isAdmin } from "@/lib/tournaments";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -12,6 +16,18 @@ export const metadata: Metadata = {
   title: { default: "TumbledMTG", template: "%s · TumbledMTG" },
   description: "TumbledMTG: a custom Magic: The Gathering set and format.",
 };
+
+/** The header's Admin tab, last among the tabs: decided here on the server, so nobody else ever receives it. */
+async function AdminTab() {
+  const me = await currentUser();
+  if (!me || !(await isAdmin(getDb(), me.id).catch(() => false))) return null;
+  return (
+    <>
+      <span className="nav-sep" aria-hidden />
+      <AdminNavLink />
+    </>
+  );
+}
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -28,7 +44,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             <Link href="/play">Play Online</Link>
             <Link href="/build">Deckbuilder</Link>
             <span className="nav-sep" aria-hidden />
-            <Link href="/rules/standard">Info/Rules</Link>            </div>
+            <Link href="/rules/standard">Info/Rules</Link>
+            <AdminTab />
+            </div>
             <span className="spacer" />
             <UserMenu />
           </nav>

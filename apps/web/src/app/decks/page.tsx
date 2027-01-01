@@ -68,8 +68,8 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <div className="deck-head">
-        <h1>Decks</h1>
+      <h1 className="sr-only">Decks</h1>
+      <div className="decks-top">
         <Link className="button" href="/build">New deck</Link>
         <LocalDecks />
       </div>

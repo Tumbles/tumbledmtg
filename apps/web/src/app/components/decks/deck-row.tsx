@@ -29,6 +29,7 @@ export function DeckRow({ id, name, owner, origin, result, date, stars, colors, 
     <div className="deck-row">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {art && <img className="deck-row-art" src={art} alt="" loading="lazy" decoding="async" />}
+      <div className="deck-row-main">
       <span className="deck-row-lead">
         <span className="deck-row-bar"><ColorBar shares={colors} /></span>
         <span className="deck-row-stars" title={stars > 0 ? `${stars} ${stars === 1 ? "star" : "stars"}` : undefined}>{stars > 0 ? "★".repeat(Math.min(stars, 5)) : ""}</span>
@@ -43,6 +44,7 @@ export function DeckRow({ id, name, owner, origin, result, date, stars, colors, 
           {origin && <span className="deck-row-origin">{origin}</span>}
           {date && <span>{date}</span>}
         </div>
+      </div>
       </div>
       <div className="deck-row-action">{children}</div>
     </div>

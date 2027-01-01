@@ -17,9 +17,9 @@ export function MatchActions({ id, player, status, source }: { id: string; playe
     router.refresh();
   }, [s, router]);
   if (!active) return null;
-  if (!player) return spectatable(source) ? <p className="deck-head"><a className="button" href={`/matches/${id}/watch`}>Watch</a></p> : null;
+  if (!player) return spectatable(source) ? <p className="match-actions"><a className="button" href={`/matches/${id}/watch`}>Watch</a></p> : null;
   return (
-    <p className="deck-head">
+    <p className="match-actions">
       <a className="button" href={`/matches/${id}/play`}>Go to match</a>
       {status === "starting" && (source === "custom" || source === "ai") && (
         <button className="secondary" onClick={async () => {

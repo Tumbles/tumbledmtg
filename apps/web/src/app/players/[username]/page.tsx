@@ -66,17 +66,21 @@ export default async function PlayerPage({ params, searchParams }: { params: Par
   return (
     <>
       <div className="profile-head"><Avatar username={u.username} size={72} /><h1>{u.name}</h1></div>
-      <p className="muted">Joined {fmt(u.createdAt)}</p>
       {me?.id !== u.id && (
         <PlayShell signedIn={Boolean(me)} discord={Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET)} next={`/players/${u.username}`}>
           <PlayButton spec={{ kind: "challenge", username: u.username!, name: u.name }}>Challenge</PlayButton>
         </PlayShell>
       )}
-      <p><Link href={`/players/${u.username}/matches`} className="button">Match history</Link></p>
+      <div className="pf-top">
       <div className="pf-stats">
         <div className="pf-stat"><b>{elo ?? "Unranked"}</b><span>Elo</span></div>
         <div className="pf-stat"><b><span className="stars">★</span> {stars}</b><span>Stars</span></div>
         <div className="pf-stat"><b>🏆 {trophies}</b><span>League trophies</span></div>
+      </div>
+      <div className="pf-side">
+        <span className="muted">Joined {fmt(u.createdAt)}</span>
+        <Link href={`/players/${u.username}/matches`} className="button secondary">Match history</Link>
+      </div>
       </div>
       <h2>Decks</h2>
       <nav className="deck-tabs" aria-label="Decks shown">

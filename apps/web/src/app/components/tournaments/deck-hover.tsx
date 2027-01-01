@@ -59,7 +59,8 @@ export function DeckHover({ cards, className, style, children }: { cards: StackC
     const vh = window.innerHeight;
     const top = rr.bottom + 4;
     const s = arrange(cards.length, list.width - 2 - PAD * 2, vh - top - 8);
-    const need = top + s.h - vh + 16 - (document.documentElement.scrollHeight - window.scrollY - rr.bottom);
+    // how far the page must still scroll for the popup to be whole in the window, less how far it can scroll now
+    const need = top + s.h + 8 - vh - (document.documentElement.scrollHeight - vh - window.scrollY);
     if (need > 0) ensureSpace(need);
     p.style.left = `${list.left}px`;
     p.style.width = `${list.width}px`;

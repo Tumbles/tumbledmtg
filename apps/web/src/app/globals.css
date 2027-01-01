@@ -583,7 +583,9 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 .version-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 12px; }
 .version-card { display: grid; gap: 4px; align-content: start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 .version-card img { width: 100%; height: auto; border-radius: 8px; }
-.pf-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0 6px; }
+.pf-top { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px 24px; margin: 12px 0 6px; }
+.pf-stats { display: flex; flex-wrap: wrap; gap: 12px; }
+.pf-side { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 10px; }
 .pf-stat { display: grid; gap: 2px; min-width: 130px; padding: 12px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
 .pf-stat b { font-size: 1.6rem; line-height: 1.2; }
 .pf-stat span { color: var(--muted); font-size: 14px; }
@@ -616,7 +618,7 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 .pf-medal.p1 { background: #e6c35c; color: #241c00; }
 .pf-medal.p2 { background: #c5ccd6; color: #1b1f25; }
 .pf-medal.pn { background: #2a2a2a; color: var(--text); border: 1px solid var(--line); }
-@media (max-width: 640px) { .pf-row { padding: 8px 12px; gap: 10px; } .pf-row-art { width: 26%; } .pf-stat { flex: 1 1 100px; min-width: 0; padding: 10px 12px; } .pf-stat b { font-size: 1.2rem; } .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .pf-stats { flex: 1 1 100%; } .pf-side { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px 14px; } .pf-row { padding: 8px 12px; gap: 10px; } .pf-row-art { width: 26%; } .pf-stat { flex: 1 1 100px; min-width: 0; padding: 10px 12px; } .pf-stat b { font-size: 1.2rem; } .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .standings { width: 100%; }
 .standings th, .standings td { padding: 10px 14px; }
 .standings tr.first td { background: #2a2414; }

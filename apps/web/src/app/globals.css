@@ -705,3 +705,4 @@ button.signin-btn { background: #262b26; color: var(--accent); border: 1px solid
 .deck-row.compact .deck-row-title { flex: 0 1 auto; min-width: 0; font-weight: 600; font-size: 15px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deck-row.compact .deck-row-stars { flex: none; font-size: 11px; letter-spacing: 0; line-height: 1; overflow: visible; }
 .deck-row.compact .deck-row-credit { flex: 0 20 auto; min-width: 3.5em; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .deck-row-by { gap: 0 8px; font-size: 13px; } .deck-row-action button.tb-btn { min-width: 0; padding: 8px 14px; } .deck-row-action .tb-start { max-width: 90px; } }

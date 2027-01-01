@@ -14,6 +14,7 @@ import { getDb } from "@/db";
 import { cardPictureUrl, findCard, getPool } from "@/lib/cards";
 import { artUrl } from "@/lib/art";
 import { PLAY_FORMATS } from "@/lib/play-config";
+import { PoolCardList } from "../../components/decks/pool-card-list";
 import { PoolWarnClose } from "@/app/components/decks/pool-warn-close";
 import { KeystoneButton } from "../../components/decks/keystone-button";
 import { TumbleBotButton } from "../../components/decks/tumblebot-button";
@@ -134,13 +135,13 @@ export default async function DeckPage({ params, searchParams }: { params: Param
             {oldCards.size > 0 && (
               <details className="chip pool-warn old">
                 <summary title={`${oldCards.size} ${oldCards.size === 1 ? "card is an old version" : "cards are old versions"}`}>⚠ {oldCards.size} old {oldCards.size === 1 ? "version" : "versions"}</summary>
-                <div>{[...oldCards].join(", ")}</div>
+                <div><PoolCardList names={[...oldCards]} /></div>
               </details>
             )}
             {missing.length > 0 && (
               <details className="chip pool-warn">
                 <summary title={`${missing.length} ${missing.length === 1 ? "card" : "cards"} not in the current pool`}>⚠ {missing.length} not in pool</summary>
-                <div>{missing.join(", ")}</div>
+                <div><PoolCardList names={missing} /></div>
               </details>
             )}
           </div>
@@ -148,10 +149,10 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         <PoolWarnClose />
         <div className="deck-actions">
           {/* One fixed order for every deck: the buttons everybody sees first, then the ones only some people see */}
-          {playable?.legal && playable.playableOnline && <TumbleBotButton deckId={d.id} label="Try this deck vs TumbleBot" />}
+          {playable?.legal && playable.playableOnline && <TumbleBotButton deckId={d.id} label="Try this deck vs TumbleBot" className="secondary" />}
           <Link className="button secondary" href={`/build?from=${d.id}`}>Edit a Copy</Link>
-          <AnalysisButton entries={mainCards} side={cardsIn("side")} backCosts={backCosts} />
           <CopyButton plain={exportDeckText(d.list, format, findCard, "plain")} />
+          <AnalysisButton entries={mainCards} side={cardsIn("side")} backCosts={backCosts} />
           {me?.id === d.ownerId && !d.published && <Link className="button" href={`/decks/${d.id}/edit`}>Edit</Link>}
           {me?.id === d.ownerId && !d.published && d.current && <PublishDeckButton id={d.id} />}
           {me?.id === d.ownerId && !d.published && <DeleteDeckButton id={d.id} />}

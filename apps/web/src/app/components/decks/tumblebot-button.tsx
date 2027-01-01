@@ -2,7 +2,7 @@
 import { useState } from "react";
 
 /** Starts a TumbleBot game with this deck at once, signed in or not, and opens the game. */
-export function TumbleBotButton({ deckId, label }: { deckId: string; label: string }) {
+export function TumbleBotButton({ deckId, label, className = "tb-btn" }: { deckId: string; label: string; className?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; current?: string } | null>(null);
   const start = async () => {
@@ -20,7 +20,7 @@ export function TumbleBotButton({ deckId, label }: { deckId: string; label: stri
   };
   return (
     <span className="tb-start">
-      <button type="button" className="tb-btn" disabled={busy} onClick={() => void start()}>{busy ? "Starting…" : label}</button>
+      <button type="button" className={className} disabled={busy} onClick={() => void start()}>{busy ? "Starting…" : label}</button>
       {error && <span className="error small" role="alert">{error.text}{error.current && <> <a href={`/matches/${error.current}/play`}>Go to match</a></>}</span>}
     </span>
   );

@@ -13,7 +13,10 @@ export function UserMenu() {
   const needsUsername = Boolean(user && !user.username);
 
   useEffect(() => {
-    if (needsUsername && path !== "/onboarding") router.replace("/onboarding");
+    if (needsUsername && path !== "/onboarding") {
+      const asked = path + window.location.search;
+      router.replace(asked === "/" ? "/onboarding" : `/onboarding?next=${encodeURIComponent(asked)}`);
+    }
   }, [needsUsername, path, router]);
 
   if (isPending) return null;

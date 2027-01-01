@@ -628,3 +628,18 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 @media (max-width: 700px) { .visitor-hero { grid-template-columns: 48px minmax(0, 1fr); gap: 12px; padding: 16px; } .visitor-hero-icon { width: 48px; height: 48px; } .visitor-hero-icon svg { width: 28px; height: 28px; } .visitor-hero .button.big { grid-column: 1 / -1; width: 100%; } }
 button.signin-btn { background: #262b26; color: var(--accent); border: 1px solid #465945; }
 .trn-panel .game button.signin-btn { white-space: nowrap; }
+
+/* Sign in, sign up and the sign-in popup */
+.auth-panel { max-width: 440px; margin: 24px auto; padding: 8px 28px 24px; border: 1px solid #465945; border-radius: 16px; background: linear-gradient(165deg, #2b352b, #1c1c1c 45%); }
+.modal.auth-modal { border-color: #465945; border-radius: 16px; background: linear-gradient(165deg, #2b352b, #1c1c1c 45%); }
+.auth h1 { text-align: center; font-size: 24px; }
+.modal .auth h1 { padding: 0 24px; }
+.auth form.stack { max-width: none; }
+.auth .discord-btn { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.auth .discord-or { margin: 14px 0; }
+.auth form.stack .button { text-align: center; }
+.button.outline, button.outline { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+.button.ghost { background: transparent; color: var(--text); border: 1px solid #555; }
+.button.outline:hover, .button.ghost:hover { text-decoration: none; }
+.auth-forgot { text-align: center; margin: 14px 0 0; }
+.auth-continue { display: block; text-align: center; margin-top: 16px; }

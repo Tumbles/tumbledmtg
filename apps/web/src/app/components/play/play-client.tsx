@@ -83,9 +83,9 @@ export function SignInGate({ signedIn, discord, next, children }: { signedIn: bo
       {children}
       {open && (
         <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-          <div className="modal" role="dialog" aria-label="Sign in to play">
+          <div className="modal auth-modal" role="dialog" aria-label="Sign in to play">
             <button className="icon close" aria-label="Close" onClick={() => setOpen(false)}>×</button>
-            <SignInForm discord={discord} featureDiscord next={next} title="Sign in to play" onDone={() => window.location.reload()} />
+            <SignInForm discord={discord} popup next={next} title="Sign in to play" onDone={() => window.location.reload()} />
           </div>
         </div>
       )}

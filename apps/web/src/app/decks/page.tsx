@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FORMATS, getFormat } from "@tbld/rules";
 import { searchDecks } from "@tbld/search";
+import { ColorBar } from "../components/decks/color-bar";
 import { CollapsibleSection } from "../components/decks/collapsible-section";
 import { LocalDecks } from "../components/decks/local-decks";
 import { getDb } from "@/db";
@@ -13,17 +14,9 @@ import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Decks" };
 
-const BAR_COLORS = ["W", "U", "B", "R", "G"] as const;
-
-/** The deck's colours as a bar: each colour's share of the deck's coloured cards. Lands are left out: the pool lists the colours a land makes, which would colour a deck of colourless cards. */
-function ColorBar({ entries }: { entries: DeckSummary["entries"] }) {
-  const shares = deckColors(entries, (n) => (isLandName(n) ? [] : findCard(n)?.colors));
-  const label = shares.some((x) => x > 0) ? BAR_COLORS.filter((_, i) => shares[i]! > 0).join("") : "Colourless";
-  return (
-    <span className="color-bar" role="img" aria-label={`Colours: ${label}`}>
-      {BAR_COLORS.map((c, i) => (shares[i]! > 0 ? <span key={c} style={{ flexGrow: shares[i], background: `var(--m-${c})` }} /> : null))}
-    </span>
-  );
+/** The deck's colour bar; lands are left out: the pool lists the colours a land makes, which would colour a deck of colourless cards. */
+function DeckColorBar({ entries }: { entries: DeckSummary["entries"] }) {
+  return <ColorBar shares={deckColors(entries, (n) => (isLandName(n) ? [] : findCard(n)?.colors))} />;
 }
 
 /** Columns: stars (only old decklists have any so far), colour bar, title, creator (blank on your own decks), format (blank for Standard), date, and an ✕ when the deck isn't legal. */
@@ -34,7 +27,7 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
         {decks.map((d) => (
           <tr key={d.id}>
             <td className="stars-cell">{d.stars > 0 ? <span title={`${d.stars} ${d.stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(d.stars, 4))}</span> : null}</td>
-            <td className="bar-cell"><ColorBar entries={d.entries} /></td>
+            <td className="bar-cell"><DeckColorBar entries={d.entries} /></td>
             <td><Link href={`/decks/${d.id}`}>{d.name}</Link></td>
             {showOwner ? <td className="muted">{d.owner}</td> : <td />}
             <td className="muted"></td>

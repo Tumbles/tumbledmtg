@@ -44,7 +44,7 @@ export default async function PickDeckPage() {
       )}
       <div className="deck-rows-list">
         {decks.map((d) => (
-          <DeckRow key={d.id} id={d.id} name={d.name} owner={d.owner} stars={d.stars} art={artUrl(arts.get(d.id), "row")}
+          <DeckRow key={d.id} id={d.id} name={d.name} owner={d.owner} date={d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })} stars={d.stars} art={artUrl(arts.get(d.id), "row")}
             colors={deckColors(d.entries, (n) => (isLandName(n) ? [] : findCard(n)?.colors))}>
             <TumbleBotButton deckId={d.id} label="Play" />
           </DeckRow>

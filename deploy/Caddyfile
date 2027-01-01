@@ -12,6 +12,13 @@ www.{$SITE_DOMAIN} {
 		file_server
 	}
 
+	# Large copies of a few card pictures (shown big on card pages), named by the hash of the normal picture they belong to.
+	handle_path /pictures-large/* {
+		root * /srv/pictures-large
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
 	# A site update replaces the web container, and for a moment nothing answers on web:3000.
 	# Keep retrying for a few seconds so visitors just wait, instead of getting an empty 502
 	# (no Content-Type, no body), which phone browsers offer as a file download.

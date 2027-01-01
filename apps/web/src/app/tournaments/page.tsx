@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PlayerLink } from "../components/avatar";
+import { artUrl } from "@/lib/art";
 import { loadDeckArts } from "../components/tournaments/deck-preview";
 import { LocalDateTile, LocalTime } from "../components/tournaments/local-time";
 import { getDb } from "@/db";
@@ -42,7 +43,7 @@ function Past({ r, art }: { r: ScheduleRow; art: string | null }) {
       </span>
       <span className="tl-date"><LocalTime iso={r.startsAt.toISOString()} long /></span>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {art && r.winnerDeckId && <Link className="tl-art" href={`/decks/${r.winnerDeckId}`} aria-label={r.winnerDeckName ? `Winning deck: ${r.winnerDeckName}` : "Winning deck"}><img src={`/art/${art}.jpg`} alt="" width={420} height={172} loading="lazy" decoding="async" /></Link>}
+      {art && r.winnerDeckId && <Link className="tl-art" href={`/decks/${r.winnerDeckId}`} aria-label={r.winnerDeckName ? `Winning deck: ${r.winnerDeckName}` : "Winning deck"}><img src={art} alt="" width={640} height={260} loading="lazy" decoding="async" /></Link>}
     </div>
   );
 }
@@ -72,7 +73,7 @@ export default async function TournamentsPage() {
       {done.length ? years.map((y) => (
         <section key={y}>
           <h3 className="tl-year">{y}</h3>
-          <div className="tl-rows">{done.filter((r) => r.startsAt.getUTCFullYear() === y).map((r) => <Past key={r.id} r={r} art={r.winnerDeckId ? arts.get(r.winnerDeckId) ?? null : null} />)}</div>
+          <div className="tl-rows">{done.filter((r) => r.startsAt.getUTCFullYear() === y).map((r) => <Past key={r.id} r={r} art={r.winnerDeckId ? artUrl(arts.get(r.winnerDeckId), "row") : null} />)}</div>
         </section>
       )) : <p className="muted">None yet.</p>}
       {cancelled.length > 0 && (

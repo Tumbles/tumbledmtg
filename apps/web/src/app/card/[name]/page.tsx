@@ -79,8 +79,8 @@ export default async function CardPage({ params }: { params: Params }) {
   return (
     <div className="card-page">
       <div>
-        <CardArt name={c.name} picture={c.picture} />
-        {c.backFace && <p><CardArt name={c.backFace.name} picture={c.backFace.picture} /></p>}
+        <CardArt name={c.name} picture={c.picture} big />
+        {c.backFace && <p><CardArt name={c.backFace.name} picture={c.backFace.picture} big /></p>}
         {c.tokens && c.tokens.length > 0 && (
           <>
             <h2>{c.tokens.length > 1 ? "Tokens" : "Token"}</h2>

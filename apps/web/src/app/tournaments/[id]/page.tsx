@@ -1,4 +1,5 @@
 import { PlayerLink, plainName } from "../../components/avatar";
+import { artUrl } from "@/lib/art";
 import type { Metadata } from "next";
 import type { CSSProperties } from "react";
 import Link from "next/link";
@@ -132,7 +133,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
             const pv = p.deck ? previews.get(p.deck.id) ?? null : null;
             const done = finished || legacy;
             return (
-              <DeckHover key={p.id} className={["trn-row", done && i === 0 && "win", pv?.art && "has-art"].filter(Boolean).join(" ")} style={pv?.art ? ({ "--art": `url("${pv.art}")` } as CSSProperties) : undefined}
+              <DeckHover key={p.id} className={["trn-row", done && i === 0 && "win", pv?.art && "has-art"].filter(Boolean).join(" ")} style={pv?.art ? ({ "--art": `url("${artUrl(pv.art, "row")}")` } as CSSProperties) : undefined}
                 preview={pv && pv.groups.length ? <DeckStacks groups={pv.groups} /> : null}>
                 {done ? <span className={`trn-place p${p.placeLow && p.placeLow <= 3 ? p.placeLow : 0}`}>{placeLabel(p.placeLow, p.placeHigh)}</span> : <span />}
                 <span className="trn-stars">

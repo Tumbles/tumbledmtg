@@ -12,6 +12,7 @@ import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
 import { cardPictureUrl, findCard, getPool } from "@/lib/cards";
+import { artUrl } from "@/lib/art";
 import { PoolWarnClose } from "@/app/components/decks/pool-warn-close";
 import { KeystoneButton } from "../../components/decks/keystone-button";
 import { loadDeckPreview, loadKeystoneChoices } from "../../components/tournaments/deck-preview";
@@ -55,7 +56,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   // The deck's keystone card: its art fades in from the right of the header
   const keystoneList = await listKeystone(getDb()).catch(() => []);
   const artPic = (await loadDeckPreview(d.id, me?.id ?? null, keystoneList).catch(() => null))?.art;
-  const artSha = artPic ? /([0-9a-f]{64})\.png$/.exec(artPic)?.[1] : undefined;
+  const artSrc = artUrl(artPic, "head");
   const keystoneAdmin = d.current && me && (await isAdmin(getDb(), me.id).catch(() => false));
   const keystoneChoices = keystoneAdmin ? await loadKeystoneChoices(d.id, me.id, keystoneList).catch(() => null) : null;
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
@@ -107,9 +108,9 @@ export default async function DeckPage({ params, searchParams }: { params: Param
 
   return (
     <>
-      <div className={artSha ? "deck-head has-art" : "deck-head"}>
+      <div className={artSrc ? "deck-head has-art" : "deck-head"}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {artSha && <span className="deck-head-art" aria-hidden="true"><img src={`/art/${artSha}.jpg?s=l`} alt="" width={960} height={680} decoding="async" /></span>}
+        {artSrc && <span className="deck-head-art" aria-hidden="true"><img src={artSrc} alt="" width={960} height={680} decoding="async" /></span>}
         <div className="deck-main">
           <div className="deck-title">
             <h1>{d.name}</h1>

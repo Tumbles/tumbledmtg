@@ -8,7 +8,7 @@ import { getDb } from "@/db";
 import { findCard, getPool, isLandName } from "@/lib/cards";
 import { deckColors } from "@/lib/deck-colors";
 import { listMyDecks, listPublicDecks, type DeckSummary } from "@/lib/decks";
-import { BotFace } from "../components/bot-face";
+import { BotFace, BotPickIcon } from "../components/bot-face";
 import { currentUser } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Decks" };
@@ -39,7 +39,7 @@ function DeckTable({ decks, showOwner }: { decks: DeckSummary[]; showOwner: bool
             {showOwner ? <td className="muted">{d.owner}</td> : <td />}
             <td className="muted"></td>
             <td className="muted">{d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</td>
-            <td className="legal-cell">{!d.legal ? <span className="error" title="Not legal in its format" aria-label="Not legal in its format">✕</span> : d.botPick ? <span className="bot-pick-icon" role="img" title="On TumbleBot's Choice list" aria-label="TumbleBot's Choice"><BotFace /></span> : null}</td>
+            <td className="legal-cell">{!d.legal ? <span className="error" title="Not legal in its format" aria-label="Not legal in its format">✕</span> : d.botPick ? <BotPickIcon /> : null}</td>
           </tr>
         ))}
       </tbody>

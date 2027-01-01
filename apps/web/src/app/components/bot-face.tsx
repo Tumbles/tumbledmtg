@@ -8,3 +8,8 @@ export function BotFace({ size = 18, className }: { size?: number; className?: s
     </svg>
   );
 }
+
+/** The symbol for a deck on TumbleBot's Choice list; its hover text is the same wherever it is shown. */
+export function BotPickIcon() {
+  return <span className="bot-pick-icon" role="img" title="On TumbleBot's Choice list" aria-label="TumbleBot's Choice"><BotFace /></span>;
+}

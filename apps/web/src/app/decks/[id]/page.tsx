@@ -7,6 +7,7 @@ import { AnalysisButton } from "../../components/decks/analysis-button";
 import { BotPickButton, CopyButton, DeleteDeckButton, PublishDeckButton } from "../../components/decks/deck-actions";
 import { DeckStacks, landsLast, realBack, sectionGroups } from "../../components/decks/stacks";
 import { DeckViewToggle } from "../../components/decks/view-toggle";
+import { BotPickIcon } from "../../components/bot-face";
 import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
@@ -100,6 +101,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         <div className="deck-main">
           <div className="deck-title">
             <h1>{d.name}</h1>
+            {d.botPick && <span className="chip bot-chip"><BotPickIcon /></span>}
             {d.stars > 0 && <span className="deck-stars" title={`${d.stars} ${d.stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(d.stars, 5))}</span>}
           </div>
           <div className="deck-details">

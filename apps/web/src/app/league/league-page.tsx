@@ -1,13 +1,25 @@
 import { PlayerLink } from "../components/avatar";
 import Link from "next/link";
+import { DeckRow } from "../components/decks/deck-row";
+import { loadDeckRowData } from "../components/decks/row-data";
 import { getDb } from "@/db";
 import { leagueMonth, leagueMonths, leagueView, monthLabel } from "@/lib/leagues";
 import { LEAGUE_RUN_MATCHES } from "@/lib/play-config";
 
-/** The standings of one month's league, and its runs. Decks show once a run has ended. */
-export async function LeaguePage({ month }: { month: string }) {
+/** The standings of one month's league, and its finished runs. Decks show once a run has ended. `sort` picks the column the standings are ordered by. */
+export async function LeaguePage({ month, sort }: { month: string; sort?: string }) {
   const db = getDb();
-  const [view, months] = await Promise.all([leagueView(db, month), leagueMonths(db)]);
+  const by = sort === "trophies" ? "trophies" : "points";
+  const [view, months] = await Promise.all([leagueView(db, month, Date.now(), by), leagueMonths(db)]);
+  const base = month === leagueMonth() ? "/league" : `/league/${month}`;
+  const finished = [...view.runs].reverse().filter((r) => r.status === "ended");
+  const running = view.runs.length - finished.length;
+  const data = await loadDeckRowData(finished.map((r) => r.deckId)).catch(() => new Map());
+  const head = (key: "trophies" | "points", label: string) => (
+    <th aria-sort={by === key ? "descending" : undefined}>
+      <Link href={key === "points" ? base : `${base}?sort=${key}`} replace scroll={false} className={`sort-link${by === key ? " on" : ""}`}>{label}{by === key ? " ▾" : ""}</Link>
+    </th>
+  );
   return (
     <>
       <div className="play-head">
@@ -19,41 +31,44 @@ export async function LeaguePage({ month }: { month: string }) {
         {months.map((m) => <Link key={m} href={m === leagueMonth() ? "/league" : `/league/${m}`} className={m === month ? "on" : ""}>{monthLabel(m)}</Link>)}
       </nav>
       <p className="muted small">
-        Runs of {LEAGUE_RUN_MATCHES} best-of-3 matches. 1 point per match win, 1 more for a {LEAGUE_RUN_MATCHES}–0 run. Decks become public decklists when a run ends.
+        Runs of {LEAGUE_RUN_MATCHES} best-of-3 matches. A finished run earns points by its wins: 5 wins 5 points, 4 wins 3, 3 wins 2, fewer none. Decks become public decklists when a run ends.
         {view.current ? "" : " This league has ended."}
       </p>
       <h2>Standings</h2>
       {view.standings.length ? (
         <table className="deck-table">
-          <thead><tr><th>Place</th><th>Player</th><th>Points</th><th>Runs</th><th>Won–lost</th></tr></thead>
+          <thead><tr><th>Place</th><th>Player</th>{head("trophies", "Trophies")}{head("points", "Points")}</tr></thead>
           <tbody>
             {view.standings.map((r) => (
               <tr key={r.userId}>
                 <td>{r.place}</td>
-                <td><PlayerLink username={r.username} name={r.name} />{r.trophies > 0 && <span title={`${r.trophies} × ${LEAGUE_RUN_MATCHES}–0`}> {"🏆".repeat(Math.min(r.trophies, 5))}</span>}</td>
+                <td><PlayerLink username={r.username} name={r.name} /></td>
+                <td>{r.trophies}</td>
                 <td>{r.points}</td>
-                <td>{r.runs}</td>
-                <td className="muted">{r.wins}–{r.losses}</td>
               </tr>
             ))}
           </tbody>
         </table>
-      ) : <p className="muted">No runs yet.</p>}
-      {view.runs.length > 0 && (
+      ) : (
+        <div className="empty-card">
+          <p><b>No runs yet this month</b></p>
+          <Link className="button" href="/play">Play League Game</Link>
+        </div>
+      )}
+      {running > 0 && <p className="muted small">{running} {running === 1 ? "run" : "runs"} in progress; its deck shows when it ends.</p>}
+      {finished.length > 0 && (
         <>
-          <h2>Runs</h2>
-          <table className="deck-table">
-            <thead><tr><th>Player</th><th>Record</th><th>Deck</th></tr></thead>
-            <tbody>
-              {[...view.runs].reverse().map((r) => (
-                <tr key={r.id}>
-                  <td><PlayerLink username={r.username} name={r.name} /></td>
-                  <td>{r.wins}–{r.losses}{r.trophy && " 🏆"}{r.status === "active" && <span className="muted"> · in progress</span>}</td>
-                  <td>{r.status === "ended" ? <Link href={`/decks/${r.deckId}`}>{r.deckName}</Link> : <span className="muted">Shown when the run ends</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <h2>Finished runs</h2>
+          <div className="deck-rows-list">
+            {finished.map((r) => {
+              const d = data.get(r.deckId);
+              return (
+                <DeckRow key={r.id} id={r.deckId} name={r.deckName} owner={r.name} date={d?.date} stars={d?.stars ?? 0} colors={d?.colors ?? []} art={d?.art ?? null}>
+                  <span className={`run-record${r.trophy ? " trophy" : ""}`}>{r.wins}–{r.losses}</span>
+                </DeckRow>
+              );
+            })}
+          </div>
         </>
       )}
     </>

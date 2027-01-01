@@ -1,13 +1,14 @@
 import { PlayerLink } from "../components/avatar";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getFormat } from "@tbld/rules";
+import { DeckRow } from "../components/decks/deck-row";
+import { loadDeckRowData } from "../components/decks/row-data";
 import { getDb } from "@/db";
 import { PLAY_FORMATS } from "@/lib/play-config";
 import { botDeckLadder } from "@/lib/bot-ratings";
-import { ladder, LADDER_DAYS } from "@/lib/ratings";
+import { ladder } from "@/lib/ratings";
 
-export const metadata: Metadata = { title: "Ladder" };
+export const metadata: Metadata = { title: "Ranked Ladder" };
 export const dynamic = "force-dynamic";
 
 export default async function LadderPage({ searchParams }: { searchParams: Promise<{ format?: string }> }) {
@@ -15,16 +16,15 @@ export default async function LadderPage({ searchParams }: { searchParams: Promi
   const format = (PLAY_FORMATS as readonly string[]).includes(f ?? "") ? f! : PLAY_FORMATS[0];
   const rows = await ladder(getDb(), format).catch(() => []);
   const bots = (await botDeckLadder(getDb(), format).catch(() => []));
+  const data = await loadDeckRowData(bots.map((d) => d.deckId)).catch(() => new Map());
   return (
     <>
       <div className="play-head">
-        <h1>Ladder</h1>
+        <h1>Ranked Ladder</h1>
         <span className="spacer" />
         <Link className="small" href="/play">Play</Link>
       </div>
-      <p className="muted small">
-        Players with a rated match (ranked queue or tournament) in the last {LADDER_DAYS} days. A new player starts at 800, and the rating drops while a player is away.
-      </p>
+      <p className="muted small">Ratings come from ranked queue games and tournament games.</p>
       {rows.length ? (
         <table className="deck-table">
           <thead><tr><th>Place</th><th>Player</th><th>Rating</th><th>Won–lost</th></tr></thead>
@@ -39,24 +39,26 @@ export default async function LadderPage({ searchParams }: { searchParams: Promi
             ))}
           </tbody>
         </table>
-      ) : <p className="muted">Nobody is on the ladder yet.</p>}
+      ) : (
+        <div className="empty-card">
+          <p><b>Nobody is on the ladder yet</b></p>
+          <Link className="button" href="/play">Play Ranked Game</Link>
+        </div>
+      )}
       {bots.length > 0 && (
-        <>
-          <h2>TumbleBot&apos;s decks</h2>
-          <p className="muted small">Each deck on TumbleBot&apos;s Choice list is rated as a player of its own, from games between TumbleBots.</p>
-          <table className="deck-table">
-            <thead><tr><th>Deck</th><th>Rating</th><th>Won–lost</th></tr></thead>
-            <tbody>
-              {bots.map((d) => (
-                <tr key={d.deckId}>
-                  <td><Link href={`/decks/${d.deckId}`}>{d.name}</Link></td>
-                  <td>{d.rating}</td>
-                  <td className="muted">{d.wins}–{d.losses}{d.draws ? `–${d.draws}` : ""}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
+        <details className="bot-ladder">
+          <summary><h2>TumbleBot</h2></summary>
+          <div className="deck-rows-list">
+            {bots.map((d) => {
+              const x = data.get(d.deckId);
+              return (
+                <DeckRow key={d.deckId} id={d.deckId} name={d.name} owner="TumbleBot" date={x?.date} stars={x?.stars ?? 0} colors={x?.colors ?? []} art={x?.art ?? null}>
+                  <span className="run-record">{d.rating}</span>
+                </DeckRow>
+              );
+            })}
+          </div>
+        </details>
       )}
     </>
   );

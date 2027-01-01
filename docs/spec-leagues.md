@@ -81,10 +81,10 @@ The old site's 44 Challonge tournaments are imported as rated matches.
 
 ### Points and standings
 
-- 1 point per match win, plus 1 for a 5–0 run. Every run counts toward the month's standings.
+- A finished run earns points by its match wins: 5 wins 5 points, 4 wins 3, 3 wins 2, fewer none (one place: `runPoints` in `lib/leagues.ts`). A run in progress earns nothing yet. Every finished run counts toward the month's standings. (Changed 2027-01-01 from 1 point per win plus 1 for a 5–0 run; no league runs existed then, so no standing changed.)
 - `/league` shows the current month and `/league/<yyyy-mm>` shows a past month, visible to visitors. Linked from the play menu beside the League button. **(default)**
-- Standings columns: place, player, points, runs, matches won–lost. Players with equal points share a place.
-- Below the standings, a list of the month's runs: player, record and deck. The deck is shown only for runs that have ended. **(default)**
+- Standings columns: place, player, trophies (5–0 finishes), points. Clicking the Trophies or Points header orders by that column (`?sort=trophies`); players with equal values share a place.
+- Below the standings, the month's finished runs as deck rows (art, deck, player, date, record); a run in progress is only counted, its deck shows when it ends. **(default)**
 
 ### Decklists
 
@@ -99,7 +99,7 @@ The old site's 44 Challonge tournaments are imported as rated matches.
 ### Play menu
 
 - "Play League Game (n)", with n the players waiting in the league queue plus those playing league matches, exists from step 3.
-- For a player without a run in progress, the button opens the start-run popup: the deck picker used by Ranked, one line of rules ("5 best-of-3 matches. 1 point per win, 1 more for 5–0. This list becomes public when the run ends."), and "Start run", which starts the run and joins the queue.
+- For a player without a run in progress, the button opens the start-run popup: the deck picker used by Ranked, one line of rules ("5 best-of-3 matches. Finishing with 3, 4 or 5 wins earns 2, 3 or 5 points. This list becomes public when the run ends."), and "Start run", which starts the run and joins the queue.
 - For a player with a run in progress, the button joins the queue directly. While the player waits, it shows "Finding an opponent… 0:42" with Cancel, as Ranked does.
 - A notice at the top of the play menu shows the run in progress: deck name, record (for example 3–1) and Retire, which asks for confirmation. **(default)**
 

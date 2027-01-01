@@ -11,9 +11,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   return { title: isMonth(month) ? `League ${monthLabel(month)}` : "League" };
 }
 
-export default async function PastLeague({ params }: { params: Params }) {
+export default async function PastLeague({ params, searchParams }: { params: Params; searchParams: Promise<{ sort?: string }> }) {
   const { month } = await params;
+  const { sort } = await searchParams;
   if (!isMonth(month)) notFound();
   if (month === leagueMonth()) redirect("/league");
-  return <LeaguePage month={month} />;
+  return <LeaguePage month={month} sort={sort} />;
 }

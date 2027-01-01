@@ -5,6 +5,7 @@ import { LeaguePage } from "./league-page";
 export const metadata: Metadata = { title: "League" };
 export const dynamic = "force-dynamic";
 
-export default function CurrentLeague() {
-  return <LeaguePage month={leagueMonth()} />;
+export default async function CurrentLeague({ searchParams }: { searchParams: Promise<{ sort?: string }> }) {
+  const { sort } = await searchParams;
+  return <LeaguePage month={leagueMonth()} sort={sort} />;
 }

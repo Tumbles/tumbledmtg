@@ -121,7 +121,7 @@ function GameDialog({ spec, onClose }: { spec: Exclude<DialogSpec, { kind: "ai" 
     <Modal title={title} onClose={onClose}>
       <form className="play-dialog" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         {(spec.kind === "queue" || spec.kind === "league") && <p className="muted">{gameLabel(spec.queue)}</p>}
-        {spec.kind === "league" && <p className="small">5 best-of-3 matches. 1 point per win, 1 more for 5–0. This list becomes public when the run ends.</p>}
+        {spec.kind === "league" && <p className="small">5 best-of-3 matches. Finishing with 3, 4 or 5 wins earns 2, 3 or 5 points. This list becomes public when the run ends.</p>}
         {game && <p className="muted">{gameLabel(game)}</p>}
         {settings && (
           <div className="settings">

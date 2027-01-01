@@ -259,9 +259,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ratings, ladder and leagues (ne
     expect(await L.deckTrophies(db, done!.deckId, 1)).toEqual([L.leagueMonth()]);
 
     const view = await L.leagueView(db, L.leagueMonth());
-    // d: 5 wins + 1 for the 5–0 run; e: 1 loss, 0 points, still has a run in progress
-    expect(view.standings.map((x) => [x.userId, x.place, x.points, x.runs, x.wins, x.losses, x.trophies])).toEqual([["d", 1, 6, 1, 5, 0, 1], ["e", 2, 0, 1, 0, 1, 0]]);
-    expect((await L.playerLeagues(db, "d"))[0]).toMatchObject({ month: L.leagueMonth(), place: 1, points: 6, runs: 1, trophies: 1 });
+    // d: a finished 5–0 run is 5 points; e: 1 loss, 0 points, still has a run in progress
+    expect(view.standings.map((x) => [x.userId, x.place, x.points, x.runs, x.wins, x.losses, x.trophies])).toEqual([["d", 1, 5, 1, 5, 0, 1], ["e", 2, 0, 1, 0, 1, 0]]);
+    expect((await L.playerLeagues(db, "d"))[0]).toMatchObject({ month: L.leagueMonth(), place: 1, points: 5, runs: 1, trophies: 1 });
     expect(await L.leagueMonths(db)).toEqual([L.leagueMonth()]);
   });
 
@@ -295,7 +295,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("ratings, ladder and leagues (ne
     expect((await db.select().from(s.leagueRun).orderBy(s.leagueRun.userId)).map((r) => [r.userId, r.status, r.endReason, r.wins, r.losses]))
       .toEqual([["a", "ended", "month_end", 0, 1], ["b", "ended", "month_end", 1, 0]]);
     await expect(p.joinQueue(db, "a", "standard-league", decks.a!)).rejects.toThrow(/Start a run/);
-    expect((await L.leagueView(db, "2020-01")).standings.map((x) => [x.userId, x.points])).toEqual([["b", 1], ["a", 0]]);
+    expect((await L.leagueView(db, "2020-01")).standings.map((x) => [x.userId, x.points])).toEqual([["a", 0], ["b", 0]]); // b's one win earns nothing: a finished run needs 3 wins
   });
 
   it("works out the league month in Pacific time", () => {

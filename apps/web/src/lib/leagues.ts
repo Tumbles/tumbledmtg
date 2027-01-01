@@ -202,20 +202,24 @@ export interface StandingRow {
   trophies: number;
 }
 
-/** 1 point per match win and 1 more for a 5–0 run; players with equal points share a place. */
-export function standings(runs: readonly RunRow[]): StandingRow[] {
-  const by = new Map<string, StandingRow>();
+/** A finished run's points by its match wins: 5 wins 5 points, 4 wins 3, 3 wins 2, otherwise none. */
+export const runPoints = (wins: number) => (wins >= 5 ? 5 : wins === 4 ? 3 : wins === 3 ? 2 : 0);
+
+/** The points of every finished run (a run in progress earns none yet); players with equal values share a place. `by` picks what the list is ordered by, with the other as the tie-break. */
+export function standings(runs: readonly RunRow[], by: "points" | "trophies" = "points"): StandingRow[] {
+  const byUser = new Map<string, StandingRow>();
   for (const r of runs) {
-    const s = by.get(r.userId) ?? { place: 0, userId: r.userId, name: r.name, username: r.username, points: 0, runs: 0, wins: 0, losses: 0, trophies: 0 };
+    const s = byUser.get(r.userId) ?? { place: 0, userId: r.userId, name: r.name, username: r.username, points: 0, runs: 0, wins: 0, losses: 0, trophies: 0 };
     s.runs++;
     s.wins += r.wins;
     s.losses += r.losses;
     if (r.trophy) s.trophies++;
-    s.points = s.wins + s.trophies;
-    by.set(r.userId, s);
+    if (r.status === "ended") s.points += runPoints(r.wins);
+    byUser.set(r.userId, s);
   }
-  const list = [...by.values()].sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
-  return list.map((s) => ({ ...s, place: list.findIndex((x) => x.points === s.points) + 1 }));
+  const key = (x: StandingRow) => (by === "trophies" ? [x.trophies, x.points] : [x.points, x.trophies]);
+  const list = [...byUser.values()].sort((a, b) => key(b)[0]! - key(a)[0]! || key(b)[1]! - key(a)[1]! || a.name.localeCompare(b.name));
+  return list.map((s) => ({ ...s, place: list.findIndex((x) => key(x)[0] === key(s)[0] && key(x)[1] === key(s)[1]) + 1 }));
 }
 
 async function loadRuns(db: Conn, where: ReturnType<typeof and>): Promise<RunRow[]> {
@@ -241,9 +245,9 @@ export interface LeagueView {
   runs: RunRow[];
 }
 
-export async function leagueView(db: Conn, month: string, now = Date.now()): Promise<LeagueView> {
+export async function leagueView(db: Conn, month: string, now = Date.now(), by: "points" | "trophies" = "points"): Promise<LeagueView> {
   const runs = await loadRuns(db, eq(leagueRun.month, month));
-  return { month, current: month === leagueMonth(now), standings: standings(runs), runs };
+  return { month, current: month === leagueMonth(now), standings: standings(runs, by), runs };
 }
 
 /** Months with runs, newest first, always including the current one. */

@@ -538,6 +538,18 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 .deck-row-by { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
 .deck-row-bar { position: relative; flex: none; display: flex; }
 .deck-row-action { position: relative; flex: none; }
+.run-record { font-weight: 700; font-size: 1.15rem; padding: 4px 12px; border-radius: 8px; background: #00000066; border: 1px solid var(--line); }
+.run-record.trophy { border-color: #e6c35c; color: #e6c35c; }
+.sort-link { color: inherit; text-decoration: none; }
+.sort-link:hover, .sort-link.on { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.bot-ladder { margin-top: 18px; }
+.bot-ladder summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.bot-ladder summary::-webkit-details-marker { display: none; }
+.bot-ladder summary::before { content: "▸"; color: var(--muted); }
+.bot-ladder[open] summary::before { content: "▾"; }
+.bot-ladder summary h2 { margin: 0; }
+.empty-card { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 26px 16px; border: 1px dashed var(--line); border-radius: 12px; background: var(--panel); margin: 10px 0; }
+.empty-card p { margin: 0; }
 .tb-start { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .deck-row-action .tb-start { flex-direction: column; align-items: flex-end; max-width: 240px; text-align: right; }
 .deck-row-action button.tb-btn { min-width: 96px; padding: 10px 20px; }

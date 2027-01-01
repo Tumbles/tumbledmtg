@@ -82,6 +82,8 @@ code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
 .rules-page h2 { margin-top: 1.4em; }
 .rules-page .prose h3 { counter-increment: rule; display: flex; align-items: center; gap: 12px; font-size: 1.25rem; margin: 1.6em 0 .5em; scroll-margin-top: 16px; }
 .rules-page .prose h3::before { content: counter(rule); flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--accent); color: #0d1511; font-weight: 700; font-size: 1rem; }
+.rules-page .emblems { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 6px; }
+.rules-page .emblems img { flex: 0 0 140px; width: 140px; }
 .rules-page .prose h2 { scroll-margin-top: 16px; }
 @media (max-width: 800px) {
   .rules-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }

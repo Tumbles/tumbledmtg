@@ -260,10 +260,12 @@ export function TraitCompare({ start }: { start: TraitData }) {
         <div className="tc-pair">
           {[[question.a, question.b], [question.b, question.a]].map(([me, other]) => {
             const d = data.decks[me!.deck]!;
+            const right = me === question.b;
+            const score = solved && <span className="tc-score" title={`${t.name} score now`}>{pct(scaled(solved.solution.raw[me!.trait]![me!.deck]!, solved.solution.top[me!.trait]!))}</span>;
             return (
               <section key={d.version}>
-                <h3><Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link></h3>
-                {buttons(d.name, me!, other!, me === question.b)}
+                <h3>{!right && score}<Link href={`/decks/${d.id}`} target="_blank">{d.name}</Link>{right && score}</h3>
+                {buttons(d.name, me!, other!, right)}
                 {excludeButton(d)}
                 <DeckCards deck={d} data={data} points={points} shared={shared} />
               </section>

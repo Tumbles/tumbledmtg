@@ -19,14 +19,17 @@ let active: { close: () => void } | null = null;
 let space: HTMLDivElement | null = null;
 
 /** Adds room at the bottom of the page, so a popup taller than the space under the last rows can be scrolled into view. It only grows, so nothing jumps when the mouse leaves. */
-function ensureSpace(px: number) {
+function ensureSpace(scrollable: number) {
   if (!space) {
     space = document.createElement("div");
     space.setAttribute("aria-hidden", "true");
     space.style.pointerEvents = "none";
     document.body.appendChild(space);
   }
-  space.style.height = `${space.offsetHeight + Math.ceil(px)}px`;
+  // The page must be able to scroll `scrollable` pixels further than where it is: the document has to end that far below the window's bottom
+  const contentEnd = document.body.getBoundingClientRect().bottom + window.scrollY - space.offsetHeight;
+  const want = window.scrollY + window.innerHeight + scrollable - contentEnd;
+  if (want > space.offsetHeight) space.style.height = `${Math.ceil(want)}px`;
 }
 
 function arrange(n: number, inner: number, avail: number): { cols: number; f: number; h: number } {
@@ -59,12 +62,9 @@ export function DeckHover({ cards, className, style, children }: { cards: StackC
     const vh = window.innerHeight;
     const top = rr.bottom + 4;
     const s = arrange(cards.length, list.width - 2 - PAD * 2, vh - top - 8);
-    // how far the page must still scroll for the popup to be whole in the window, less how far it can scroll now
-    const need = top + s.h + 8 - vh - (document.documentElement.scrollHeight - vh - window.scrollY);
-    if (need > 0) ensureSpace(need);
-    p.style.left = `${list.left}px`;
-    p.style.width = `${list.width}px`;
-    p.style.top = `${top}px`;
+    // how far the page must scroll for the popup to be whole in the window
+    const target = top + s.h + 8 - vh;
+    if (target > 0) ensureSpace(target);
     setShape((o) => (o.cols === s.cols && o.f === s.f ? o : { cols: s.cols, f: s.f }));
   }, [cards]);
 

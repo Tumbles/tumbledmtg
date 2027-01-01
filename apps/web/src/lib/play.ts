@@ -353,6 +353,15 @@ export async function startAiMatch(db: Db, userId: string, input: AiGameInput): 
   return id;
 }
 
+/**
+ * A TumbleBot game started by one button on a deck (the deck picker and deck pages): TumbleBot's usual deck choice
+ * (its choice list, or a random deck when the list has nothing), best of 1. The one way a guest can start a game.
+ */
+export async function startTumbleBotGame(db: Db, userId: string, deckId: string): Promise<string> {
+  const aiMode = (await botChoiceDecks(db, PLAY_FORMATS[0])).length ? "bot" : "random";
+  return startAiMatch(db, userId, { deckId, aiMode, bestOf: 1 });
+}
+
 export interface OpenGameView {
   id: string;
   host: string;

@@ -1,6 +1,7 @@
-import { desc, eq, ilike, or } from "drizzle-orm";
+import { and, desc, eq, ilike, not, or } from "drizzle-orm";
 import type { Db } from "@/db";
 import { deck, user } from "@/db/schema";
+import { GUEST_DOMAIN } from "./guest";
 import { PlayError } from "./play";
 import { isAdmin } from "./tournaments";
 
@@ -18,7 +19,7 @@ export async function searchUsers(db: Db, q: string): Promise<FoundUser[]> {
   const rows = await db
     .select({ username: user.username, name: user.displayUsername, fallback: user.name, email: user.email, role: user.role, joined: user.createdAt })
     .from(user)
-    .where(term ? or(ilike(user.username, `%${term}%`), ilike(user.displayUsername, `%${term}%`), ilike(user.email, `%${term}%`)) : undefined)
+    .where(and(not(ilike(user.email, `%@${GUEST_DOMAIN}`)), term ? or(ilike(user.username, `%${term}%`), ilike(user.displayUsername, `%${term}%`), ilike(user.email, `%${term}%`)) : undefined))
     .orderBy(desc(user.createdAt))
     .limit(30);
   return rows.flatMap((r) => (r.username ? [{ username: r.username, name: r.name || r.fallback || r.username, email: r.email, role: r.role, joined: r.joined }] : []));

@@ -3,6 +3,7 @@ import type { Db } from "@/db";
 import { deck, deckVersion, gameStat, match, matchPlayer, statsRulesPeriod, statsSheet, user } from "@/db/schema";
 import type { PlayedDeck } from "@/db/schema/stats";
 import { siteUrl, type GameDeckCard } from "./game-server";
+import { isGuestEmail } from "./guest";
 import { seriesOf } from "./bot-series";
 import { gameDeck, type Tx } from "./play";
 import { isBotLoop } from "./play-config";
@@ -52,8 +53,8 @@ export async function recordGameStat(tx: Tx, matchId: string, game: { gameNo: nu
     seat1Ai: ai(1), seat2Ai: ai(2), firstSeat: facts.firstSeat ?? null, winnerSeat: game.winnerSeat, reason: game.reason, emblems,
     seat1Bot: facts.botUsed?.[0] ?? false, seat2Bot: facts.botUsed?.[1] ?? false,
     seat1Deck: played(1), seat2Deck: played(2),
-    // Test accounts have addresses that can't exist
-    excluded: players.some((p) => p.email?.endsWith(".invalid")),
+    // Test accounts have addresses that can't exist. So do guests, whose games count
+    excluded: players.some((p) => p.email?.endsWith(".invalid") && !isGuestEmail(p.email)),
   }).onConflictDoNothing();
 
   // A change to what either emblem does always starts a new rules period

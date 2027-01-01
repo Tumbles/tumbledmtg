@@ -7,7 +7,7 @@ import { MatchActions } from "../../components/play/match-actions";
 import { getDb } from "@/db";
 import { getMatch, type MatchView } from "@/lib/play";
 import { clockById, REASON_LABELS, SOURCE_LABELS } from "@/lib/play-config";
-import { currentUser } from "@/lib/session";
+import { currentPlayerId, currentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 type Params = Promise<{ id: string }>;
@@ -35,7 +35,8 @@ export default async function MatchPage({ params }: { params: Params }) {
   const me = await currentUser();
   const m = await getMatch(getDb(), id).catch(() => null);
   if (!m) notFound();
-  const player = m.players.some((p) => p.userId && p.userId === me?.id);
+  const seated = await currentPlayerId();
+  const player = m.players.some((p) => p.userId && p.userId === seated);
   const name = (seat: number | null) => m.players.find((p) => p.seat === seat)?.name ?? "Draw";
   return (
     <>

@@ -1,5 +1,6 @@
 import { PlayerLink } from "../../components/avatar";
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormat } from "@tbld/rules";
@@ -8,6 +9,9 @@ import { AutoRefresh } from "../../components/tournaments/auto-refresh";
 import { LocalTime } from "../../components/tournaments/local-time";
 import { CancelTournament, RemovePlayer, SetResult, SetStars } from "../../components/tournaments/organiser-tools";
 import { EditTournament } from "../../components/tournaments/tournament-forms";
+import { DeckStacks } from "../../components/decks/stacks";
+import { DeckHover } from "../../components/tournaments/deck-hover";
+import { BAR_COLORS, colorLabel, loadDeckPreview, type DeckPreview } from "../../components/tournaments/deck-preview";
 import { TournamentActions } from "../../components/tournaments/tournament-actions";
 import { getDb } from "@/db";
 import { LOSERS } from "@/lib/pairing";
@@ -81,23 +85,25 @@ export default async function TournamentPage({ params }: { params: Params }) {
   const stageFirst = (stage: string) => v.rounds.find((r) => r.stage === stage)?.roundNo ?? 1;
   const bracketTotal = () => v.bracketRounds;
   const isFinalRound = (r: { stage: string; roundNo: number }) => r.roundNo - stageFirst(r.stage) + 1 === bracketTotal();
+  // Each visible deck's art, colours and stacks, loaded once per deck (TumbleBots share decks)
+  const deckIds = [...new Set(active.flatMap((p) => (p.deck ? [p.deck.id] : [])))];
+  const previews = new Map<string, DeckPreview | null>(await Promise.all(deckIds.map(async (id) => [id, await loadDeckPreview(id, user?.id ?? null)] as const)));
   return (
     <>
       {live && <AutoRefresh />}
       <p className="small"><Link href="/tournaments">← Tournaments</Link></p>
       <h1>{t.name}</h1>
-      <p className="muted">
-        {legacy ? `Challonge (${t.legacy?.type ?? "bracket"})` : `${STRUCTURE_LABELS[t.structure] ?? t.structure}${t.structure === "swiss" && t.topCut ? ` with a top ${t.topCut}` : ""} · Best of 3${t.structure === "double_elim" ? " (Grand Final best of 5)" : ""}`} ·{" "}
-        <LocalTime iso={t.startsAt.toISOString()} long /> · {STATUS_LABELS[t.status]}
-        {t.kind === "weekly" && " · weekly"}
-      </p>
+      <div className="trn-chips">
+        <span className="chip"><b>{legacy ? "Challonge" : STRUCTURE_LABELS[t.structure] ?? t.structure}{!legacy && t.structure === "swiss" && t.topCut ? ` with a top ${t.topCut}` : ""}</b>{legacy && t.legacy?.type ? ` (${t.legacy.type})` : ""}</span>
+        {!legacy && <span className="chip">Best of 3{t.structure === "double_elim" ? " (Grand Final best of 5)" : ""}</span>}
+        <span className="chip"><LocalTime iso={t.startsAt.toISOString()} long /></span>
+        {active.length > 0 && <span className="chip"><b>{active.length}</b> {active.length === 1 ? "player" : "players"}</span>}
+        <span className={`chip ${finished ? "go" : ""}`}>{STATUS_LABELS[t.status]}</span>
+        {t.kind === "weekly" && <span className="chip">weekly</span>}
+        {legacy && t.legacy?.challongeUrl && <a className="chip" href={t.legacy.challongeUrl}>Bracket on Challonge ↗</a>}
+      </div>
       {t.cancelReason && <p className="notice quiet">{t.cancelReason}</p>}
       {t.description && <p className="prose" style={{ whiteSpace: "pre-line" }}>{t.description}</p>}
-      {legacy && (
-        <p className="notice quiet">
-          <span>From the old site. This tournament was played before the new site; the bracket and match results are on <a href={t.legacy?.challongeUrl}>Challonge</a>.</span>
-        </p>
-      )}
       <TournamentActions
         id={t.id} status={t.status} startsAt={t.startsAt.toISOString()} signedIn={Boolean(user)} discord={Boolean(process.env.DISCORD_CLIENT_ID && process.env.DISCORD_CLIENT_SECRET)}
         me={v.me ? { ...v.me, registered: v.me.registered } : null} legacy={legacy}
@@ -112,25 +118,33 @@ export default async function TournamentPage({ params }: { params: Params }) {
 
       <h2>Players <span className="muted">{active.length}</span></h2>
       {active.length ? (
-        <table className="deck-table tour-list">
-          <thead><tr><th>{finished || legacy ? "Place" : ""}</th><th>{finished || legacy ? "Stars" : ""}</th><th>Player</th><th>Deck</th><th /></tr></thead>
-          <tbody>
-            {active.map((p) => (
-              <tr key={p.id}>
-                <td>{placeLabel(p.placeLow, p.placeHigh)}</td>
-                <td className="stars-cell">
-                  {v.organiser && finished && !legacy ? <SetStars id={t.id} playerId={p.id} stars={p.stars} /> : p.stars ? <span title={`${p.stars} stars`}>{"★".repeat(Math.min(p.stars, 5))}</span> : null}
-                </td>
-                <td><PlayerName p={p} />{p.dropped && <span className="muted small"> · dropped</span>}</td>
-                <td>{p.deck ? <Link href={`/decks/${p.deck.id}`}>{p.deck.name}</Link> : <span className="muted small">{legacy ? "" : t.status === "upcoming" || t.status === "waiting" ? "Hidden until the tournament begins" : ""}</span>}</td>
-                <td>
+        <div className="trn-rows">
+          {active.map((p, i) => {
+            const pv = p.deck ? previews.get(p.deck.id) ?? null : null;
+            const done = finished || legacy;
+            return (
+              <DeckHover key={p.id} className={["trn-row", done && i === 0 && "win", pv?.art && "has-art"].filter(Boolean).join(" ")} style={pv?.art ? ({ "--art": `url("${pv.art}")` } as CSSProperties) : undefined}
+                preview={pv && pv.groups.length ? <DeckStacks groups={pv.groups} /> : null}>
+                {done ? <span className={`trn-place p${p.placeLow && p.placeLow <= 3 ? p.placeLow : 0}`}>{placeLabel(p.placeLow, p.placeHigh)}</span> : <span />}
+                <span className="trn-stars">
+                  {v.organiser && finished && !legacy ? <SetStars id={t.id} playerId={p.id} stars={p.stars} /> : p.stars ? <span className="stars" title={`${p.stars} stars`}>{"★".repeat(Math.min(p.stars, 5))}</span> : null}
+                </span>
+                <span className="trn-player"><PlayerName p={p} />{p.dropped && <span className="muted small"> · dropped</span>}</span>
+                <span className="trn-deck">
+                  {p.deck ? <><Link href={`/decks/${p.deck.id}`}>{p.deck.name}</Link>{pv && (
+                    <span className="color-bar" role="img" aria-label={`Colours: ${colorLabel(pv.colors)}`}>
+                      {BAR_COLORS.map((c, k) => (pv.colors[k]! > 0 ? <span key={c} style={{ flexGrow: pv.colors[k], background: `var(--m-${c})` }} /> : null))}
+                    </span>)}</> : <span className="muted small">{legacy ? "" : t.status === "upcoming" || t.status === "waiting" ? "Hidden until the tournament begins" : ""}</span>}
+                </span>
+                <span className="trn-status">
                   {(t.status === "upcoming" || t.status === "waiting") && !legacy && <span className="muted small">{p.checkedIn ? "Checked in" : "Registered"}</span>}
                   {v.organiser && live && <RemovePlayer id={t.id} playerId={p.id} name={p.name} />}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                </span>
+                {pv?.art && <span className="trn-art" />}
+              </DeckHover>
+            );
+          })}
+        </div>
       ) : <p className="muted">Nobody has registered yet.</p>}
 
       {v.standings && v.rounds.some((r) => r.stage === "swiss") && (

@@ -27,11 +27,11 @@ function useSubmit(action: () => Promise<{ error?: { message?: string } | null }
   return { error, busy, submit };
 }
 
-function Field({ label, ...props }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
+function Field({ label, type = "text", ...props }: { label: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label>
       {label}
-      <input {...props} />
+      <input type={type} {...props} />
     </label>
   );
 }

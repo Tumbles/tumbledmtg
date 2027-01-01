@@ -1,7 +1,14 @@
 import { PlayerLink } from "./components/avatar";
 import Link from "next/link";
 import { DeckStacks, realBack, sectionGroups } from "./components/decks/stacks";
-import { SearchBar } from "./components/search-bar";
+import { DeckRow } from "./components/decks/deck-row";
+import { loadDeckRowData, type DeckRowData } from "./components/decks/row-data";
+import { DiscordIcon } from "./components/discord-icon";
+import { HomePlay } from "./components/home-play";
+import { LocalDateTile } from "./components/tournaments/local-time";
+import { handPublished, nextTournament, recentWinners } from "@/lib/home";
+import { currentUser } from "@/lib/session";
+import "./home.css";
 import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { getDb, type Db } from "@/db";
 import { tournament, tournamentPlayer } from "@/db/schema";
@@ -102,31 +109,109 @@ async function FeaturedDeck({ another }: { another?: string }) {
   );
 }
 
+/** The fan of cards in the visitor's intro, left to right; the emblems are in the middle and in front. */
+const FAN = [
+  "Zelvika the Neuromancer", "Krosh the Terrible", "Lexmondus Fleshlord of Unx",
+  "/rules/player-one-emblem.jpg", "/rules/player-two-emblem.jpg",
+  "Liliana Master of the Veil", "Wishing Well of Whimsy", "Curse of Malware",
+];
+
+function Fan() {
+  return (
+    <div className="home-fan">
+      {FAN.map((item, i) => {
+        const emblem = item.startsWith("/");
+        const src = emblem ? item : cardPictureUrl(findCard(item)?.picture);
+        if (!src) return null;
+        const c = i - 3.5;
+        const transform = emblem ? `rotate(${c * 5}deg)` : `translateY(${(Math.abs(c) - 1) ** 2 * 4 + 4}px) rotate(${c * 4}deg)`;
+        // eslint-disable-next-line @next/next/no-img-element
+        return <img key={item} className={emblem ? "emblem" : undefined} src={src} alt={emblem ? (i === 3 ? "Player One emblem" : "Player Two emblem") : item} style={{ transform, zIndex: emblem ? 20 : i + 1 }} />;
+      })}
+    </div>
+  );
+}
+
+function Intro() {
+  return (
+    <section className="panel hero home-intro">
+      <h1 className="home-pitch">TumbledMTG is a custom constructed format curated with a cohesive vision in mind. Many cards have been buffed, and many cards are fully custom.</h1>
+      <Fan />
+      <div className="home-points">
+        <span>Each player begins with an emblem</span>
+        <span>Instants and the flash keyword replaced by a Flash supertype</span>
+        <span>Turn 1 lands enter tapped</span>
+      </div>
+      <div className="home-intro-buttons">
+        <Link href="/play/tumblebot" className="button big">Play a Game</Link>
+        <Link href="/search" className="button big secondary">See the cards</Link>
+      </div>
+      <p className="muted small home-note">No download and no account needed</p>
+    </section>
+  );
+}
+
+/** Recent winners beside the next tournament, the card search, Discord and the newest lists published by hand. */
+async function Lists() {
+  const db = getDb();
+  const [winners, published, next] = await Promise.all([
+    recentWinners(db).catch(() => []),
+    handPublished(db).catch(() => []),
+    nextTournament(db).catch(() => null),
+  ]);
+  const data = await loadDeckRowData([...winners, ...published].map((d) => d.deckId)).catch(() => new Map<string, DeckRowData>());
+  return (
+    <div className="home-columns">
+      <section className="home-winners">
+        <h2>Recent winners</h2>
+        <div className="deck-rows-list">
+          {winners.map((w) => (
+            <DeckRow key={w.deckId} id={w.deckId} name={w.name} stars={w.stars} result={w.result} owner={w.pilot} colors={data.get(w.deckId)?.colors ?? []} art={data.get(w.deckId)?.art ?? null} />
+          ))}
+        </div>
+        {!winners.length && <p className="muted">No results yet.</p>}
+      </section>
+      <div className="home-side">
+        {next && (
+          <section className="panel home-next">
+            <LocalDateTile iso={next.startsAt.toISOString()} />
+            <div>
+              <Link href={`/tournaments/${next.id}`}><b>{next.name}</b></Link>
+              <Link className="button outline" href={`/tournaments/${next.id}`}>Register</Link>
+            </div>
+          </section>
+        )}
+        <section className="panel home-search">
+          <h2>Search cards</h2>
+          <form action="/search" method="get" role="search">
+            <input type="search" name="q" placeholder="type:creature" aria-label="Search cards" />
+            <button type="submit" className="outline">Search</button>
+          </form>
+          <p><Link href="/search?q=is%3ANEW">View latest patch</Link></p>
+        </section>
+        <a href={DISCORD_URL} className="button discord-btn home-discord"><DiscordIcon />Join our Discord</a>
+        {published.length > 0 && (
+          <section className="home-published">
+            <h2>Latest published decks</h2>
+            <div className="deck-rows-list">
+              {published.map((d) => (
+                <DeckRow key={d.deckId} id={d.deckId} name={d.name} stars={d.stars} owner={d.author} colors={data.get(d.deckId)?.colors ?? []} art={data.get(d.deckId)?.art ?? null} />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default async function Home({ searchParams }: { searchParams: Promise<{ another?: string }> }) {
   const { another } = await searchParams;
+  const me = await currentUser();
   return (
     <>
-      <section className="panel hero home-hero">
-        <h1>What is TumbledMTG?</h1>
-        <p className="home-lead">
-          TumbledMTG is a fan-made Magic: The Gathering format. It contains both &lsquo;canon&rsquo; cards and custom cards, all individually selected to form a
-          cohesive constructed experience. TBLD is in some ways a reboot of Magic, deconstructing it and rebuilding it with a consistent approach to design and balance.
-        </p>
-        <p className="home-cta">
-          <Link href="/play" className="button big">Play online</Link>
-          <a href={DISCORD_URL} className="button big discord-btn">Join our Discord</a>
-        </p>
-      </section>
-
-      <div className="home-grid">
-        <section className="panel">
-          <SearchBar full />
-        </section>
-
-        <section className="panel rules-panel">
-          <Link href="/rules/standard" className="big-link">What are the rules?</Link>
-        </section>
-      </div>
+      {me ? <HomePlay /> : <Intro />}
+      <Lists />
       <hr className="home-divider" />
       <FeaturedDeck another={another} />
     </>

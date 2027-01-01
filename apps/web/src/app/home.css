@@ -1,0 +1,54 @@
+/* The home page. The visitor's intro, or the signed-in player's play buttons; then the lists; then the Deck of the Day. */
+.home-intro { padding: 22px 28px 20px; }
+.home-pitch { max-width: 900px; margin: 0 auto; font-size: 27px; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.home-fan { box-sizing: content-box; display: flex; justify-content: center; align-items: flex-start; height: 262px; padding-top: 30px; }
+.home-fan img { position: relative; flex: none; display: block; width: 148px; height: 206px; margin: 0 -23px; border-radius: 7px; box-shadow: 0 6px 18px #000a; }
+.home-fan img.emblem { width: 176px; height: 245px; margin: -14px -8px 0; border-radius: 9px; }
+.home-points { display: flex; justify-content: center; gap: 12px 32px; flex-wrap: wrap; margin: 12px 0 18px; font-weight: 600; }
+.home-intro-buttons { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; }
+.home-intro-buttons .button { margin: 0; white-space: nowrap; }
+.home-note { margin: 10px 0 0; }
+
+.home-play { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.button.home-play-btn, button.home-play-btn { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; margin: 0; font-size: 19px; background: linear-gradient(160deg, #313a30, var(--panel) 65%); border: 1px solid #465945; border-radius: 12px; color: var(--accent); }
+.button.home-play-btn:hover { text-decoration: none; }
+
+.home-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 20px; }
+.home-columns h2 { font-size: 20px; margin: 0 0 10px; }
+.home-side { display: grid; gap: 16px; min-width: 0; }
+.home-columns .deck-rows-list { margin: 0; gap: 6px; }
+.home-winners .deck-row { min-height: 66px; padding: 6px 14px; gap: 12px; }
+.home-winners .deck-row-name a { font-size: 1rem; }
+.home-winners .deck-row-result { color: var(--text); }
+.home-published .deck-row { min-height: 40px; padding: 4px 10px; gap: 10px; border-radius: 10px; }
+.home-published .deck-row-bar .color-bar { width: 30px; height: 10px; }
+.home-published .deck-row-text { display: flex; align-items: baseline; gap: 8px; }
+.home-published .deck-row-name { display: flex; align-items: baseline; gap: 6px; flex: 0 1 auto; min-width: 0; }
+.home-published .deck-row-name a { margin: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-published .deck-row-by { flex: 0 20 auto; min-width: 3.5em; flex-wrap: nowrap; font-size: 13px; }
+.home-published .deck-row-by span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.home-next { display: flex; align-items: center; gap: 14px; }
+.home-next .date-tile { min-width: 70px; padding: 6px 12px; }
+.home-next .date-tile b { font-size: 1.9rem; }
+.home-next > div { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.home-search form { display: flex; gap: 8px; }
+.home-search input { flex: 1; min-width: 0; }
+.home-search p { margin: 8px 0 0; font-size: 14px; }
+.home-side .panel { padding: 14px 16px; }
+.button.home-discord { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+
+@media (max-width: 760px) {
+  .home-columns { grid-template-columns: minmax(0, 1fr); }
+  .home-play { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .home-intro { padding: 16px 12px; overflow: hidden; }
+  .home-pitch { font-size: 20px; }
+  .home-fan { height: 172px; padding-top: 18px; }
+  .home-fan img { width: 100px; height: 139px; margin: 0 -19px; }
+  .home-fan img.emblem { width: 118px; height: 164px; margin: -9px -9px 0; }
+  .home-fan img:first-child, .home-fan img:last-child { display: none; }
+  .home-points { flex-direction: column; gap: 6px; }
+  .home-intro-buttons { gap: 10px; flex-wrap: nowrap; }
+}

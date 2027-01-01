@@ -146,13 +146,14 @@ export async function excludeDeck(db: Db, b: Record<string, unknown>): Promise<v
 
 /** Stores the scores, unless the answers have changed since they were worked out. */
 export async function saveResult(db: Db, v: unknown, key: unknown): Promise<{ saved: boolean }> {
-  const src = (v ?? {}) as Record<string, { top?: unknown; cards?: unknown }>;
+  const src = (v ?? {}) as Record<string, { top?: unknown; cards?: unknown; old?: unknown }>;
   const data: TraitResult = {};
   for (const { id } of TRAITS) {
     const t = src[id];
     const ok = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
-    if (!t || !ok(t.top) || !t.cards || typeof t.cards !== "object") throw new PlayError("Bad scores.");
-    data[id] = { top: t.top, cards: Object.fromEntries(Object.entries(t.cards).filter(([k, n]) => /^\d+$/.test(k) && ok(n))) as Record<string, number> };
+    const byId = (x: object) => Object.fromEntries(Object.entries(x).filter(([k, n]) => /^\d+$/.test(k) && ok(n))) as Record<string, number>;
+    if (!t || !ok(t.top) || !t.cards || typeof t.cards !== "object" || !t.old || typeof t.old !== "object") throw new PlayError("Bad scores.");
+    data[id] = { top: t.top, cards: byId(t.cards), old: byId(t.old) };
   }
   const now = answersKey({
     picks: await db.select({ id: traitPick.id }).from(traitPick).orderBy(traitPick.id),
@@ -173,5 +174,6 @@ export async function traitScores(db: Db): Promise<TraitScores> {
   return Object.fromEntries(Object.entries(row.data).map(([id, t]) => [id, {
     top: t.top,
     cards: Object.fromEntries(Object.entries(t.cards).flatMap(([c, n]) => (names.has(c) ? [[names.get(c)!, n]] : []))),
+    old: t.old,
   }]));
 }

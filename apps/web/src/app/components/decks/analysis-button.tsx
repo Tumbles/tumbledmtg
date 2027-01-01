@@ -4,7 +4,7 @@ import type { SiteCard } from "@tbld/cards";
 import { Analysis } from "../builder/analysis";
 
 /** The deckbuilder's Analysis popup, on a deck's page. `entries` is the main deck. */
-export function AnalysisButton({ entries, backCosts }: { entries: { card: SiteCard; count: number }[]; backCosts: Record<string, string> }) {
+export function AnalysisButton({ entries, backCosts }: { entries: { card: SiteCard; count: number; version?: number | null }[]; backCosts: Record<string, string> }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;

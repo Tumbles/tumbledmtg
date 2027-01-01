@@ -44,7 +44,7 @@ export function Pie({ title, slices, empty }: { title: string; slices: Slice[]; 
   );
 }
 
-export function Analysis({ entries, backCosts }: { entries: { card: SiteCard; count: number }[]; backCosts: Record<string, string> }) {
+export function Analysis({ entries, backCosts }: { entries: { card: SiteCard; count: number; version?: number | null }[]; backCosts: Record<string, string> }) {
   const c = useMemo(() => deckCharts(entries, backCosts), [entries, backCosts]);
   const [scores, setScores] = useState<TraitScores | null>(null);
   useEffect(() => {
@@ -53,7 +53,7 @@ export function Analysis({ entries, backCosts }: { entries: { card: SiteCard; co
     return () => { live = false; };
   }, []);
   const traits = useMemo(() => {
-    const x = scores && deckTraits(scores, entries.map((e) => ({ name: e.card.name, count: e.count })));
+    const x = scores && deckTraits(scores, entries.map((e) => ({ name: e.card.name, count: e.count, version: e.version })));
     return x && TRAITS.map((t, i) => ({ ...t, value: x[i]!, shown: Math.round(100 * x[i]!) }));
   }, [scores, entries]);
   const top = Math.max(1, ...c.curve.map((b) => b.count));

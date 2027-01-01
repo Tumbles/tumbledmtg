@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { deckTraits } from "./list";
-import { buildModel, currentGroups, groupVersions, versionQuestion, type TraitData, type VersionInfo } from "./model";
+import { deckTraits, TRAITS } from "./list";
+import { buildModel, currentGroups, groupVersions, toResult, versionQuestion, type TraitData, type VersionInfo } from "./model";
+import type { Solution } from "./solver";
 
 const v = (card: number, no: number, cls: number) => ({ card, no, cls }) as VersionInfo;
 // Card 1 has versions 10, 11 (wording of 10 only), 12 and 13; card 2 has version 20.
@@ -70,6 +71,18 @@ describe("deck size", () => {
     const scores = { combo: { top: 4, cards: { bolt: 1 } } };
     const at = (rest: number) => deckTraits(scores, [{ name: "Bolt", count: 4 }, { name: "Other", count: rest }])[0];
     expect([at(16), at(56), at(116)]).toEqual([1, 1, 0.5]);
+  });
+});
+
+describe("scores for the rest of the site", () => {
+  it("go by the version in the list when it counts as a different card than the current one", () => {
+    const d = { ...data([{ a: 10, b: 13, same: false }, { a: 12, b: 13, same: true }], [[10], [13]]), latest: { 1: 13, 2: 20 } };
+    const m = buildModel(d);
+    const at = (x: number, y: number) => { const w = new Float64Array(m.cardCount); w[m.groups.get(10)!] = x; w[m.groups.get(13)!] = y; return w; };
+    const r = toResult(d, m, { weights: TRAITS.map(() => at(0, 4)), top: TRAITS.map(() => 4) } as unknown as Solution);
+    const scores = { combo: { ...r.combo!, cards: { bolt: r.combo!.cards[1]! } } };
+    const of = (version?: number) => deckTraits(scores, [{ name: "Bolt", count: 4, version }])[0];
+    expect([of(10), of(12), of(13), of()]).toEqual([0, 1, 1, 1]);
   });
 });
 

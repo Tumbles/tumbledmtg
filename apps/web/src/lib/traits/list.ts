@@ -19,18 +19,19 @@ export const isCrossTrait = (id: unknown) => TRAITS.some((t) => t.id === id && t
 /** A deck scores the average of its cards, as if it had 60, so extra cards add nothing by themselves. A smaller list (one still being built) counts its missing cards as 0. */
 export const sizeFactor = (cards: number) => 60 / Math.max(60, cards);
 
-/** What is stored for the rest of the site: per trait, the most extreme compared deck's raw score (for 60 cards) and what one copy of each card (current version) adds. */
-export type TraitResult = Record<string, { top: number; cards: Record<string, number> }>;
+/** What is stored for the rest of the site: per trait, the most extreme compared deck's raw score (for 60 cards) and what one copy of each card (current version) adds.
+ * `old`: the same by card version ID, for versions that count as a different card than the current one. */
+export type TraitResult = Record<string, { top: number; cards: Record<string, number>; old?: Record<string, number> }>;
 
 /** Sent to the deckbuilder: the same with card names, lower-cased. */
 export type TraitScores = TraitResult;
 
-/** A main deck's scores, 0 to 1, in the order of TRAITS. */
-export function deckTraits(scores: TraitScores, cards: readonly { name: string; count: number }[]): number[] {
+/** A main deck's scores, 0 to 1, in the order of TRAITS. `version`: the card version in the list; without it the current one counts. */
+export function deckTraits(scores: TraitScores, cards: readonly { name: string; count: number; version?: number | null }[]): number[] {
   const f = sizeFactor(cards.reduce((n, c) => n + c.count, 0));
   return TRAITS.map(({ id }) => {
     const t = scores[id];
     if (!t || t.top <= 0) return 0;
-    return Math.min(1, (f * cards.reduce((n, c) => n + c.count * (t.cards[c.name.toLowerCase()] ?? 0), 0)) / t.top);
+    return Math.min(1, (f * cards.reduce((n, c) => n + c.count * (t.old?.[c.version ?? -1] ?? t.cards[c.name.toLowerCase()] ?? 0), 0)) / t.top);
   });
 }

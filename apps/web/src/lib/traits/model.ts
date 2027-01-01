@@ -75,9 +75,9 @@ type Versions = TraitData["versions"];
 export const activePicks = (data: { picks: Pick[]; excluded: number[] }) =>
   data.picks.filter((p) => !data.excluded.includes(p.hi.deck) && !data.excluded.includes(p.lo.deck));
 
-/** Identifies the answers a result was worked out from, so an old browser tab can't overwrite newer scores. The number goes up when the calculation itself changes. */
+/** Identifies the answers a result was worked out from, so an old browser tab can't overwrite newer scores. The number goes up when the calculation itself or what is stored changes. */
 export const answersKey = (d: { picks: { id: number }[]; links: VersionLink[]; excluded: number[] }) =>
-  JSON.stringify([11, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
+  JSON.stringify([12, d.picks.map((p) => p.id), d.links.map((l) => [Math.min(l.a, l.b), Math.max(l.a, l.b), l.same].join()).sort(), [...d.excluded].sort((a, b) => a - b)]);
 
 /** Classes answered "same" joined together, and the pairs of those answered "different". */
 function joined(versions: Versions, links: readonly VersionLink[]) {
@@ -216,7 +216,7 @@ export function scoringGroups(model: Model, s: Solution): Set<number> {
   return new Set(s.weights.flatMap((_, t) => cardScores(model, s, t).flatMap((x, g) => (Math.round(100 * x) >= ASK_FROM ? [g] : []))));
 }
 
-/** What the rest of the site needs: per trait, what one copy of each card's current version adds. */
+/** What the rest of the site needs: per trait, what one copy of each card's current version adds, and of each older version that counts as a different card. */
 export function toResult(data: TraitData, model: Model, s: Solution): TraitResult {
   return Object.fromEntries(TRAITS.map((t, i) => [t.id, {
     top: s.top[i]!,
@@ -224,6 +224,11 @@ export function toResult(data: TraitData, model: Model, s: Solution): TraitResul
       const g = model.groups.get(version)!;
       const v = s.weights[i]![g]! / model.scale[g]!;
       return v > 1e-9 ? [[card, v]] : [];
+    })),
+    old: Object.fromEntries(Object.entries(data.versions).flatMap(([id, { card }]) => {
+      const g = model.groups.get(Number(id))!;
+      const now = data.latest[card];
+      return now === undefined || g === model.groups.get(now) ? [] : [[id, s.weights[i]![g]! / model.scale[g]!]];
     })),
   }]));
 }

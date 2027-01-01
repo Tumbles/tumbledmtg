@@ -47,10 +47,12 @@ export default async function DeckPage({ params, searchParams }: { params: Param
   const trophies = await deckTrophies(getDb(), d.id, d.versionNo).catch(() => []);
   const versionOf = new Map(d.list.entries.map((e) => [`${e.section}:${e.name}`, e.cardVersionId]));
 
-  // As in the deckbuilder: the main deck with today's cards; a card that has left the pool counts as it was
+  // As in the deckbuilder: the main deck with today's cards; a card that has left the pool counts as it was.
+  // The trait scores go by the card versions in the list, as on the comparison page.
   const mainCards = countedEntries(state).filter((e) => e.section === "main").flatMap((e) => {
-    const card = findCard(e.name) ?? versions.get(versionOf.get(`main:${e.name}`) ?? -1)?.card;
-    return card ? [{ card, count: e.count }] : [];
+    const version = versionOf.get(`main:${e.name}`);
+    const card = findCard(e.name) ?? versions.get(version ?? -1)?.card;
+    return card ? [{ card, count: e.count, version }] : [];
   });
   const backCosts = Object.fromEntries(mainCards.flatMap(({ card }) => { const c = getPool().backCosts[card.name]; return c ? [[card.name, c]] : []; }));
 

@@ -10,6 +10,7 @@ import { ResultsMenu } from "./components/results-menu";
 import { UserMenu } from "./components/user-menu";
 import { VisitorBanner } from "./components/visitor-banner";
 import { getDb } from "@/db";
+import { BANNER_COOKIE } from "@/lib/banner-cookie";
 import { currentUser } from "@/lib/session";
 import { isAdmin } from "@/lib/tournaments";
 import "./globals.css";
@@ -34,7 +35,7 @@ async function AdminTab() {
 
 /** For signed-out visitors and guests who haven't closed it: decided here, so a closed banner never flashes in. */
 async function Banner() {
-  if ((await cookies()).get("tbld_nobanner") || (await currentUser())) return null;
+  if ((await cookies()).get(BANNER_COOKIE) || (await currentUser())) return null;
   return <VisitorBanner />;
 }
 

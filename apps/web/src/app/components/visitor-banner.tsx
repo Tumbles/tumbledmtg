@@ -13,7 +13,7 @@ export function VisitorBanner() {
   const [closed, setClosed] = useState(false);
   if (closed || HIDDEN.test(path)) return null;
   const close = () => {
-    document.cookie = "tbld_nobanner=1; path=/; max-age=31536000; samesite=lax";
+    void fetch("/api/banner", { method: "POST", keepalive: true });
     setClosed(true);
   };
   return (

@@ -30,7 +30,8 @@ main.container { padding-top: 24px; padding-bottom: 64px; }
 .nav-menu a b { color: var(--text); font-weight: 600; }
 .nav-menu a span { color: var(--muted); font-size: 14px; }
 .nav-menu a.nav-active b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.nav-sep { flex: none; width: 0; align-self: stretch; margin: 14px 0; border-left: 1px solid #454545; }
+.nav-sep { flex: 0 1 19px; min-width: 1px; align-self: stretch; margin: 14px 0; position: relative; }
+.nav-sep::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; border-left: 1px solid var(--line); }
 .nav a.nav-active { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 8px; }
 h1, h2 { line-height: 1.2; }
 input, button, select { font: inherit; }

@@ -128,10 +128,10 @@ export function PoolPanel({ ctx, pool, counts }: { ctx: Ctx; pool: LoadedPool | 
         <FilterButton label="Color" active={f.colors.length > 0}><ColourFilter f={f} onChange={setF} /></FilterButton>
         <FilterButton label="Type" active={f.types.length + f.notTypes.length > 0}><TypeFilter f={f} onChange={setF} options={types} /></FilterButton>
         <FilterButton label="Stats" active={statsActive(f)}><StatsFilter f={f} onChange={setF} bounds={bounds} /></FilterButton>
-        <SortMenu sort={sort} onChange={setSort} />
         <FilterButton label="Tags" active={/(^|\s)-?(is|tag):/i.test(q)}>
           {(close) => <TagList tags={tags} query={q} onPick={(t, exclude) => { setQ((cur) => withTag(cur, t, exclude)); close(); }} />}
         </FilterButton>
+        <SortMenu sort={sort} onChange={setSort} />
         {filtersActive(f) && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear</button>}
       </div>
       <div className="small muted">

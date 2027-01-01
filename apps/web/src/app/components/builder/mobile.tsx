@@ -596,11 +596,11 @@ export default function MobileBuilder(props: BuilderProps) {
             <TypeFilter f={f} onChange={setF} options={types} />
             <button type="button" className={cx("mb-btn", (statsOpen || statsActive(f)) && "on")} onClick={() => setStatsOpen((o) => !o)}>Stats ▾</button>
             {statsOpen && <StatsFilter f={f} onChange={setF} bounds={bounds} />}
-            <SortMenu sort={sort} onChange={setSort} inline />
             <button type="button" className={cx("mb-btn", tagsOpen && "on")} onClick={() => setTagsOpen((o) => !o)}>Tags ▾</button>
             {tagsOpen && (
               <TagList tags={tags} query={q} onPick={addTag} className="chips mb-tags" />
             )}
+            <SortMenu sort={sort} onChange={setSort} inline />
             {active && <button type="button" className="link" onClick={() => setF(NO_FILTERS)}>Clear filters</button>}
           </div>
         )}

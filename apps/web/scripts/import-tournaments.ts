@@ -5,11 +5,12 @@
  *
  * - A tournament keeps its name, date, Challonge URL and each participant's final rank. Ties share places
  *   (Challonge ranks both losing semifinalists 3rd: they share 3rd to 4th).
- * - A participant is matched to an imported old account by the `tournaments[]` of the account's profile (the
- *   tournament's Challonge URL and the place), else by Discord name, else by the name without its `#1234`.
+ * - A participant is matched to an imported old account by Discord name, else by the name without its `#1234`, else
+ *   by the `tournaments[]` of the account's profile (the tournament's Challonge URL and the place). The name goes
+ *   first because tied players share a place.
  *   An account that has been claimed gives its new user ID. Unmatched participants keep only their name.
- * - The deck is the one the account's profile lists for that tournament, else the one in the tournament's
- *   description for that name; it must be an imported decklist.
+ * - The deck is the one in the tournament's description for that name, else the one the account's profile lists for
+ *   that tournament; it must be an imported decklist.
  * - Match results are not in the backup: these tournaments have no brackets and don't count for ratings.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -59,13 +60,13 @@ for (const file of readdirSync(values.dir).filter((f) => f.endsWith(".json")).so
     const rank = p.final_rank;
     const tied = rank === null ? 0 : ranks.filter((r) => r === rank).length;
     const byProfile = users.filter((u) => entriesOf(u).some((e) => e.url === url && e.place === rank));
-    const owner = (byProfile.length === 1 ? byProfile[0] : null)
-      ?? users.find((u) => norm(nameOf(u)) === norm(p.name))
+    const owner = users.find((u) => norm(nameOf(u)) === norm(p.name))
       ?? users.find((u) => base(nameOf(u)) === base(p.name) || norm(u.username) === base(p.name))
+      ?? (byProfile.length === 1 ? byProfile[0] : null)
       ?? null;
     const entry = owner ? entriesOf(owner).find((e) => e.url === url) : undefined;
     const listed = raw.description?.find((d) => norm(d.name) === norm(p.name));
-    const wanted = deckId(entry?.decklistUsed) ?? deckId(listed?.decklist);
+    const wanted = deckId(listed?.decklist) ?? deckId(entry?.decklistUsed);
     const [d] = wanted ? await db.select({ id: deck.id, version: deck.currentVersionId }).from(deck).where(eq(deck.id, wanted)) : [];
     await db.insert(tournamentPlayer).values({
       tournamentId: id, userId: owner?.claimedBy ?? null, legacyUserId: owner?.id ?? null, name: p.name, deckId: d?.id ?? null, deckVersionId: d?.version ?? null,

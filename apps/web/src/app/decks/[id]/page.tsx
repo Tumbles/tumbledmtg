@@ -12,6 +12,7 @@ import { HoverArea } from "../../components/hover";
 import { Mana } from "../../components/mana";
 import { getDb } from "@/db";
 import { cardPictureUrl, findCard, getPool } from "@/lib/cards";
+import { PoolWarnClose } from "@/app/components/decks/pool-warn-close";
 import { KeystoneButton } from "../../components/decks/keystone-button";
 import { loadDeckPreview, loadKeystoneChoices } from "../../components/tournaments/deck-preview";
 import { listKeystone } from "@/lib/keystone";
@@ -137,6 +138,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
             )}
           </div>
         </div>
+        <PoolWarnClose />
         <div className="deck-actions">
           {/* One fixed order for every deck: the buttons everybody sees first, then the ones only some people see */}
           <Link className="button secondary" href={`/build?from=${d.id}`}>Edit a Copy</Link>

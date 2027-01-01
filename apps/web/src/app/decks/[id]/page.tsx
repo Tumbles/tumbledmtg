@@ -101,7 +101,6 @@ export default async function DeckPage({ params, searchParams }: { params: Param
         <div className="deck-main">
           <div className="deck-title">
             <h1>{d.name}</h1>
-            {d.botPick && <span className="chip bot-chip"><BotPickIcon /></span>}
             {d.stars > 0 && <span className="deck-stars" title={`${d.stars} ${d.stars === 1 ? "star" : "stars"}`}>{"★".repeat(Math.min(d.stars, 5))}</span>}
           </div>
           <div className="deck-details">
@@ -112,6 +111,7 @@ export default async function DeckPage({ params, searchParams }: { params: Param
               </span>
             )}
             <span className="chip" title="Last updated">{d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</span>
+            {d.botPick && <span className="chip bot-chip"><BotPickIcon /></span>}
             {oldCards.size > 0 && (
               <details className="chip pool-warn old">
                 <summary>⚠ {oldCards.size} {oldCards.size === 1 ? "card is an old version" : "cards are old versions"}</summary>

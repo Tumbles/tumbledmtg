@@ -5,6 +5,7 @@ import { eq } from "drizzle-orm";
 import { MatchHistoryTable } from "../../../components/match-history-table";
 import { getDb } from "@/db";
 import { user } from "@/db/schema";
+import { isBotName } from "@/lib/bot";
 import { displayName, matchHistory } from "@/lib/play";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +13,7 @@ type Params = Promise<{ username: string }>;
 type Search = Promise<{ page?: string; bot?: string }>;
 
 const PER_PAGE = 18;
+const isBot = (h: { source: string; opponent: string; opponentUsername: string | null }) => h.source === "ai" || (!h.opponentUsername && isBotName(h.opponent));
 
 async function load(username: string) {
   const [u] = await getDb().select({ id: user.id, name: displayName, username: user.username }).from(user)
@@ -30,13 +32,13 @@ export default async function MatchHistoryPage({ params, searchParams }: { param
   const sp = await searchParams;
   const all = await matchHistory(getDb(), u.id, 5000);
   const hideBot = sp.bot === "hide";
-  const shown = hideBot ? all.filter((h) => h.source !== "ai") : all;
+  const shown = hideBot ? all.filter((h) => !isBot(h)) : all;
   const pages = Math.max(1, Math.ceil(shown.length / PER_PAGE));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(sp.page)) || 1));
   const rows = shown.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const won = all.filter((h) => h.result === "win").length;
   const lost = all.filter((h) => h.result === "loss").length;
-  const vsBot = all.filter((h) => h.source === "ai").length;
+  const vsBot = all.filter(isBot).length;
   const href = (p: number, bot = hideBot) => {
     const q = new URLSearchParams();
     if (bot) q.set("bot", "hide");

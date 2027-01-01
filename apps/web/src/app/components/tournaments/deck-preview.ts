@@ -1,5 +1,7 @@
-import { countedEntries, fromList, getFormat, highestArt, validate, type Row } from "@tbld/rules";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import { countedEntries, fromList, getFormat, highestArt, validate, type Row, type StoredEntry } from "@tbld/rules";
 import { getDb } from "@/db";
+import { deck, deckVersion } from "@/db/schema";
 import { cardPictureUrl, findCard, isLandName, keystoneKind } from "@/lib/cards";
 import { deckArtCard, rankDeckCards, type TierEntry } from "@/lib/deck-art";
 import { deckColors } from "@/lib/deck-colors";
@@ -60,4 +62,52 @@ export async function loadKeystoneChoices(deckId: string, viewerId: string, keys
   if (!p) return null;
   const ranked = rankDeckCards(p.groups, keystoneKind, keystone);
   return { current: ranked[0]?.name ?? null, cards: ranked.map((r) => ({ name: r.name, n: r.n, tier: r.tier, pic: r.card.pic })) };
+}
+
+const artCache = new Map<string, { at: number; sha: string | null }>();
+
+/**
+ * The picture (hash) of the art card of each of these public decks, for list pages: one query for the lists, no stacks or pictures loaded.
+ * A public list never changes, so answers are kept for an hour per keystone list.
+ */
+export async function loadDeckArts(deckIds: readonly string[], keystone: readonly TierEntry[]): Promise<Map<string, string>> {
+  const sig = keystone.map((e) => `${e.tier}:${e.name}`).join("|");
+  const now = Date.now();
+  const out = new Map<string, string>();
+  const todo: string[] = [];
+  for (const id of new Set(deckIds)) {
+    const hit = artCache.get(`${sig}#${id}`);
+    if (hit && now - hit.at < 3_600_000) { if (hit.sha) out.set(id, hit.sha); } else todo.push(id);
+  }
+  if (!todo.length) return out;
+  const db = getDb();
+  const rows = await db.select({ id: deck.id, format: deck.format, categories: deckVersion.categories, entries: deckVersion.entries })
+    .from(deck).innerJoin(deckVersion, eq(deckVersion.id, deck.currentVersionId))
+    .where(and(inArray(deck.id, todo), eq(deck.visibility, "public"), isNull(deck.deletedAt)));
+  const chosen = new Map<string, StoredEntry>();
+  for (const r of rows) {
+    try {
+      const state = fromList({ categories: r.categories, entries: r.entries } as never, r.format);
+      const main = getFormat(r.format).sections.find((s) => s.id === "main");
+      const sec = main ? state.sections[main.id] : undefined;
+      const groups = main && sec ? sectionGroups(sec, main.label, () => ({ pic: null })) : [];
+      const card = deckArtCard(groups, keystoneKind, keystone);
+      const entry = card && (r.entries as StoredEntry[]).find((e) => e.section === "main" && e.name === card.name);
+      if (entry) chosen.set(r.id, entry);
+    } catch { /* a list that doesn't parse has no art */ }
+  }
+  const versions = await versionInfo(db, [...chosen.values()]).catch(() => new Map<number, VersionInfo>());
+  for (const id of todo) {
+    const e = chosen.get(id);
+    let sha: string | null = null;
+    if (e) {
+      const c = findCard(e.name);
+      const old = typeof e.cardVersionId === "number" ? versions.get(e.cardVersionId) : undefined;
+      // A card that has left the pool, or an older version of one, shows as saved in the list (as on the tournament page)
+      sha = (!c && old) || (old && !old.current) ? old.picture : c?.picture ?? null;
+    }
+    artCache.set(`${sig}#${id}`, { at: now, sha });
+    if (sha) out.set(id, sha);
+  }
+  return out;
 }

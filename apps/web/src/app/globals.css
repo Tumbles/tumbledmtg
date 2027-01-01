@@ -451,3 +451,38 @@ button.vs-ai-btn { background: linear-gradient(160deg, #313a30, var(--panel) 65%
 .keystone-pick ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; }
 .keystone-pick button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 4px 8px; }
 .keystone-pick img { border-radius: 3px; }
+
+/* Tournaments page: upcoming cards, and past tournaments as rows with the winning deck's art fading in from the right */
+.tl-ups { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tl-up { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; background: linear-gradient(120deg, #1f2a22, var(--panel) 65%); border: 1px solid #2f5a3d; border-radius: 14px; padding: 16px 18px; }
+.tl-up .date-tile { min-width: 70px; padding: 6px 12px; }
+.tl-up .date-tile b { font-size: 1.9rem; }
+.tl-up .date-tile span { font-size: 11px; }
+.tl-up .date-tile small { margin-top: 3px; font-size: 11.5px; }
+.tl-up-name { font-size: 1.2rem; display: block; }
+.tl-up-text > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tl-year { margin: 26px 0 8px; font-size: 1.05rem; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.tl-rows { display: grid; gap: 6px; }
+.tl-row { position: relative; display: grid; grid-template-columns: minmax(0, 1.5fr) 90px minmax(0, 1.3fr) 130px; gap: 12px; align-items: center; padding: 10px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; min-height: 56px; }
+.tl-row > * { position: relative; z-index: 2; }
+.tl-name { font-weight: 600; }
+.tl-players { font-size: 14px; }
+.tl-winner { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tl-who { display: inline-flex; align-items: center; min-width: 0; }
+.tl-who .player-link { display: inline-flex; align-items: center; gap: 8px; line-height: 1.2; }
+.tl-winner .stars { display: inline-flex; align-items: center; line-height: 1; color: #e6c35c; letter-spacing: 1px; white-space: nowrap; }
+.tl-date { text-align: right; font-size: 14px; text-shadow: 0 1px 4px #000; }
+.tl-art { position: absolute !important; right: 0; top: 0; bottom: 0; width: 38%; z-index: 1 !important; -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); mask-image: linear-gradient(90deg, transparent, #000 85%); opacity: .7; pointer-events: none; }
+.tl-art img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; display: block; }
+.tl-cancelled { margin-top: 22px; }
+.tl-cancelled ul { margin: 8px 0 0; padding-left: 18px; }
+@media (max-width: 800px) {
+  .tl-ups { grid-template-columns: 1fr; }
+  .tl-up { grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; }
+  .tl-up-btn { grid-column: 1 / -1; text-align: center; }
+  .tl-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 11px 14px; }
+  .tl-date { grid-column: 2; grid-row: 1; font-size: 12.5px; }
+  .tl-players { grid-column: 2; grid-row: 2; font-size: 12.5px; text-align: right; }
+  .tl-winner { grid-column: 1; grid-row: 2; }
+  .tl-art { width: 60%; opacity: .4; }
+}

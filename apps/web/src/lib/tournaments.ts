@@ -726,6 +726,9 @@ export interface ScheduleRow {
   winner: string | null;
   /** The winner's profile; null for a TumbleBot or an old name with no account. */
   winnerUsername: string | null;
+  /** The winner's deck and its stars from this tournament; null when unknown. */
+  winnerDeckId: string | null;
+  winnerStars: number | null;
 }
 
 /** Every tournament for the schedule: upcoming and running first, then the past ones, newest first. */
@@ -733,14 +736,14 @@ export async function schedule(db: Db): Promise<{ live: ScheduleRow[]; past: Sch
   const count = sql<number>`(select count(*)::int from tournament_player tp where tp.tournament_id = "tournament"."id" and tp.removed_at is null)`;
   const rows = await db.select({ id: tournament.id, kind: tournament.kind, name: tournament.name, startsAt: tournament.startsAt, status: tournament.status, structure: tournament.structure, players: count })
     .from(tournament).orderBy(desc(tournament.startsAt));
-  const winners = await db.select({ id: tournamentPlayer.id, tournamentId: tournamentPlayer.tournamentId, name: tournamentPlayer.name, username: user.username })
+  const winners = await db.select({ id: tournamentPlayer.id, tournamentId: tournamentPlayer.tournamentId, name: tournamentPlayer.name, username: user.username, deckId: tournamentPlayer.deckId, stars: sql<number | null>`coalesce(${tournamentPlayer.starsOverride}, ${tournamentPlayer.stars})` })
     .from(tournamentPlayer).leftJoin(user, eq(user.id, tournamentPlayer.userId))
     .where(and(eq(tournamentPlayer.placeLow, 1), eq(tournamentPlayer.placeHigh, 1)));
   const oldNames = await legacyUsernames(db, inArray(tournamentPlayer.id, winners.filter((w) => !w.username).map((w) => w.id)));
   const won = new Map(winners.map((w) => [w.tournamentId, w]));
   const all: ScheduleRow[] = rows.map((r) => {
     const w = won.get(r.id);
-    return { ...r, winner: w?.name ?? null, winnerUsername: w ? w.username ?? oldNames.get(w.id) ?? null : null };
+    return { ...r, winner: w?.name ?? null, winnerUsername: w ? w.username ?? oldNames.get(w.id) ?? null : null, winnerDeckId: w?.deckId ?? null, winnerStars: w?.stars ?? null };
   });
   return { live: all.filter((r) => LIVE.includes(r.status)).reverse(), past: all.filter((r) => !LIVE.includes(r.status)) };
 }

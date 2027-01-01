@@ -23,6 +23,7 @@ services:
     environment:
       DATABASE_URL: postgres://tumbledmtg:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db:5432/tumbledmtg
       CARDS_JSON: /data/cards.json
+      PICTURES_DIR: /srv/pictures
       PICTURE_BASE_URL: ${PICTURE_BASE_URL:-/pictures}
       # Online play (docs/game-server-api.md). GAME_SERVER_SECRET goes in deploy/.env.
       GAME_SERVER_URL: http://game:8091
@@ -30,6 +31,7 @@ services:
       WEB_INTERNAL_URL: http://web:3000
     volumes:
       - ./data:/data:ro
+      - ./pictures:/srv/pictures:ro
     depends_on:
       db: { condition: service_healthy }
 

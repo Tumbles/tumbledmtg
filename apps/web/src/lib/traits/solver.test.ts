@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseQuestion } from "./chooser";
+import { chooseQuestion, questionKey } from "./chooser";
 import { scaled, solve, solvePressed, type SolverDeck, type SolverPick } from "./solver";
 
 const deck = (...cards: number[]): SolverDeck => ({ cards: Int32Array.from(cards), amounts: Float64Array.from(cards, () => 1) });
@@ -98,6 +98,14 @@ describe("trait solver", () => {
     const picks = [pick(0, 1), pick(0, 2), pick(1, 3), pick(2, 4)];
     const q = await chooseQuestion({ decks: row, cardCount: 45, traitCount: 1, pool: row.map((_, i) => i), legal: row.map(() => true), starred: row.map(() => false), crossTraits: [], picks, solution: solve(row, 45, 1, picks), skip: new Set(["0:0|0:1", "0:1|0:3"]), only: 0, locked: [1] });
     expect([q!.a.deck, q!.b.deck].sort()).toEqual([1, 2]);
+  });
+  it("doesn't ask a locked deck what its earlier answers already tell", async () => {
+    // 0 to 8 are in order. Deck 9 lost to 2, 3 and 4 and beat 6, 7 and 8, so only 5 is open; 0 and 1 are well above it.
+    const row = Array.from({ length: 10 }, (_, i) => deck(2 * i, 2 * i + 1));
+    const picks = [...Array.from({ length: 8 }, (_, i) => pick(i, i + 1)), ...[2, 3, 4].map((i) => pick(i, 9)), ...[6, 7, 8].map((i) => pick(9, i))];
+    const asked = picks.map((p) => questionKey({ a: p.hi, b: p.lo }));
+    const q = await chooseQuestion({ decks: row, cardCount: 20, traitCount: 1, pool: row.map((_, i) => i), legal: row.map(() => true), starred: row.map(() => false), crossTraits: [], picks, solution: solve(row, 20, 1, picks), skip: new Set(asked), only: 0, locked: [9] });
+    expect([q!.a.deck, q!.b.deck].sort()).toEqual([5, 9]);
   });
   it("still asks about a locked deck that nothing is likely to move", async () => {
     // Deck 1 beat 2 and lost to 0; 3 plays the same cards as 2 and hasn't been asked about.

@@ -50,35 +50,38 @@ export interface ChooserInput {
 }
 
 /**
- * How likely the first side of a question is to be the higher one. Fitted to 589 of Brett's answers, each predicted from those
- * before it. A score alone says little, because the solver never gives more than the answers call for: a side that has only won so
- * far often belongs much higher, and a side that keeps losing rarely beats anything above it. What counts:
- * the gap between the scores (hardly more for a large gap than for a medium one), the share of comparisons each side won, and
- * how far above something a side lost to, or below something it beat, the other side scores. The more a side has won, the more the last counts.
+ * How likely the first side of a question is to be the higher one. Fitted to 865 of Brett's answers, each predicted from those
+ * before it. A score alone says little, because the solver never gives more than the answers call for. What counts:
+ * - the gap between the scores (hardly more for a large gap than for a medium one);
+ * - the share of comparisons each side won;
+ * - how many earlier answers already settle the question: losses of one side to something no higher than the other, and wins over
+ *   something no lower. With one of those, the other answer still came 32% of the time, with two 22%, with five or more 6%;
+ * - how far below something a side beat the other one scores, which counts for more the more that side has won.
  */
 function beliefs(at: (s: Question["a"]) => number, picks: readonly SolverPick[]): (q: Question) => number {
-  type Record = { won: number; lost: number; beat: number; lostTo: number };
-  const records = new Map<string, Record>();
+  const records = new Map<string, { beat: number[]; lostTo: number[] }>();
+  const none = { beat: [], lostTo: [] };
+  const key = (s: Question["a"]) => `${s.trait}:${s.deck}`;
   const of = (s: Question["a"]) => {
-    const k = `${s.trait}:${s.deck}`;
-    if (!records.has(k)) records.set(k, { won: 0, lost: 0, beat: -1, lostTo: 2 });
-    return records.get(k)!;
+    if (!records.has(key(s))) records.set(key(s), { beat: [], lostTo: [] });
+    return records.get(key(s))!;
   };
   for (const p of picks) if (!p.equal) {
-    const [h, l] = [of(p.hi), of(p.lo)];
-    h.won++;
-    l.lost++;
-    h.beat = Math.max(h.beat, at(p.lo));
-    l.lostTo = Math.min(l.lostTo, at(p.hi));
+    of(p.hi).beat.push(at(p.lo));
+    of(p.lo).lostTo.push(at(p.hi));
   }
-  const share = (r: Record) => (r.won - r.lost) / (r.won + r.lost + 2);
+  /** What one side's own answers say for it against something at `other`. */
+  const own = (s: Question["a"], other: number) => {
+    const { beat, lostTo } = records.get(key(s)) ?? none;
+    const above = Math.max(-1, ...beat) - other;
+    return 2 * (beat.length - lostTo.length) / (beat.length + lostTo.length + 2)
+      + 0.46 * (above > 0 ? above / (above + 0.05) : 0) * Math.log1p(beat.length)
+      + 0.16 * Math.log1p(beat.filter((x) => x >= other - 0.03).length)
+      - Math.log1p(lostTo.filter((x) => x <= other + 0.03).length);
+  };
   return (q) => {
-    const [a, b] = [of(q.a), of(q.b)];
     const [x, y] = [at(q.a), at(q.b)];
-    const gap = x - y;
-    const by = (d: number) => (d > 0 ? d / (d + 0.05) : 0);
-    return 1 / (1 + Math.exp(-(0.58 * (gap / (Math.abs(gap) + 0.1)) + 2.01 * (share(a) - share(b))
-      + 1.19 * (by(x - b.lostTo) - by(y - a.lostTo)) + 0.63 * (by(a.beat - y) * Math.log1p(a.won) - by(b.beat - x) * Math.log1p(b.won)))));
+    return 1 / (1 + Math.exp(-(0.82 * ((x - y) / (Math.abs(x - y) + 0.1)) + own(q.a, y) - own(q.b, x))));
   };
 }
 
@@ -140,7 +143,7 @@ const TRIES = 300;
  * The question expected to move the scores the most: for each answer, how far every deck's scores would move, weighed by how
  * likely that answer looks now, and by how much the earlier questions leave open. A
  * question whose answer looks certain counts for less still, since a very unlikely answer would move the scores enormously. A quick estimate picks the best candidates out of thousands; those are solved for real.
- * With one deck locked, only how far that deck's own score would move counts, however little that is. Every question about it is
+ * With one deck locked, only how far that deck's own score would move counts, however little that is, and less the more certain the answer looks. Every question about it is
  * then tried with a short solve instead of the estimate, and the best of those are solved for real.
  */
 export async function chooseQuestion(inp: ChooserInput): Promise<Question | null> {
@@ -221,7 +224,7 @@ export async function chooseQuestion(inp: ChooserInput): Promise<Question | null
   };
   const expected = (q: Question, sweeps?: number) => {
     const p = first(q);
-    return p * change(q.a, q.b, sweeps) + (1 - p) * change(q.b, q.a, sweeps);
+    return (p * change(q.a, q.b, sweeps) + (1 - p) * change(q.b, q.a, sweeps)) * (own === null ? 1 : 4 * p * (1 - p));
   };
   found.sort((x, y) => y.v - x.v);
   if (own !== null) {

@@ -444,7 +444,7 @@ export async function getAutosave(db: Db, ownerId: string, id: number) {
 
 export interface VersionInfo {
   picture: string | null;
-  /** The mana cost of that version, for a card that is no longer in the pool. */
+  /** The mana cost of that version. */
   cost: string;
   validFrom: string;
   current: boolean;

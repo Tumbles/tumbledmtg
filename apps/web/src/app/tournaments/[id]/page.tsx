@@ -10,7 +10,6 @@ import { AutoRefresh } from "../../components/tournaments/auto-refresh";
 import { LocalDateTile, LocalTime } from "../../components/tournaments/local-time";
 import { CancelTournament, RemovePlayer, SetResult, SetStars } from "../../components/tournaments/organiser-tools";
 import { EditTournament } from "../../components/tournaments/tournament-forms";
-import { DeckStacks } from "../../components/decks/stacks";
 import { DeckHover } from "../../components/tournaments/deck-hover";
 import { BAR_COLORS, colorLabel, loadDeckPreview, type DeckPreview } from "../../components/tournaments/deck-preview";
 import { TournamentActions } from "../../components/tournaments/tournament-actions";
@@ -134,7 +133,7 @@ export default async function TournamentPage({ params }: { params: Params }) {
             const done = finished || legacy;
             return (
               <DeckHover key={p.id} className={["trn-row", done && i === 0 && "win", pv?.art && "has-art"].filter(Boolean).join(" ")} style={pv?.art ? ({ "--art": `url("${artUrl(pv.art, "row")}")` } as CSSProperties) : undefined}
-                preview={pv && pv.groups.length ? <DeckStacks groups={pv.groups} /> : null}>
+                cards={pv && pv.groups.length ? pv.groups.flatMap((g) => g.cards) : null}>
                 {done ? <span className={`trn-place p${p.placeLow && p.placeLow <= 3 ? p.placeLow : 0}`}>{placeLabel(p.placeLow, p.placeHigh)}</span> : <span />}
                 <span className="trn-stars">
                   {v.organiser && finished && !legacy ? <SetStars id={t.id} playerId={p.id} stars={p.stars} /> : p.stars ? <span className="stars" title={`${p.stars} stars`}>{"★".repeat(Math.min(p.stars, 5))}</span> : null}

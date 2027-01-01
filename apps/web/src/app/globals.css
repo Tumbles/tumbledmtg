@@ -519,9 +519,9 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 .deck-row { position: relative; display: flex; align-items: center; gap: 16px; min-height: 84px; padding: 10px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .deck-row-art { position: absolute; right: 0; top: 0; width: 50%; height: 100%; object-fit: cover; object-position: 50% var(--art-y); opacity: .7; pointer-events: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); mask-image: linear-gradient(90deg, transparent, #000 85%); }
 .deck-row-text { position: relative; flex: 1; min-width: 0; display: grid; gap: 2px; text-shadow: 0 1px 4px #000; }
-.deck-row-name { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.deck-row-name a { font-weight: 600; font-size: 1.1rem; color: var(--text); overflow-wrap: anywhere; }
-.deck-row-stars { color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
+.deck-row-name { overflow-wrap: anywhere; }
+.deck-row-name a { margin-right: 10px; font-weight: 600; font-size: 1.1rem; color: var(--text); }
+.deck-row-stars { display: inline-block; color: var(--accent); letter-spacing: 1px; white-space: nowrap; }
 .deck-row-by { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
 .deck-row-dots { display: inline-flex; gap: 4px; }
 .deck-row-dots span { width: 11px; height: 11px; border-radius: 50%; }

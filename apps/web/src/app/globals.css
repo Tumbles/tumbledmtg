@@ -548,6 +548,17 @@ button.vs-ai-btn, .button.vs-ai-btn, button.tb-btn { background: linear-gradient
 .bot-ladder summary::before { content: "▸"; color: var(--muted); }
 .bot-ladder[open] summary::before { content: "▾"; }
 .bot-ladder summary h2 { margin: 0; }
+.deck-pager { display: flex; justify-content: center; align-items: center; gap: 18px; margin: 18px 0; }
+.deck-pager .off { color: var(--muted); opacity: .5; }
+.prev-versions { margin-top: 18px; }
+.prev-versions summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; }
+.prev-versions summary::-webkit-details-marker { display: none; }
+.prev-versions summary::before { content: "▸"; color: var(--muted); }
+.prev-versions[open] summary::before { content: "▾"; }
+.prev-versions summary h2 { margin: 0; }
+.version-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-top: 12px; }
+.version-card { display: grid; gap: 4px; align-content: start; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.version-card img { width: 100%; height: auto; border-radius: 8px; }
 .empty-card { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 26px 16px; border: 1px dashed var(--line); border-radius: 12px; background: var(--panel); margin: 10px 0; }
 .empty-card p { margin: 0; }
 .tb-start { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }

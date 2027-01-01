@@ -1,9 +1,12 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { SiteCard } from "@tbld/cards";
 import { CardArt } from "../../components/card-art";
+import { DeckRow } from "../../components/decks/deck-row";
+import { loadDeckRowData } from "../../components/decks/row-data";
+import { Mana } from "../../components/mana";
 import { CardText } from "./card-text";
 import { getDb } from "@/db";
 import { card as cardTable, cardAlias, cardVersion } from "@/db/schema";
@@ -38,7 +41,7 @@ async function renamedTo(name: string): Promise<string | null> {
 async function versionsOf(name: string) {
   try {
     return await getDb()
-      .select({ versionNo: cardVersion.versionNo, validFrom: cardVersion.validFrom })
+      .select({ versionNo: cardVersion.versionNo, validFrom: cardVersion.validFrom, picture: sql<string | null>`${cardVersion.data}->>'picture'` })
       .from(cardVersion)
       .innerJoin(cardTable, eq(cardVersion.cardId, cardTable.id))
       .where(eq(cardTable.name, name))
@@ -71,6 +74,7 @@ export default async function CardPage({ params }: { params: Params }) {
   }
   const versions = await versionsOf(c.name);
   const decks = await publicDecksWithCard(getDb(), c.name).catch(() => []);
+  const rowData = await loadDeckRowData(decks.map((d) => d.id)).catch(() => new Map());
   const scores = await traitScores(getDb()).catch(() => ({}));
   const tokenNames = new Set((c.tokens ?? []).map((t) => t.name));
   const related = c.related.filter((r) => !tokenNames.has(r));
@@ -94,7 +98,7 @@ export default async function CardPage({ params }: { params: Params }) {
         )}
       </div>
       <div>
-        <h1>{c.name} <span className="muted">{c.cost}</span></h1>
+        <h1>{c.name} <Mana cost={c.cost} /></h1>
         <p>{c.typeLine}{pt(c) && ` · ${pt(c)}`}</p>
         {c.text && <div className="oracle"><CardText text={c.text} /></div>}
         {c.backFace && (
@@ -129,27 +133,27 @@ export default async function CardPage({ params }: { params: Params }) {
         {decks.length > 0 && (
           <>
             <h2>Decks that play this card</h2>
-            <ul>
-              {decks.map((d) => (
-                <li key={d.id}><Link href={`/decks/${d.id}`}>{d.name}</Link> <span className="muted">· {d.owner}</span></li>
-              ))}
-            </ul>
+            <div className="deck-rows-list">
+              {decks.map((d) => {
+                const x = rowData.get(d.id);
+                return <DeckRow key={d.id} id={d.id} name={d.name} owner={d.owner} date={d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })} stars={d.stars} colors={x?.colors ?? []} art={x?.art ?? null} />;
+              })}
+            </div>
           </>
         )}
         {versions.length > 1 && (
-          <>
-            <h2>Versions</h2>
-            <table>
-              <tbody>
-                {versions.map((v) => (
-                  <tr key={v.versionNo}>
-                    <td>Version {v.versionNo}</td>
-                    <td className="muted">{v.validFrom}{v.versionNo === versions.length ? " (current)" : ""}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
+          <details className="prev-versions">
+            <summary><h2>Previous Versions</h2></summary>
+            <div className="version-grid">
+              {versions.slice(1).map((v) => (
+                <div key={v.versionNo} className="version-card">
+                  <CardArt name={`${c.name}, version ${v.versionNo}`} picture={v.picture} />
+                  <b>Version {v.versionNo}</b>
+                  <span className="muted">{v.validFrom}</span>
+                </div>
+              ))}
+            </div>
+          </details>
         )}
       </div>
     </div>

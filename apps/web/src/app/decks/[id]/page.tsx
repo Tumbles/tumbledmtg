@@ -76,6 +76,13 @@ export default async function DeckPage({ params, searchParams }: { params: Param
     return { c, old, gone, stale, pic, note };
   };
 
+  // Cards in the pool whose saved version is older than today's, counted once each and never together with the cards that have left the pool
+  const outOfPool = new Set(missing);
+  const oldCards = new Set(format.sections.flatMap((s) => {
+    const sec = state.sections[s.id];
+    return sec ? [...sec.loose, ...sec.categories.flatMap((c) => c.rows)].filter((r) => !outOfPool.has(r.name) && resolve(s.id, r).stale).map((r) => r.name) : [];
+  }));
+
   const line = (section: string, row: Row) => {
     const { c, old, gone, stale, pic, note } = resolve(section, row);
     return (
@@ -103,6 +110,12 @@ export default async function DeckPage({ params, searchParams }: { params: Param
               </span>
             )}
             <span className="chip" title="Last updated">{d.updatedAt.toLocaleDateString("en-US", { dateStyle: "medium" })}</span>
+            {oldCards.size > 0 && (
+              <details className="chip pool-warn old">
+                <summary>⚠ {oldCards.size} {oldCards.size === 1 ? "card is an old version" : "cards are old versions"}</summary>
+                <div>{[...oldCards].join(", ")}</div>
+              </details>
+            )}
             {missing.length > 0 && (
               <details className="chip pool-warn">
                 <summary>⚠ {missing.length} {missing.length === 1 ? "card" : "cards"} not in the current pool</summary>

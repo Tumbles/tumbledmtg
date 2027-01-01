@@ -31,6 +31,12 @@ export function getPool(): Pool {
   return pool;
 }
 
+/** Changes whenever the card pool file does (a launch): caches of anything derived from the pool include it. */
+export function poolVersion(): string {
+  getPool();
+  return cache!.key;
+}
+
 export function findCard(name: string): SiteCard | undefined {
   return getPool().byName.get(name.toLowerCase());
 }

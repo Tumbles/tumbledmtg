@@ -2,7 +2,8 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { countedEntries, fromList, getFormat, highestArt, validate, type Row, type StoredEntry } from "@tbld/rules";
 import { getDb } from "@/db";
 import { deck, deckVersion } from "@/db/schema";
-import { cardPictureUrl, findCard, isLandName, keystoneKind } from "@/lib/cards";
+import { keystonePicture } from "@/lib/art";
+import { cardPictureUrl, findCard, isLandName, keystoneKind, poolVersion } from "@/lib/cards";
 import { deckArtCard, rankDeckCards, type TierEntry } from "@/lib/deck-art";
 import { deckArtCache as artCache } from "@/lib/keystone";
 import { deckColors } from "@/lib/deck-colors";
@@ -51,7 +52,9 @@ export async function loadDeckPreview(deckId: string, viewerId: string | null, k
   }) : [];
   const card = deckArtCard(groups, keystoneKind, keystone);
   const colors = deckColors(d.list.entries, (n) => (isLandName(n) ? [] : findCard(n)?.colors));
-  return { art: card?.pic ?? null, colors, groups };
+  // The art follows the card's current version, whatever version the list saved (the stacks above keep the saved ones)
+  const artSha = card ? keystonePicture(card.name, versions.get(versionOf.get(`main:${card.name}`) as number)) : null;
+  return { art: cardPictureUrl(artSha) ?? card?.pic ?? null, colors, groups };
 }
 
 export const colorLabel = (shares: number[]) => (shares.some((x) => x > 0) ? BAR.filter((_, i) => shares[i]! > 0).join("") : "Colourless");
@@ -70,7 +73,7 @@ export async function loadKeystoneChoices(deckId: string, viewerId: string, keys
  * A public list never changes, so answers are kept for an hour per keystone list.
  */
 export async function loadDeckArts(deckIds: readonly string[], keystone: readonly TierEntry[]): Promise<Map<string, string>> {
-  const sig = keystone.map((e) => `${e.tier}:${e.name}`).join("|");
+  const sig = poolVersion() + "#" + keystone.map((e) => `${e.tier}:${e.name}`).join("|");
   const now = Date.now();
   const out = new Map<string, string>();
   const todo: string[] = [];
@@ -100,10 +103,8 @@ export async function loadDeckArts(deckIds: readonly string[], keystone: readonl
     const e = chosen.get(id);
     let sha: string | null = null;
     if (e) {
-      const c = findCard(e.name);
       const old = typeof e.cardVersionId === "number" ? versions.get(e.cardVersionId) : undefined;
-      // A card that has left the pool, or an older version of one, shows as saved in the list (as on the tournament page)
-      sha = (!c && old) || (old && !old.current) ? old.picture : c?.picture ?? null;
+      sha = keystonePicture(e.name, old);
     }
     artCache.set(`${sig}#${id}`, { at: now, sha });
     if (sha) out.set(id, sha);

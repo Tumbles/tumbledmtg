@@ -454,6 +454,8 @@ export interface VersionInfo {
   current: boolean;
   /** The whole card at that version. */
   card: SiteCard;
+  /** The card's newest version as the site has it (under its current name, so a renamed card can be followed). */
+  latest: SiteCard;
 }
 
 /** For the card versions that a list uses: picture, date, and whether it is still the card's current version. */
@@ -470,6 +472,6 @@ export async function versionInfo(db: Db, entries: readonly StoredEntry[]): Prom
   // Only functional differences (cost, types, P/T, rules text) make a version old; art changes don't.
   return new Map(rows.map((r) => {
     const n = newest.get(r.cardId);
-    return [r.id, { picture: r.data.picture, cost: r.data.cost, validFrom: r.validFrom, current: !n || functionalKey(n) === functionalKey(r.data), card: r.data }];
+    return [r.id, { picture: r.data.picture, cost: r.data.cost, validFrom: r.validFrom, current: !n || functionalKey(n) === functionalKey(r.data), card: r.data, latest: n ?? r.data }];
   }));
 }

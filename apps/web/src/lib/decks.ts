@@ -15,7 +15,7 @@ type Conn = Db | Tx;
 /** Thrown when someone tries to change or delete a published list: it is a public record. */
 export class DeckLockedError extends Error {
   constructor() {
-    super("A published list can't be changed. Use Edit a Copy to start from it.");
+    super("A public decklist can't be changed. Use Edit a Copy to start from it.");
   }
 }
 

@@ -43,7 +43,7 @@ export function DeleteDeckButton({ id, published = false }: { id: string; publis
   const [busy, setBusy] = useState(false);
   return (
     <button type="button" className="secondary" disabled={busy} onClick={async () => {
-      if (!window.confirm(published ? "Delete this published decklist? Your own deck is not affected." : "Delete this deck?")) return;
+      if (!window.confirm(published ? "Delete this public decklist? Your own deck is not affected." : "Delete this deck?")) return;
       setBusy(true);
       const res = await fetch(`/api/decks/${id}`, { method: "DELETE" });
       if (res.ok) router.push("/decks");

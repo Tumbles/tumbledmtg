@@ -76,7 +76,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
           <DeckTable decks={mine} showOwner={false} />
         </CollapsibleSection>
       )}
-      <h2>Published decklists</h2>
+      <h2>Public decklists</h2>
       <form className="searchbar" action="/decks" method="get" role="search">
         <input type="search" name="q" defaultValue={q} placeholder="Search deck titles, or by card info (name:bolt, t:dragon, o:flying, etc)" aria-label="Search decks by title or card" />
         {format && <input type="hidden" name="format" value={format} />}
@@ -87,7 +87,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
         <Link className={`button stars-filter${botOnly ? " on" : " secondary"}`} href={botHref} replace scroll={false} title="TumbleBot's Choice" aria-label="TumbleBot's Choice" aria-pressed={botOnly}><BotFace /></Link>
       </form>
       {r?.warnings.map((w) => <p key={w} className="error">{w}</p>)}
-      {pub.length ? <DeckTable decks={pub} showOwner /> : <p className="muted">No published decklists{q || format || minStars || botOnly ? " match" : " yet"}.</p>}
+      {pub.length ? <DeckTable decks={pub} showOwner /> : <p className="muted">No public decklists{q || format || minStars || botOnly ? " match" : " yet"}.</p>}
     </>
   );
 }

@@ -19,7 +19,7 @@ export async function LeaguePage({ month }: { month: string }) {
         {months.map((m) => <Link key={m} href={m === leagueMonth() ? "/league" : `/league/${m}`} className={m === month ? "on" : ""}>{monthLabel(m)}</Link>)}
       </nav>
       <p className="muted small">
-        Runs of {LEAGUE_RUN_MATCHES} best-of-3 matches. 1 point per match win, 1 more for a {LEAGUE_RUN_MATCHES}–0 run. Decks are published when a run ends.
+        Runs of {LEAGUE_RUN_MATCHES} best-of-3 matches. 1 point per match win, 1 more for a {LEAGUE_RUN_MATCHES}–0 run. Decks become public decklists when a run ends.
         {view.current ? "" : " This league has ended."}
       </p>
       <h2>Standings</h2>

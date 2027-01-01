@@ -122,12 +122,12 @@ button.toggle-btn { display: block; background: var(--bg); color: var(--text); b
 .deck-details { display: flex; gap: 8px 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; color: var(--muted); }
 .chip { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 13px; color: var(--text); }
 .chip.bot-chip { align-self: center; padding: 3px 8px; line-height: 1; }
-.chip.pool-warn { border-color: #8b4a4a; color: var(--danger); }
+.chip.pool-warn { position: relative; border-color: var(--danger); color: var(--danger); }
 .chip.pool-warn.old { border-color: var(--stale); color: var(--stale); }
 .pool-warn summary { cursor: pointer; list-style: none; }
 .pool-warn summary::-webkit-details-marker { display: none; }
-.pool-warn[open] { flex-basis: 100%; border-radius: 12px; padding: 6px 12px; }
-.pool-warn div { margin-top: 4px; }
+/* The card names float over the page, so opening a warning moves nothing */
+.pool-warn div { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: max-content; max-width: min(420px, calc(100vw - 48px)); background: var(--panel); color: var(--text); border: 1px solid currentColor; border-radius: 10px; padding: 8px 12px; box-shadow: 0 8px 24px #0009; }
 .deck-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 button.icon-btn { display: inline-flex; align-items: center; justify-content: center; padding: 8px 10px; }
 button.icon-btn.copied { color: var(--ok); border-color: var(--ok); }

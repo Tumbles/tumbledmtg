@@ -17,7 +17,7 @@ import { currentUser } from "@/lib/session";
 export const metadata: Metadata = { title: "Decks" };
 
 const PER_PAGE = 20;
-const OK_LABELS = ["✓✕", "↻✓", "✓"];
+const OK_LABELS = ["Any", "Current", "Legal"];
 const OK_TITLES = ["All decks (click: only decks without old card versions)", "Only decks without old card versions (click: only legal decks)", "Only legal decks (click: all decks)"];
 
 /** The deck's colour bar; lands are left out: the pool lists the colours a land makes, which would colour a deck of colourless cards. */
@@ -98,7 +98,7 @@ export default async function DecksPage({ searchParams }: { searchParams: Promis
         {okMode > 0 && <input type="hidden" name="ok" value={okMode} />}
         <button type="submit">Search</button>
         <Link className={`button stars-filter${minStars > 0 ? " on" : " secondary"}`} href={starsHref} replace scroll={false} title="Minimum stars" aria-label={`Minimum stars: ${minStars}`}>★ ≥ {minStars}</Link>
-        <Link className={`button stars-filter${okMode > 0 ? " on" : " secondary"}`} href={okHref} replace scroll={false} title={OK_TITLES[okMode]} aria-label={OK_TITLES[okMode]}>{OK_LABELS[okMode]}</Link>
+        <Link className={`button stars-filter ok-filter${okMode > 0 ? " on" : " secondary"}`} href={okHref} replace scroll={false} title={OK_TITLES[okMode]} aria-label={OK_TITLES[okMode]}>{OK_LABELS[okMode]}</Link>
         <Link className={`button stars-filter${botOnly ? " on" : " secondary"}`} href={botHref} replace scroll={false} title="TumbleBot's Choice" aria-label="TumbleBot's Choice" aria-pressed={botOnly}><BotFace /></Link>
       </form>
       {r?.warnings.map((w) => <p key={w} className="error">{w}</p>)}

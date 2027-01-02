@@ -52,6 +52,7 @@ label { display: grid; gap: 4px; color: var(--muted); font-size: 14px; }
 .stars-filter svg { vertical-align: middle; }
 .searchbar .stars-filter.secondary { padding: 7px 13px; }
 .searchbar .stars-filter { white-space: nowrap; font: inherit; font-weight: 600; }
+.searchbar .stars-filter.ok-filter { box-sizing: border-box; width: 6.5em; padding-left: 0; padding-right: 0; text-align: center; }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
 .tile { display: grid; gap: 6px; color: var(--text); position: relative; }
 .pic-slot { container-type: inline-size; position: relative; aspect-ratio: 5 / 7; }

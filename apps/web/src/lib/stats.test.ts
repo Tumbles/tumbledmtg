@@ -62,7 +62,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)("player one / player two statist
   it("sends each new game for seven days, then once a day at 07:00 UTC", async () => {
     let sent = 0;
     const send = async () => { sent++; };
-    const tick = (t: string) => st.statsTick(db, new Date(t), send);
+    const tick = (t: string) => st.statsTick(db, new Date(t), send, 7 * 86_400_000);
     expect(await tick("2027-01-01T12:00:00Z")).toBe(true);
     expect(await tick("2027-01-02T12:00:00Z")).toBe(false); // nothing new
     await game("m4", "a", 1, 1, 1, "y");

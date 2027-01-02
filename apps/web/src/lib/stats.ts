@@ -21,8 +21,11 @@ export interface GameFacts {
   decks?: { main: GameDeckCard[]; sideboard: GameDeckCard[] }[];
 }
 
-/** For this long after the spreadsheet is first filled, every new game is sent at once; afterwards once a day. */
-export const SEND_EACH_GAME_MS = 7 * 86_400_000;
+/**
+ * For this long after the spreadsheet is first filled, every new game is sent at once; afterwards once a day. No end
+ * for now (Brett, 2027-01-01, until he asks for once a day again: it was seven days, `7 * 86_400_000`).
+ */
+export const SEND_EACH_GAME_MS: number = Infinity;
 
 /** The site's day, which changes at 07:00 UTC with the Deck of the Day. */
 const siteDay = (t: Date) => Math.floor((t.getTime() - 7 * 3_600_000) / 86_400_000);
@@ -196,17 +199,17 @@ async function sendToSheet(tabs: Tab[]): Promise<void> {
 const state = globalThis as unknown as { statsSending?: boolean; statsFailedAt?: number };
 
 /**
- * Sends the statistics when they are due: the first time at once; for seven days after that whenever there is a new
- * game or rules period; then once a day, when the Deck of the Day changes. Returns whether it sent.
+ * Sends the statistics when they are due: the first time at once; for SEND_EACH_GAME_MS after that whenever there is a
+ * new game or rules period; then once a day, when the Deck of the Day changes. Returns whether it sent.
  */
-export async function statsTick(db: Db, now = new Date(), send = process.env.STATS_SHEET_URL ? sendToSheet : null): Promise<boolean> {
+export async function statsTick(db: Db, now = new Date(), send = process.env.STATS_SHEET_URL ? sendToSheet : null, eachGameFor = SEND_EACH_GAME_MS): Promise<boolean> {
   // After a failure, wait five minutes before trying again
   if (!send || state.statsSending || (state.statsFailedAt && now.getTime() - state.statsFailedAt < 300_000)) return false;
   const [s] = await db.select().from(statsSheet).where(eq(statsSheet.id, 1));
   const [g] = await db.select({ n: sql<number>`count(*)::int` }).from(gameStat).where(and(eq(gameStat.excluded, false)));
   const periods = await db.select().from(statsRulesPeriod).orderBy(asc(statsRulesPeriod.id));
   const signature = JSON.stringify([g!.n, periods.map((p) => [p.label, p.startedAt.getTime()])]);
-  const eachGame = s && now.getTime() - s.firstSentAt.getTime() < SEND_EACH_GAME_MS;
+  const eachGame = s && now.getTime() - s.firstSentAt.getTime() < eachGameFor;
   if (s && (eachGame ? signature === s.signature : siteDay(now) <= siteDay(s.lastSentAt))) return false;
   state.statsSending = true;
   try {

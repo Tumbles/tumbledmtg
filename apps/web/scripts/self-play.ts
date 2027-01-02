@@ -15,6 +15,7 @@ import { gameStat, match, matchPlayer } from "../src/db/schema";
 
 import { gameServer, gameServerMatchCount } from "../src/lib/game-server";
 import { maintenance } from "../src/lib/maintenance";
+import { pickBotDecks } from "../src/lib/bot-ratings";
 import { AI_NAME, botChoiceDecks, sendMatch } from "../src/lib/play";
 import { PLAY_FORMATS } from "../src/lib/play-config";
 
@@ -73,10 +74,9 @@ async function main() {
   const format = PLAY_FORMATS[0];
   while (n.done + n.active < wanted && n.active < atOnce && n.lost <= MAX_LOST && !maintenance()) {
     const decks = await botChoiceDecks(db, format);
-    const pick = () => decks[Math.floor(Math.random() * decks.length)]!;
     if (!decks.length) throw new Error("TumbleBot has no decks to choose from");
     const id = `${batch}-${randomBytes(9).toString("base64url")}`;
-    const seats = [pick(), pick()];
+    const seats = await pickBotDecks(db, decks, 2);
     await db.transaction(async (tx) => {
       await tx.insert(match).values({ id, format, bestOf: 1, clock: "none", source: "ai", rated: false, status: "starting" });
       await tx.insert(matchPlayer).values(seats.map((d, i) => ({

@@ -7,6 +7,7 @@ import { deck, deckVersion, legacyUser, match, matchGame, matchPlayer, tournamen
 import { gameServer } from "./game-server";
 import * as P from "./pairing";
 import { maintenance } from "./maintenance";
+import { pickBotDecks } from "./bot-ratings";
 import { botChoiceDecks, displayName, PlayError, recordMatch, sendMatch, usableDeck, type Seat, type Tx } from "./play";
 import { playChanged } from "./play-bus";
 import { PLAY_FORMATS } from "./play-config";
@@ -527,9 +528,8 @@ async function maybeStart(tx: Tx, t: T, now: number, created: string[], rng: P.R
     seeded = seeded.map((p, i) => ({ p, i })).sort((a, b) => (of(a.p) === of(b.p) ? 0 : of(b.p) - of(a.p)) || a.i - b.i).map((x) => x.p);
   }
   for (const [i, p] of seeded.entries()) await tx.update(tournamentPlayer).set({ seed: i + 1 }).where(eq(tournamentPlayer.id, p.id));
-  // Every TumbleBot is seeded below every human. Decklists are dealt from TumbleBot's choice list so that repeats are as even as possible.
-  const dealt: typeof botDecks = [];
-  while (dealt.length < botCount) dealt.push(...P.shuffle(botDecks, rng));
+  // Every TumbleBot is seeded below every human. Each TumbleBot draws its decklist from the choice list with a chance proportional to that deck's rating.
+  const dealt = await pickBotDecks(tx, botDecks, botCount, rng);
   const botRows: TP[] = [];
   for (let i = 0; i < botCount; i++) {
     const d = dealt[i]!;

@@ -13,6 +13,7 @@ import { isGuestEmail } from "./guest";
 import { afterLeagueMatch, joinLeagueQueue, myRun, type MyRun } from "./leagues";
 import { maintenance } from "./maintenance";
 import { isAway, onlineIds, playChanged } from "./play-bus";
+import { pickBotDecks } from "./bot-ratings";
 import { AWAY_MS, BOT_LOOP_PREFIX, CLOCK_CHOICES, clockById, DISCONNECT_SECONDS, isBotLoop, MATCH_STALE_MS, PLAY_FORMATS, queueById, QUEUES, SIDEBOARD_SECONDS, spectatable } from "./play-config";
 import { READY_SECONDS } from "./tournament-config";
 import { rateBotGame, rateBotMatch } from "./bot-ratings";
@@ -315,7 +316,7 @@ export async function botChoiceDecks(db: Conn, format: string): Promise<{ id: st
 /** A random legal deck from TumbleBot's choice list. */
 async function botChoiceDeck(db: Db, userId: string, format: string): Promise<UsableDeck> {
   const ok = await botChoiceDecks(db, format);
-  const pick = ok[Math.floor(Math.random() * ok.length)];
+  const [pick] = await pickBotDecks(db, ok);
   if (!pick) throw new PlayError("TumbleBot has no decks to choose from yet.");
   return usableDeck(db, userId, pick.id, format, true);
 }

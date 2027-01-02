@@ -102,3 +102,30 @@ export async function botDeckLadder(db: Conn, format: string): Promise<BotDeckRo
     }))
     .sort((a, b) => b.rating - a.rating || a.name.localeCompare(b.name));
 }
+
+/** The index a roll in [0, 1) lands on when each weight is that item's share of their sum (a weight below 0 counts as 0). */
+export function pickWeightedIndex(weights: readonly number[], roll: number): number {
+  const w = weights.map((x) => Math.max(0, x));
+  const total = w.reduce((a, b) => a + b, 0);
+  if (!total) return Math.min(Math.floor(roll * w.length), w.length - 1);
+  let left = roll * total;
+  for (const [i, x] of w.entries()) { if (left < x) return i; left -= x; }
+  return w.length - 1;
+}
+
+/** The ladder rating of each deck, as the ladder shows it; a deck with no game is 800 (`newPlayer`). */
+export async function botDeckRatings(db: Conn, ids: readonly string[]): Promise<Map<string, number>> {
+  const rows = ids.length ? await db.select().from(botDeckRating).where(inArray(botDeckRating.deckId, [...ids])) : [];
+  return new Map(ids.map((id) => {
+    const r = rows.find((x) => x.deckId === id);
+    return [id, shown(r ? { rating: r.rating, rd: r.rd, volatility: r.volatility } : newPlayer())];
+  }));
+}
+
+/** Brett, 2027-01-02: TumbleBot picks from its choice list with a chance proportional to each deck's rating. `n` decks come back (repeats possible). */
+export async function pickBotDecks<T extends { id: string }>(db: Conn, decks: readonly T[], n = 1, rand: () => number = Math.random): Promise<T[]> {
+  if (!decks.length) return [];
+  const rating = await botDeckRatings(db, decks.map((d) => d.id));
+  const weights = decks.map((d) => rating.get(d.id)!);
+  return Array.from({ length: n }, () => decks[pickWeightedIndex(weights, rand())]!);
+}

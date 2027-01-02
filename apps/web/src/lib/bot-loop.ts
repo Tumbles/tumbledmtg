@@ -6,6 +6,7 @@ import { maintenance, swapWaiting } from "./maintenance";
 import { playChanged } from "./play-bus";
 import { seriesOf, type Series } from "./bot-series";
 import { BOT_LOOP_PREFIX, isBotLoop, PLAY_FORMATS } from "./play-config";
+import { pickBotDecks } from "./bot-ratings";
 import { AI_NAME, assertNotPaused, botChoiceDecks, newMatchId, PlayError, sendMatch, usableDeck } from "./play";
 import { isAdmin } from "./tournaments";
 
@@ -75,7 +76,7 @@ export async function startBotLoop(db: Db, adminId: string, refs: [string, strin
   for (const ref of refs) {
     let id = deckIdOf(ref);
     if (!id) {
-      const pick = choices[Math.floor(Math.random() * choices.length)];
+      const [pick] = await pickBotDecks(db, choices);
       if (!pick) throw new PlayError("TumbleBot has no decks to choose from yet.");
       id = pick.id;
     }

@@ -366,6 +366,130 @@ export async function startTumbleBotGame(db: Db, userId: string, deckId: string)
   return startAiMatch(db, userId, { deckId, aiMode, bestOf: 1 });
 }
 
+// ── Rematch (Brett, 2027-01-02) ──────────────────────────────────────────
+
+export interface RematchInfo {
+  matchId: string;
+  /** Against TumbleBot ("bot") or a person ("human"). */
+  kind: "bot" | "human";
+  format: string;
+  bestOf: number;
+  clock: string;
+  /** The player asking and the other seat. */
+  mine: { seat: number; userId: string; deckId: string | null; deckVersionId: number | null };
+  other: { seat: number; userId: string | null; name: string; deckId: string | null; deckVersionId: number | null };
+  /** The match is still recorded as in progress: the site hasn't heard it end yet. */
+  active: boolean;
+}
+
+/** The match a player may rematch: not ranked, league or tournament, not a visitor's, and one they played. */
+export async function rematchInfo(db: Conn, userId: string, matchId: string): Promise<RematchInfo> {
+  const [m] = await db.select().from(match).where(eq(match.id, matchId));
+  const players = m ? await db.select({ p: matchPlayer, email: user.email }).from(matchPlayer).leftJoin(user, eq(user.id, matchPlayer.userId)).where(eq(matchPlayer.matchId, matchId)) : [];
+  const mine = players.find((r) => r.p.userId === userId)?.p;
+  const other = players.find((r) => r.p.userId !== userId)?.p;
+  if (!m || !mine || !other || players.length !== 2) throw new PlayError("No match to play again.", 404);
+  const competitive = m.source === "league" || m.source === "tournament" || (m.source === "queue" && m.rated);
+  const guest = players.some((r) => isGuestEmail(r.email));
+  const kind = other.userId === null ? (m.source === "ai" ? "bot" : null) : m.source === "custom" || m.source === "queue" ? "human" : null;
+  if (competitive || guest || !kind || isBotLoop(matchId) || m.legacy || m.status === "aborted") throw new PlayError("This match can't be played again.", 409);
+  return {
+    matchId, kind, format: m.format, bestOf: m.bestOf, clock: m.clock,
+    mine: { seat: mine.seat, userId, deckId: mine.deckId, deckVersionId: mine.deckVersionId },
+    other: { seat: other.seat, userId: other.userId, name: other.name, deckId: other.deckId, deckVersionId: other.deckVersionId },
+    active: ACTIVE.includes(m.status),
+  };
+}
+
+/** Against TumbleBot: the same match again, with both decks (as they are now) and the same number of games. */
+export async function rematchBot(db: Db, userId: string, matchId: string): Promise<string> {
+  const r = await rematchInfo(db, userId, matchId);
+  if (r.kind !== "bot" || !r.mine.deckId || !r.other.deckId) throw new PlayError("This match can't be played again.", 409);
+  if (r.active) throw new PlayError("Finish your current match first.", 409);
+  await assertFree(db, userId);
+  const mine = await usableDeck(db, userId, r.mine.deckId, r.format, true);
+  const ai = await usableDeck(db, userId, r.other.deckId, r.format, true);
+  const id = newId();
+  await db.transaction(async (tx) => {
+    const [me] = await tx.select({ name: displayName }).from(user).where(eq(user.id, userId));
+    await tx.insert(match).values({ id, format: r.format, bestOf: r.bestOf, clock: "none", source: "ai", rated: false, status: "starting" });
+    await tx.insert(matchPlayer).values([
+      { matchId: id, seat: 1, userId, name: me?.name ?? "?", deckId: mine.deckId, deckVersionId: mine.versionId },
+      { matchId: id, seat: 2, userId: null, name: AI_NAME, deckId: ai.deckId, deckVersionId: ai.versionId },
+    ]);
+    await tx.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.status, "open"), eq(openGame.hostId, userId)));
+    await tx.delete(queueEntry).where(eq(queueEntry.userId, userId));
+  });
+  await sendMatch(db, id);
+  return id;
+}
+
+export interface RematchState {
+  kind: "human" | "bot";
+  opponent: string;
+  bestOf: number;
+  clock: string;
+  /** choose: this player hasn't picked a deck; waiting: they have, the other hasn't; started: the new match is on. */
+  status: "choose" | "waiting" | "started";
+  matchId?: string;
+}
+
+const rematchClock = (bestOf: number, clock: string) => (CLOCK_CHOICES[bestOf]?.ids.includes(clock) ? clock : CLOCK_CHOICES[bestOf]!.default);
+
+/** A human rematch: where it stands for this player. */
+export async function rematchState(db: Db, userId: string, matchId: string): Promise<RematchState> {
+  const r = await rematchInfo(db, userId, matchId);
+  const base = { kind: r.kind, opponent: r.other.name, bestOf: r.bestOf, clock: rematchClock(r.bestOf, r.clock) };
+  if (r.kind === "bot") return { ...base, status: "choose" };
+  const [g] = await db.select().from(openGame).where(and(eq(openGame.rematchOf, matchId), eq(openGame.hostId, userId), ne(openGame.status, "cancelled"), ne(openGame.status, "declined"))).orderBy(desc(openGame.createdAt)).limit(1);
+  if (g?.status === "started" && g.matchId) return { ...base, status: "started", matchId: g.matchId };
+  // The other player picked first and started it with this player's open game cancelled by the match they made
+  const [joined] = await db.select({ matchId: openGame.matchId }).from(openGame).where(and(eq(openGame.rematchOf, matchId), eq(openGame.invitedId, userId), eq(openGame.status, "started"))).limit(1);
+  if (joined?.matchId) return { ...base, status: "started", matchId: joined.matchId };
+  return { ...base, status: g?.status === "open" ? "waiting" : "choose" };
+}
+
+/**
+ * A human rematch: the player picks a deck. If the other player has already picked, the match starts; else this pick waits as a
+ * challenge to them (only this rematch's pick can be joined). Returns the new match's ID, or null while waiting.
+ */
+export async function rematchPick(db: Db, userId: string, matchId: string, deckId: string): Promise<string | null> {
+  const r = await rematchInfo(db, userId, matchId);
+  if (r.kind !== "human" || !r.other.userId) throw new PlayError("This match can't be played again.", 409);
+  if (r.active) throw new PlayError("Finish your current match first.", 409);
+  await assertFree(db, userId);
+  const opponentId = r.other.userId;
+  const started = await db.transaction(async (tx) => {
+    const [theirs] = await tx.select().from(openGame).where(and(eq(openGame.rematchOf, matchId), eq(openGame.hostId, opponentId), eq(openGame.status, "open"))).for("update");
+    if (theirs) {
+      if (await activeMatchId(tx, opponentId)) throw new PlayError("Your opponent is in another match.", 409);
+      const mine = await usableDeck(tx, userId, deckId, theirs.format, true);
+      const [hv] = await tx.select({ entries: deckVersion.entries }).from(deckVersion).where(eq(deckVersion.id, theirs.hostDeckVersionId));
+      const host: Seat = { userId: opponentId, deck: { deckId: theirs.hostDeckId, versionId: theirs.hostDeckVersionId, entries: hv!.entries } };
+      const mid = await recordMatch(tx, { format: theirs.format, bestOf: theirs.bestOf, clock: theirs.clock, source: "custom" }, [host, { userId, deck: mine }]);
+      await tx.update(openGame).set({ status: "started", matchId: mid }).where(eq(openGame.id, theirs.id));
+      return mid;
+    }
+    // Nobody has picked yet: this pick waits, replacing an earlier one of this player's
+    const d = await usableDeck(tx, userId, deckId, r.format, true);
+    await tx.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.rematchOf, matchId), eq(openGame.hostId, userId), eq(openGame.status, "open")));
+    await tx.insert(openGame).values({
+      id: newId(), hostId: userId, hostDeckId: d.deckId, hostDeckVersionId: d.versionId, format: r.format, bestOf: r.bestOf, clock: rematchClock(r.bestOf, r.clock),
+      invitedId: opponentId, rematchOf: matchId,
+    });
+    return null;
+  });
+  if (started) await sendMatch(db, started);
+  playChanged();
+  return started;
+}
+
+/** A player takes back their pick (or leaves the rematch). */
+export async function rematchCancel(db: Db, userId: string, matchId: string): Promise<void> {
+  await db.update(openGame).set({ status: "cancelled" }).where(and(eq(openGame.rematchOf, matchId), eq(openGame.hostId, userId), eq(openGame.status, "open")));
+  playChanged();
+}
+
 export interface OpenGameView {
   id: string;
   host: string;

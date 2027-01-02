@@ -190,6 +190,13 @@
       "when": 1798790738925,
       "tag": "0026_keystone_tiers",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798879233404,
+      "tag": "0027_rematch_pick",
+      "breakpoints": true
     }
   ]
 }

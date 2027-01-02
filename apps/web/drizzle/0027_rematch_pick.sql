@@ -1,0 +1,1 @@
+ALTER TABLE "open_game" ADD COLUMN "rematch_of" text;

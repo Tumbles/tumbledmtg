@@ -95,6 +95,8 @@ export const openGame = pgTable(
     /** open, started, cancelled or declined. */
     status: text("status").notNull().default("open"),
     matchId: text("match_id").references(() => match.id),
+    /** A rematch pick: the match being played again (lib/play.ts rematchPick). */
+    rematchOf: text("rematch_of"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("open_game_status").on(t.status, t.createdAt)],

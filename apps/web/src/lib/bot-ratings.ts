@@ -122,10 +122,16 @@ export async function botDeckRatings(db: Conn, ids: readonly string[]): Promise<
   }));
 }
 
-/** Brett, 2027-01-02: TumbleBot picks from its choice list with a chance proportional to each deck's rating. `n` decks come back (repeats possible). */
+/** A deck's weight in the pick: 10^(rating/400), so the odds between two decks are the standard Elo win odds (1600 against 1200 is about 91 to 9). Scaled by the best rating so it cannot overflow. */
+export function eloWeights(ratings: readonly number[]): number[] {
+  const top = Math.max(...ratings);
+  return ratings.map((r) => 10 ** ((r - top) / 400));
+}
+
+/** Brett, 2027-01-02: TumbleBot picks from its choice list, higher-rated decks favored by Elo odds (weight 10^(rating/400)). `n` decks come back (repeats possible). */
 export async function pickBotDecks<T extends { id: string }>(db: Conn, decks: readonly T[], n = 1, rand: () => number = Math.random): Promise<T[]> {
   if (!decks.length) return [];
   const rating = await botDeckRatings(db, decks.map((d) => d.id));
-  const weights = decks.map((d) => rating.get(d.id)!);
+  const weights = eloWeights(decks.map((d) => rating.get(d.id)!));
   return Array.from({ length: n }, () => decks[pickWeightedIndex(weights, rand())]!);
 }

@@ -390,9 +390,8 @@ export async function rematchInfo(db: Conn, userId: string, matchId: string): Pr
   const other = players.find((r) => r.p.userId !== userId)?.p;
   if (!m || !mine || !other || players.length !== 2) throw new PlayError("No match to play again.", 404);
   const competitive = m.source === "league" || m.source === "tournament" || (m.source === "queue" && m.rated);
-  const guest = players.some((r) => isGuestEmail(r.email));
   const kind = other.userId === null ? (m.source === "ai" ? "bot" : null) : m.source === "custom" || m.source === "queue" ? "human" : null;
-  if (competitive || guest || !kind || isBotLoop(matchId) || m.legacy || m.status === "aborted") throw new PlayError("This match can't be played again.", 409);
+  if (competitive || !kind || isBotLoop(matchId) || m.legacy || m.status === "aborted") throw new PlayError("This match can't be played again.", 409);
   return {
     matchId, kind, format: m.format, bestOf: m.bestOf, clock: m.clock,
     mine: { seat: mine.seat, userId, deckId: mine.deckId, deckVersionId: mine.deckVersionId },

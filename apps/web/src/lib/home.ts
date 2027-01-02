@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, isNull, or, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { deck, deckVersion, leagueRun, legacyUser, tournament, tournamentPlayer, user } from "@/db/schema";
 import { monthLabel } from "./leagues";
@@ -23,6 +23,13 @@ export const tournamentLabel = (name: string) => name.replace(/^TumbledMTG\s+/, 
 export function wonLabel(name: string): string {
   const label = tournamentLabel(name);
   return label === "Weekly" ? "Won a weekly tournament" : `Won ${label}`;
+}
+
+/** "2nd in a weekly tournament", "3rd in Switchup": a place below the win. */
+export function placedLabel(name: string, place: number): string {
+  const ord = place % 100 >= 11 && place % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[place % 10] ?? "th";
+  const label = tournamentLabel(name);
+  return `${place}${ord} in ${label === "Weekly" ? "a weekly tournament" : label}`;
 }
 
 /** "5-0 in the January league"; a league of an earlier year says which. */
@@ -64,12 +71,21 @@ export async function recentWinners(db: Db, n = 10, now = new Date()): Promise<W
     .leftJoin(user, eq(user.id, deck.ownerId))
     .leftJoin(legacyUser, eq(legacyUser.id, deck.legacyOwnerId))
     .where(and(visible, gt(deck.stars, 0)));
+  // A starred deck that did not win still came from an event: its best place
+  const placedRows = await db.select({ deckId: deck.id, event: tournament.name, kind: tournament.kind, startsAt: tournament.startsAt, finishedAt: tournament.finishedAt, place: sql<number>`coalesce(${tournamentPlayer.placeLow}, 99)` })
+    .from(tournamentPlayer)
+    .innerJoin(tournament, eq(tournament.id, tournamentPlayer.tournamentId))
+    .innerJoin(deck, eq(deck.id, tournamentPlayer.deckId))
+    .where(and(eq(tournament.status, "finished"), gt(tournamentPlayer.placeLow, 1), eq(tournamentPlayer.bot, false), gt(deck.stars, 0), visible));
+  const placed = new Map<string, (typeof placedRows)[number]>();
+  for (const r of placedRows) { const b = placed.get(r.deckId); if (!b || r.place < b.place) placed.set(r.deckId, r); }
   const withResult = new Set([...won, ...runs].map((r) => r.deckId));
   return newestWinners([
     // An imported tournament was only marked finished when it was imported or tidied, so its start is its date
     ...won.map((r) => ({ deckId: r.deckId, name: r.name, stars: r.stars, pilot: pilotName(r), result: wonLabel(r.event), at: (r.kind === "legacy" ? null : r.finishedAt) ?? r.startsAt })),
     ...runs.flatMap((r) => (r.endedAt ? [{ deckId: r.deckId, name: r.name, stars: r.stars, pilot: pilotName(r), result: runLabel(r.wins, r.losses, r.month, now), at: r.endedAt }] : [])),
-    ...starred.filter((r) => !withResult.has(r.deckId)).map((r) => ({ deckId: r.deckId, name: r.name, stars: r.stars, pilot: pilotName(r), result: "", at: r.publishedAt ?? r.createdAt })),
+    ...starred.filter((r) => !withResult.has(r.deckId)).map((r) => ({ deckId: r.deckId, name: r.name, stars: r.stars, pilot: pilotName(r), result: "", at: r.publishedAt ?? r.createdAt }))
+      .map((w) => { const p = placed.get(w.deckId); return p ? { ...w, result: placedLabel(p.event, p.place), at: (p.kind === "legacy" ? null : p.finishedAt) ?? p.startsAt } : w; }),
   ], n);
 }
 

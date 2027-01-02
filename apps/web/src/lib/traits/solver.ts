@@ -239,8 +239,8 @@ export function solve(decks: readonly SolverDeck[], cardCount: number, traitCoun
   return { weights, raw, top, base, y, conflict, costs: opts.costs, first: ended };
 }
 
-/** How much more a card costs in a core trait for scoring 100 in another one. At 8, about half as many cards score 20 or more in two core traits as at 0.25, and hidden answers are predicted as well. */
-export const PRESSURE = 8;
+/** How much more a card costs in a core trait for scoring 100 in another one. Brett chose this strength. */
+export const PRESSURE = 12;
 
 /**
  * Solves from scratch with pressure against one card scoring for several of the given traits: what a card costs in one
